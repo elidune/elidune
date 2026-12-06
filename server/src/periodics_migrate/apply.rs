@@ -97,8 +97,7 @@ async fn apply_cluster(
 ) -> Result<(), String> {
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
 
-    let subscription_id =
-        get_or_create_subscription(&mut tx, cluster, site_id).await?;
+    let subscription_id = get_or_create_subscription(&mut tx, cluster, site_id).await?;
 
     let mut sequence: i32 = existing_max_sequence(&mut tx, subscription_id).await?;
     let mut slot: i32 = existing_max_slot(&mut tx, subscription_id).await?;
@@ -205,7 +204,12 @@ async fn apply_cluster(
         }
     }
 
-    update_canonical_title(&mut tx, cluster.canonical_biblio_id, &cluster.canonical_title).await?;
+    update_canonical_title(
+        &mut tx,
+        cluster.canonical_biblio_id,
+        &cluster.canonical_title,
+    )
+    .await?;
     refresh_subscription_counters(&mut tx, subscription_id).await?;
 
     tx.commit().await.map_err(|e| e.to_string())?;
@@ -260,6 +264,7 @@ async fn get_or_create_subscription(
     Ok(id)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn insert_arrived_issue(
     tx: &mut Transaction<'_, Postgres>,
     subscription_id: i64,
@@ -327,7 +332,10 @@ async fn record_source(
     Ok(())
 }
 
-async fn already_migrated(tx: &mut Transaction<'_, Postgres>, biblio_id: i64) -> Result<bool, String> {
+async fn already_migrated(
+    tx: &mut Transaction<'_, Postgres>,
+    biblio_id: i64,
+) -> Result<bool, String> {
     let exists: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM periodic_migration_sources WHERE source_biblio_id = $1)",
     )
@@ -338,7 +346,10 @@ async fn already_migrated(tx: &mut Transaction<'_, Postgres>, biblio_id: i64) ->
     Ok(exists)
 }
 
-async fn existing_max_sequence(tx: &mut Transaction<'_, Postgres>, subscription_id: i64) -> Result<i32, String> {
+async fn existing_max_sequence(
+    tx: &mut Transaction<'_, Postgres>,
+    subscription_id: i64,
+) -> Result<i32, String> {
     let max: Option<i32> = sqlx::query_scalar(
         "SELECT MAX(sequence) FROM serial_issues WHERE serial_subscription_id = $1",
     )
@@ -349,14 +360,16 @@ async fn existing_max_sequence(tx: &mut Transaction<'_, Postgres>, subscription_
     Ok(max.unwrap_or(0))
 }
 
-async fn existing_max_slot(tx: &mut Transaction<'_, Postgres>, subscription_id: i64) -> Result<i32, String> {
-    let max: Option<i32> = sqlx::query_scalar(
-        "SELECT MAX(slot) FROM serial_issues WHERE serial_subscription_id = $1",
-    )
-    .bind(subscription_id)
-    .fetch_one(&mut **tx)
-    .await
-    .map_err(|e| e.to_string())?;
+async fn existing_max_slot(
+    tx: &mut Transaction<'_, Postgres>,
+    subscription_id: i64,
+) -> Result<i32, String> {
+    let max: Option<i32> =
+        sqlx::query_scalar("SELECT MAX(slot) FROM serial_issues WHERE serial_subscription_id = $1")
+            .bind(subscription_id)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|e| e.to_string())?;
     Ok(max.unwrap_or(0))
 }
 

@@ -92,6 +92,8 @@ async fn lender(app: &TestApp, token: &str, rate: Option<i64>) -> i64 {
 }
 
 async fn batch(app: &TestApp, token: &str, lender_id: i64, site_id: i64) -> i64 {
+    // Relative to today: a fixed date turns into `deposit_return_due` once it has passed.
+    let return_due_on = chrono::Utc::now().date_naive() + chrono::Days::new(365);
     let (status, body) = app
         .post_json(
             "/api/v1/deposit-batches",
@@ -100,7 +102,7 @@ async fn batch(app: &TestApp, token: &str, lender_id: i64, site_id: i64) -> i64 
                 "reference": format!("RET-{}", fixtures::unique_token()),
                 "siteId": site_id.to_string(),
                 "arrivedOn": "2026-03-01",
-                "returnDueOn": "2026-12-01"
+                "returnDueOn": return_due_on.to_string()
             }),
             Some(token),
         )
@@ -1671,7 +1673,10 @@ async fn shelf_deposit_lost_bills_lender_and_lists_on_deposit_losses() {
     assert_eq!(status, StatusCode::OK, "{lost}");
     assert_eq!(lost["outcome"], "lost");
     assert_eq!(lost["loanClosed"], false);
-    assert!(lost["loanId"].is_null() || lost.get("loanId").is_none(), "{lost}");
+    assert!(
+        lost["loanId"].is_null() || lost.get("loanId").is_none(),
+        "{lost}"
+    );
     assert_eq!(lost["charge"]["chargeType"], "replacement");
     assert_eq!(lost["charge"]["amount"], "18.00", "{lost}");
     assert!(
@@ -1735,7 +1740,10 @@ async fn shelf_deposit_lost_amount_is_optional_when_no_rate_or_price() {
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["outcome"], "lost");
-    assert!(body["charge"].is_null(), "optional amount → no fine: {body}");
+    assert!(
+        body["charge"].is_null(),
+        "optional amount → no fine: {body}"
+    );
 
     let unbilled_key = items[0].0.to_string();
     let (status, losses) = app

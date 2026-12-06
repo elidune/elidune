@@ -15,7 +15,6 @@ pub mod checkout_refusal;
 pub mod circulation_calendar;
 pub mod config;
 pub mod deposit_reclassify;
-pub mod periodics_migrate;
 pub mod dynamic_config;
 pub mod email;
 pub mod email_templates;
@@ -24,6 +23,7 @@ pub mod events_consent;
 pub mod features;
 pub mod hold_email;
 pub mod inventory_email;
+pub mod periodics_migrate;
 #[rustfmt::skip]
 pub mod password_reset_link;
 pub mod marc;

@@ -96,9 +96,7 @@ impl Repository {
                 .bind(loan_id)
                 .fetch_optional(&mut *tx)
                 .await?
-                .ok_or_else(|| {
-                    AppError::NotFound(format!("Active loan {loan_id} not found"))
-                })?;
+                .ok_or_else(|| AppError::NotFound(format!("Active loan {loan_id} not found")))?;
                 if loan.item_id != params.item_id {
                     return Err(AppError::BusinessRule(
                         "Loan does not belong to this item".to_string(),

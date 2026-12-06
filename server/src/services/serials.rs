@@ -442,9 +442,9 @@ impl SerialsService {
             borrowable: None,
         });
         let created = self.catalog.create_item(data.biblio_id, item).await?;
-        let item_id = created.id.ok_or_else(|| {
-            AppError::Internal("Created gift copy has no id".into())
-        })?;
+        let item_id = created
+            .id
+            .ok_or_else(|| AppError::Internal("Created gift copy has no id".into()))?;
         let gift_id = self
             .repository
             .gifts_insert(
