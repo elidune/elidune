@@ -11,6 +11,7 @@ pub mod country_zones;
 pub mod deposits;
 pub mod email_outbox;
 pub mod equipment;
+pub mod event_attachment;
 pub mod event_bus;
 pub mod events;
 pub mod fines;

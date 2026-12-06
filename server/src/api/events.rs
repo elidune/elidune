@@ -1,7 +1,7 @@
 //! Events API endpoints (cultural actions, school visits, animations)
 
 use axum::{
-    extract::{Path, Query, State},
+    extract::{DefaultBodyLimit, Path, Query, State},
     http::{header, StatusCode},
     response::{IntoResponse, Response},
     Json,
@@ -15,6 +15,7 @@ use crate::{
     models::event::{CreateEvent, Event, EventQuery, UpdateEvent},
     services::{
         audit,
+        event_attachment::MAX_EVENT_REQUEST_BYTES,
         events::{AnnouncementReport, SendAnnouncementRequest},
     },
 };
@@ -26,13 +27,25 @@ use super::{AuthenticatedUser, ClientIp};
 
 /// Build the events routes for this domain.
 pub fn router() -> axum::Router<crate::AppState> {
+    use axum::routing::put;
     use axum::routing::{get, post};
+    // Create and update carry Base64 attachments (image + original PDF): raise Axum's 2 MiB default.
+    let attachment_body_limit = DefaultBodyLimit::max(MAX_EVENT_REQUEST_BYTES);
     axum::Router::new()
-        .route("/events", get(list_events).post(create_event))
+        .route(
+            "/events",
+            post(create_event)
+                .layer(attachment_body_limit)
+                .get(list_events),
+        )
         .route(
             "/events/:id",
-            get(get_event).put(update_event).delete(delete_event),
+            put(update_event)
+                .layer(attachment_body_limit)
+                .get(get_event)
+                .delete(delete_event),
         )
+        .route("/events/:id/attachment/pdf", get(get_event_attachment_pdf))
         .route(
             "/events/:id/send-announcement",
             post(send_event_announcement),
@@ -120,6 +133,60 @@ pub async fn get_event(
 ) -> AppResult<Json<Event>> {
     let event = state.services.events.get_by_id_with_attachment(id).await?;
     Ok(Json(event))
+}
+
+/// Download the original PDF attached to an event.
+///
+/// Always an attachment, with `Content-Type: application/pdf` set by the server and
+/// `nosniff`: the file is never displayed inline on this origin. Public, like `GET /events/{id}`
+/// (the public events page links to it).
+#[utoipa::path(
+    get,
+    path = "/events/{id}/attachment/pdf",
+    tag = "events",
+    params(("id" = i32, Path, description = "Event ID")),
+    responses(
+        (status = 200, description = "Original PDF", content_type = "application/pdf", body = Vec<u8>),
+        (status = 404, description = "Event not found, or no PDF attached", body = ErrorResponse),
+    )
+)]
+pub async fn get_event_attachment_pdf(
+    State(state): State<crate::AppState>,
+    Path(id): Path<i64>,
+) -> AppResult<Response> {
+    let (bytes, filename) = state.services.events.get_attachment_pdf(id).await?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/pdf".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                content_disposition_attachment(&filename),
+            ),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+            (
+                header::CONTENT_SECURITY_POLICY,
+                "default-src 'none'; sandbox".to_string(),
+            ),
+            (header::CACHE_CONTROL, "private, no-store".to_string()),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+/// `attachment; filename="..."` with an ASCII-only name (anything else becomes `_`).
+fn content_disposition_attachment(filename: &str) -> String {
+    let ascii: String = filename
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("attachment; filename=\"{ascii}\"")
 }
 
 /// Create an event
@@ -450,4 +517,21 @@ fn invalid_unsubscribe() -> Response {
         events_consent::INVALID_REQUEST,
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::content_disposition_attachment;
+
+    #[test]
+    fn content_disposition_is_an_ascii_attachment() {
+        assert_eq!(
+            content_disposition_attachment("Programme_2026.pdf"),
+            "attachment; filename=\"Programme_2026.pdf\""
+        );
+        assert_eq!(
+            content_disposition_attachment("Prog\"été\r\n.pdf"),
+            "attachment; filename=\"Prog__t___.pdf\""
+        );
+    }
 }

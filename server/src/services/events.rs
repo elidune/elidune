@@ -1,10 +1,6 @@
 //! Events service
 
-use std::path::Path;
 use std::sync::Arc;
-
-/// Maximum size for an event attachment (10 MiB).
-pub const MAX_EVENT_ATTACHMENT_BYTES: usize = 10 * 1024 * 1024;
 
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -25,6 +21,7 @@ use crate::{
         audit::{self, AuditService},
         email::EmailService,
         email_templates,
+        event_attachment::{self, ValidatedAttachment},
     },
 };
 
@@ -96,6 +93,15 @@ impl EventsService {
         self.repository.events_list(query).await
     }
 
+    /// Original PDF (bytes, sanitized file name) of an event, `NotFound` when none is kept.
+    #[tracing::instrument(skip(self), err)]
+    pub async fn get_attachment_pdf(&self, id: i64) -> AppResult<(Vec<u8>, String)> {
+        self.repository
+            .events_get_attachment_pdf(id)
+            .await?
+            .ok_or_else(|| AppError::NotFound(format!("Event {id} has no PDF attachment")))
+    }
+
     /// Load event metadata only (no `attachment_data_base64`). Used internally, e.g. announcement emails.
     pub async fn get_by_id(&self, id: i64) -> AppResult<Event> {
         self.repository.events_get_by_id(id).await
@@ -114,7 +120,7 @@ impl EventsService {
         self.validate_audience_names(&audiences.public_types)
             .await?;
         let attachment = match &data.attachment {
-            Some(a) => Some(decode_event_attachment_input(a)?),
+            Some(a) => Some(validate_attachment(a).await?),
             None => None,
         };
         let event = self
@@ -132,28 +138,47 @@ impl EventsService {
                 .await?;
         }
         let remove = data.remove_attachment == Some(true);
-        let new_attachment = if !remove {
-            match &data.attachment {
-                Some(a) => Some(decode_event_attachment_input(a)?),
-                None => None,
-            }
-        } else {
-            None
+        let new_attachment = match (&data.attachment, remove) {
+            (Some(a), false) => Some(validate_attachment(a).await?),
+            _ => None,
+        };
+        let alt_text_only = match (&data.attachment_alt_text, remove, &new_attachment) {
+            (Some(raw), false, None) => Some(self.alt_text_only_update(id, raw).await?),
+            _ => None,
         };
 
         let mut event = self.repository.events_update(id, data, audiences).await?;
 
         event = if remove {
             self.repository.events_delete_attachment(id).await?
-        } else if let Some((bytes, fname, mime)) = new_attachment {
+        } else if let Some(attachment) = new_attachment {
             self.repository
-                .events_put_attachment(id, &bytes, &fname, &mime)
+                .events_put_attachment(id, &attachment)
+                .await?
+        } else if let Some(alt_text) = alt_text_only {
+            self.repository
+                .events_set_attachment_alt_text(id, alt_text)
                 .await?
         } else {
             event
         };
 
         self.enrich_with_attachment_base64(event).await
+    }
+
+    /// Validate a change of the alt text alone against the stored attachment.
+    async fn alt_text_only_update(&self, id: i64, raw: &str) -> AppResult<Option<String>> {
+        let current = self.repository.events_get_by_id(id).await?;
+        if current.attachment_size.unwrap_or(0) == 0 {
+            return Err(event_attachment::invalid(
+                "The event has no attachment to describe",
+            ));
+        }
+        let alt_text = event_attachment::normalize_alt_text(Some(raw))?;
+        if alt_text.is_none() && current.attachment_pdf_filename.is_some() {
+            return Err(event_attachment::alt_text_required());
+        }
+        Ok(alt_text)
     }
 
     async fn enrich_with_attachment_base64(&self, mut event: Event) -> AppResult<Event> {
@@ -551,44 +576,12 @@ fn validate_audience_selection(
     })
 }
 
-fn decode_event_attachment_input(
-    input: &EventAttachmentInput,
-) -> AppResult<(Vec<u8>, String, String)> {
-    let bytes = B64
-        .decode(input.data_base64.trim())
-        .map_err(|_| AppError::Validation("Invalid Base64 in attachment".to_string()))?;
-    if bytes.is_empty() {
-        return Err(AppError::Validation(
-            "Attachment payload is empty".to_string(),
-        ));
-    }
-    if bytes.len() > MAX_EVENT_ATTACHMENT_BYTES {
-        return Err(AppError::Validation(format!(
-            "Attachment exceeds maximum size of {} bytes",
-            MAX_EVENT_ATTACHMENT_BYTES
-        )));
-    }
-    let fname = sanitize_attachment_filename(&input.file_name);
-    let mime = normalize_mime_type(&input.mime_type);
-    Ok((bytes, fname, mime))
-}
-
-fn sanitize_attachment_filename(name: &str) -> String {
-    let base = Path::new(name.trim())
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("attachment");
-    let cleaned: String = base
-        .chars()
-        .filter(|c| c.is_alphanumeric() || *c == '.' || *c == '-' || *c == '_')
-        .take(200)
-        .collect();
-    let trimmed = cleaned.trim_matches('.');
-    if trimmed.is_empty() {
-        "attachment".to_string()
-    } else {
-        trimmed.to_string()
-    }
+/// Validate off the async executor: decoding and re-encoding an image is CPU-bound.
+async fn validate_attachment(input: &EventAttachmentInput) -> AppResult<ValidatedAttachment> {
+    let input = input.clone();
+    tokio::task::spawn_blocking(move || event_attachment::validate_attachment(&input))
+        .await
+        .map_err(|e| AppError::Internal(format!("attachment validation task failed: {e}")))?
 }
 
 /// Plain and HTML blocks naming the children a guardian email concerns.
@@ -661,14 +654,6 @@ fn append_children_if_unnamed(
         plain.push_str(line);
         html.push_str(block);
     }
-}
-
-fn normalize_mime_type(mime: &str) -> String {
-    let s = mime.trim();
-    if s.is_empty() {
-        return "application/octet-stream".to_string();
-    }
-    s.chars().take(255).collect()
 }
 
 #[cfg(test)]

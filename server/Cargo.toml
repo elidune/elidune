@@ -89,6 +89,8 @@ unicode-normalization = "0.1"
 metrics = "0.24"
 metrics-exporter-prometheus = "0.16"
 secrecy = { version = "0.8", features = ["serde"] }
+# Event attachments: decode under `Limits`, resize, re-encode (strips metadata). No codec beyond these three.
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -102,6 +104,7 @@ sqlx = { version = "0.7", features = ["runtime-tokio", "tls-rustls", "postgres",
 http-body-util = "0.1"
 tower = { version = "0.4", features = ["util"] }
 hyper = "1"
+png = "0.18"
 
 # crates.io yanked every `zip` 1.x release (only 9.0.3 remains). `utoipa-swagger-ui` 7,
 # the last line compatible with `utoipa` 4, build-depends on `zip` ^1 to unpack the

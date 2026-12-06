@@ -8,16 +8,20 @@ use super::Repository;
 use crate::{
     error::{AppError, AppResult},
     models::event::{AudienceSelection, CreateEvent, Event, EventQuery, UpdateEvent},
+    services::event_attachment::ValidatedAttachment,
 };
 
-/// Columns for [`Event`] mapping (excludes `attachment_data` BYTEA; exposes `attachment_size`).
+/// Columns for [`Event`] mapping (excludes the `attachment_data` and `attachment_pdf_data` BYTEA; exposes their sizes).
 const EVENT_COLUMNS: &str = r#"
   id, name, event_type, event_date, start_time, end_time,
   attendees_count, all_audiences, school_name, class_name, students_count,
   partner_name, description, notes, created_at, update_at, announcement_sent_at,
   attachment_filename,
   attachment_mime_type,
-  CASE WHEN attachment_data IS NULL THEN NULL ELSE octet_length(attachment_data)::integer END AS attachment_size
+  CASE WHEN attachment_data IS NULL THEN NULL ELSE octet_length(attachment_data)::integer END AS attachment_size,
+  attachment_alt_text,
+  attachment_pdf_filename,
+  CASE WHEN attachment_pdf_data IS NULL THEN NULL ELSE octet_length(attachment_pdf_data)::integer END AS attachment_pdf_size
 "#;
 
 #[cfg_attr(test, mockall::automock)]
@@ -29,7 +33,7 @@ pub trait EventsRepository: Send + Sync {
         &self,
         data: &CreateEvent,
         audiences: &AudienceSelection,
-        attachment: Option<(Vec<u8>, String, String)>,
+        attachment: Option<ValidatedAttachment>,
     ) -> AppResult<Event>;
     async fn events_update(
         &self,
@@ -42,15 +46,21 @@ pub trait EventsRepository: Send + Sync {
     async fn events_put_attachment(
         &self,
         id: i64,
-        data: &[u8],
-        filename: &str,
-        mime_type: &str,
+        attachment: &ValidatedAttachment,
     ) -> AppResult<Event>;
     async fn events_delete_attachment(&self, id: i64) -> AppResult<Event>;
+    /// Set or clear the alt text of the stored attachment, files untouched.
+    async fn events_set_attachment_alt_text(
+        &self,
+        id: i64,
+        alt_text: Option<String>,
+    ) -> AppResult<Event>;
     async fn events_get_attachment_blob(
         &self,
         id: i64,
     ) -> AppResult<Option<(Vec<u8>, String, String)>>;
+    /// Original PDF (bytes, file name) when one is kept.
+    async fn events_get_attachment_pdf(&self, id: i64) -> AppResult<Option<(Vec<u8>, String)>>;
     async fn events_annual_stats(&self, year: i32) -> AppResult<EventAnnualStats>;
 }
 
@@ -92,7 +102,7 @@ impl EventsRepository for super::Repository {
         &self,
         data: &crate::models::event::CreateEvent,
         audiences: &crate::models::event::AudienceSelection,
-        attachment: Option<(Vec<u8>, String, String)>,
+        attachment: Option<ValidatedAttachment>,
     ) -> crate::error::AppResult<crate::models::event::Event> {
         super::Repository::events_create(self, data, audiences, attachment).await
     }
@@ -113,11 +123,9 @@ impl EventsRepository for super::Repository {
     async fn events_put_attachment(
         &self,
         id: i64,
-        data: &[u8],
-        filename: &str,
-        mime_type: &str,
+        attachment: &ValidatedAttachment,
     ) -> crate::error::AppResult<crate::models::event::Event> {
-        super::Repository::events_put_attachment(self, id, data, filename, mime_type).await
+        super::Repository::events_put_attachment(self, id, attachment).await
     }
     async fn events_delete_attachment(
         &self,
@@ -125,11 +133,24 @@ impl EventsRepository for super::Repository {
     ) -> crate::error::AppResult<crate::models::event::Event> {
         super::Repository::events_delete_attachment(self, id).await
     }
+    async fn events_set_attachment_alt_text(
+        &self,
+        id: i64,
+        alt_text: Option<String>,
+    ) -> crate::error::AppResult<crate::models::event::Event> {
+        super::Repository::events_set_attachment_alt_text(self, id, alt_text.as_deref()).await
+    }
     async fn events_get_attachment_blob(
         &self,
         id: i64,
     ) -> crate::error::AppResult<Option<(Vec<u8>, String, String)>> {
         super::Repository::events_get_attachment_blob(self, id).await
+    }
+    async fn events_get_attachment_pdf(
+        &self,
+        id: i64,
+    ) -> crate::error::AppResult<Option<(Vec<u8>, String)>> {
+        super::Repository::events_get_attachment_pdf(self, id).await
     }
     async fn events_annual_stats(&self, year: i32) -> crate::error::AppResult<EventAnnualStats> {
         super::Repository::events_annual_stats(self, year).await
@@ -299,7 +320,7 @@ impl Repository {
         &self,
         data: &CreateEvent,
         audiences: &AudienceSelection,
-        attachment: Option<(Vec<u8>, String, String)>,
+        attachment: Option<ValidatedAttachment>,
     ) -> AppResult<Event> {
         let event_date = NaiveDate::parse_from_str(&data.event_date, "%Y-%m-%d")
             .map_err(|_| AppError::Validation("Invalid event_date".to_string()))?;
@@ -312,8 +333,8 @@ impl Repository {
             .as_ref()
             .and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
 
-        let (att_data, att_name, att_mime) = match attachment {
-            Some((b, n, m)) => (Some(b), Some(n), Some(m)),
+        let (image, pdf, alt_text) = match attachment {
+            Some(a) => (Some(a.image), a.pdf, a.alt_text),
             None => (None, None, None),
         };
 
@@ -324,8 +345,9 @@ impl Repository {
                 attendees_count, all_audiences,
                 school_name, class_name, students_count,
                 partner_name, description, notes,
-                attachment_data, attachment_filename, attachment_mime_type
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                attachment_data, attachment_filename, attachment_mime_type,
+                attachment_alt_text, attachment_pdf_data, attachment_pdf_filename
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
             RETURNING {}
             "#,
             EVENT_COLUMNS
@@ -346,9 +368,12 @@ impl Repository {
             .bind(&data.partner_name)
             .bind(&data.description)
             .bind(&data.notes)
-            .bind(att_data.as_deref())
-            .bind(att_name.as_ref())
-            .bind(att_mime.as_ref())
+            .bind(image.as_ref().map(|f| f.data.as_slice()))
+            .bind(image.as_ref().map(|f| f.filename.as_str()))
+            .bind(image.as_ref().map(|f| f.mime_type))
+            .bind(alt_text.as_deref())
+            .bind(pdf.as_ref().map(|f| f.data.as_slice()))
+            .bind(pdf.as_ref().map(|f| f.filename.as_str()))
             .fetch_one(&mut *tx)
             .await?;
         replace_audiences_tx(&mut tx, row.id, audiences).await?;
@@ -477,14 +502,12 @@ impl Repository {
         Ok(())
     }
 
-    /// Replace the event attachment (binary stored in-database).
-    #[tracing::instrument(skip(self, data), err)]
+    /// Replace the event attachment: image, original PDF (or none) and alt text, in one statement.
+    #[tracing::instrument(skip(self, attachment), err)]
     pub async fn events_put_attachment(
         &self,
         id: i64,
-        data: &[u8],
-        filename: &str,
-        mime_type: &str,
+        attachment: &ValidatedAttachment,
     ) -> AppResult<Event> {
         let sql = format!(
             r#"
@@ -492,17 +515,46 @@ impl Repository {
                 attachment_data = $2,
                 attachment_filename = $3,
                 attachment_mime_type = $4,
+                attachment_alt_text = $5,
+                attachment_pdf_data = $6,
+                attachment_pdf_filename = $7,
                 update_at = NOW()
             WHERE id = $1
             RETURNING {}
             "#,
             EVENT_COLUMNS
         );
+        let pdf = attachment.pdf.as_ref();
         let mut event = sqlx::query_as::<_, Event>(&sql)
             .bind(id)
-            .bind(data)
-            .bind(filename)
-            .bind(mime_type)
+            .bind(attachment.image.data.as_slice())
+            .bind(attachment.image.filename.as_str())
+            .bind(attachment.image.mime_type)
+            .bind(attachment.alt_text.as_deref())
+            .bind(pdf.map(|f| f.data.as_slice()))
+            .bind(pdf.map(|f| f.filename.as_str()))
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
+        self.attach_public_types(std::slice::from_mut(&mut event))
+            .await?;
+        Ok(event)
+    }
+
+    /// Set or clear the alt text of the stored attachment, files untouched.
+    #[tracing::instrument(skip(self), err)]
+    pub async fn events_set_attachment_alt_text(
+        &self,
+        id: i64,
+        alt_text: Option<&str>,
+    ) -> AppResult<Event> {
+        let sql = format!(
+            "UPDATE events SET attachment_alt_text = $2, update_at = NOW() WHERE id = $1 RETURNING {}",
+            EVENT_COLUMNS
+        );
+        let mut event = sqlx::query_as::<_, Event>(&sql)
+            .bind(id)
+            .bind(alt_text)
             .fetch_optional(&self.pool)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
@@ -520,6 +572,9 @@ impl Repository {
                 attachment_data = NULL,
                 attachment_filename = NULL,
                 attachment_mime_type = NULL,
+                attachment_alt_text = NULL,
+                attachment_pdf_data = NULL,
+                attachment_pdf_filename = NULL,
                 update_at = NOW()
             WHERE id = $1
             RETURNING {}
@@ -564,6 +619,22 @@ impl Repository {
             (Some(bytes), Some(fname), Some(m)) if !bytes.is_empty() => Ok(Some((bytes, fname, m))),
             _ => Ok(None),
         }
+    }
+
+    /// Load the original PDF (bytes, file name) when one is kept.
+    #[tracing::instrument(skip(self), err)]
+    pub async fn events_get_attachment_pdf(&self, id: i64) -> AppResult<Option<(Vec<u8>, String)>> {
+        let row = sqlx::query(
+            "SELECT attachment_pdf_data, attachment_pdf_filename FROM events WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
+
+        let data: Option<Vec<u8>> = row.try_get("attachment_pdf_data")?;
+        let filename: Option<String> = row.try_get("attachment_pdf_filename")?;
+        Ok(data.zip(filename))
     }
 
     /// Get event stats for a year (for annual report)

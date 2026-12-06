@@ -8,9 +8,8 @@ use utoipa_swagger_ui::SwaggerUi;
 use crate::api::{
     account_types, acquisitions, admin_config, audit, auth, batch, biblios, collections, deposits,
     email_templates, equipment, events, fines, first_setup, genres, health, holds, inventory,
-    items, library_info, loans, maintenance, metrics, opac, public_types, schedules,
-    serial_gifts, serial_subscriptions, serials, series, sites, stats, suggestions, tasks, transits,
-    users,
+    items, library_info, loans, maintenance, metrics, opac, public_types, schedules, serial_gifts,
+    serial_subscriptions, serials, series, sites, stats, suggestions, tasks, transits, users,
     visitor_counts, withdrawals, z3950,
 };
 
@@ -236,6 +235,7 @@ use crate::api::{
         // Events
         events::list_events,
         events::get_event,
+        events::get_event_attachment_pdf,
         events::create_event,
         events::update_event,
         events::delete_event,
@@ -662,6 +662,7 @@ use crate::api::{
             // Events
             crate::models::event::Event,
             crate::models::event::EventAttachmentInput,
+            crate::models::event::EventPdfInput,
             crate::models::event::CreateEvent,
             crate::models::event::UpdateEvent,
             crate::models::event::EventQuery,
