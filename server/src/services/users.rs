@@ -7,7 +7,10 @@ use argon2::{
 use chrono::{NaiveDate, Utc};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
 use std::collections::HashSet;
+use subtle::ConstantTimeEq;
 use totp_lite::totp_custom;
 
 use crate::{
@@ -199,113 +202,151 @@ impl UsersService {
         Ok(())
     }
 
-    /// Verify 2FA code and return JWT token
+    /// Start the second-factor step after a valid password.
+    ///
+    /// Returns an opaque, random challenge token. Only its SHA-256 is stored, bound to
+    /// `user_id`, for [`TWO_FACTOR_CHALLENGE_TTL_SECS`].
     #[tracing::instrument(skip(self), err)]
+    pub async fn issue_2fa_challenge(&self, user_id: i64) -> AppResult<String> {
+        use rand::RngCore;
+        let mut bytes = [0u8; 32];
+        rand::thread_rng().fill_bytes(&mut bytes);
+        let token = URL_SAFE_NO_PAD.encode(bytes);
+        self.redis
+            .store_2fa_challenge(
+                &challenge_key_id(&token),
+                user_id,
+                TWO_FACTOR_CHALLENGE_TTL_SECS,
+            )
+            .await?;
+        Ok(token)
+    }
+
+    /// Resolve a pending challenge to its user, refusing locked accounts.
+    async fn open_2fa_challenge(&self, challenge: &str) -> AppResult<(String, User)> {
+        let key_id = challenge_key_id(challenge);
+        let user_id = self
+            .redis
+            .get_2fa_challenge(&key_id)
+            .await?
+            .ok_or_else(invalid_2fa_challenge)?;
+        if let Some(retry_after) = self
+            .redis
+            .second_factor_lock(user_id, TWO_FACTOR_MAX_ACCOUNT_FAILURES)
+            .await?
+        {
+            return Err(AppError::RateLimited { retry_after });
+        }
+        let user = self.repository.users_get_by_id(user_id).await?;
+        if !user.two_factor_enabled.unwrap_or(false) {
+            return Err(invalid_2fa_challenge());
+        }
+        Ok((key_id, user))
+    }
+
+    async fn fail_2fa_challenge(&self, key_id: &str, user_id: i64) -> AppResult<()> {
+        self.redis
+            .record_2fa_challenge_failure(key_id, TWO_FACTOR_MAX_CHALLENGE_ATTEMPTS)
+            .await?;
+        self.redis
+            .record_2fa_account_failure(user_id, TWO_FACTOR_FAILURE_WINDOW_SECS)
+            .await
+    }
+
+    /// Consume the challenge; only one concurrent verification can win.
+    async fn close_2fa_challenge(&self, key_id: &str, user_id: i64) -> AppResult<()> {
+        if !self.redis.consume_2fa_challenge(key_id).await? {
+            return Err(invalid_2fa_challenge());
+        }
+        self.redis.clear_2fa_account_failures(user_id).await
+    }
+
+    /// Verify a 2FA code for a pending challenge; returns `(user_id, JWT)`.
+    #[tracing::instrument(skip(self, challenge, code), err)]
     pub async fn verify_2fa(
         &self,
-        user_id: i64,
+        challenge: &str,
         code: &str,
         device_id: Option<&str>,
         trust_device: bool,
-    ) -> AppResult<String> {
-        let user = self.repository.users_get_by_id(user_id).await?;
+    ) -> AppResult<(i64, String)> {
+        let (key_id, user) = self.open_2fa_challenge(challenge).await?;
 
-        if !user.two_factor_enabled.unwrap_or(false) {
-            return Err(AppError::Validation(
-                "2FA is not enabled for this user".to_string(),
-            ));
-        }
-
-        let method = user.two_factor_method.as_deref().unwrap_or("totp");
-
-        let is_valid = match method {
-            "totp" => {
-                if let Some(ref secret) = user.totp_secret {
-                    // Decode base32 secret to get original bytes
+        let is_valid = match user.two_factor_method.as_deref().unwrap_or("totp") {
+            "totp" => match user.totp_secret.as_deref() {
+                Some(secret) => {
                     let secret_bytes =
                         base32::decode(base32::Alphabet::RFC4648 { padding: false }, secret)
                             .ok_or_else(|| {
                                 AppError::Internal("Invalid TOTP secret format".to_string())
                             })?;
-
-                    let now = Utc::now().timestamp();
-                    // totp_custom(step, digits, secret, time)
-                    let totp_code = totp_custom::<sha1::Sha1>(30, 6, &secret_bytes, now as u64);
-
-                    code == totp_code
-                } else {
-                    false
+                    let now = u64::try_from(Utc::now().timestamp()).unwrap_or(0);
+                    let expected = totp_custom::<sha1::Sha1>(30, 6, &secret_bytes, now);
+                    bool::from(expected.as_bytes().ct_eq(code.as_bytes()))
                 }
-            }
-            "email" => {
-                // Verify email code from Redis
-                self.redis.verify_2fa_code(user_id, code).await?
-            }
+                None => false,
+            },
+            "email" => self.redis.verify_2fa_code(user.id, code).await?,
             _ => return Err(AppError::Validation("Invalid 2FA method".to_string())),
         };
 
         if !is_valid {
+            self.fail_2fa_challenge(&key_id, user.id).await?;
             return Err(AppError::Authentication("Invalid 2FA code".to_string()));
         }
+        self.close_2fa_challenge(&key_id, user.id).await?;
 
-        // If device_id is provided and trust_device is true, store the device as trusted
         if trust_device {
             if let Some(device) = device_id {
-                self.redis.store_trusted_device(user_id, device).await?;
+                self.redis.store_trusted_device(user.id, device).await?;
             }
         }
 
-        // Create token for user (scoped if must_change_password)
-        self.token_respecting_password_policy(&user).await
+        let token = self.token_respecting_password_policy(&user).await?;
+        Ok((user.id, token))
     }
 
-    /// Verify recovery code and return JWT token
-    #[tracing::instrument(skip(self), err)]
-    pub async fn verify_recovery_code(&self, user_id: i64, code: &str) -> AppResult<String> {
-        let user = self.repository.users_get_by_id(user_id).await?;
-
-        if !user.two_factor_enabled.unwrap_or(false) {
-            return Err(AppError::Validation(
-                "2FA is not enabled for this user".to_string(),
-            ));
-        }
+    /// Verify a recovery code for a pending challenge; returns `(user_id, JWT)`.
+    #[tracing::instrument(skip(self, challenge, code), err)]
+    pub async fn verify_recovery_code(
+        &self,
+        challenge: &str,
+        code: &str,
+    ) -> AppResult<(i64, String)> {
+        let (key_id, user) = self.open_2fa_challenge(challenge).await?;
 
         let recovery_codes: Vec<String> = user
             .recovery_codes
             .as_ref()
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or_default();
-
         let used_codes: HashSet<String> = user
             .recovery_codes_used
             .as_ref()
             .and_then(|s| serde_json::from_str(s).ok())
             .unwrap_or_default();
 
-        if !recovery_codes.contains(&code.to_string()) {
+        let matched = recovery_codes.iter().fold(false, |found, candidate| {
+            found | bool::from(candidate.as_bytes().ct_eq(code.as_bytes()))
+        });
+        if !matched || used_codes.contains(code) {
+            self.fail_2fa_challenge(&key_id, user.id).await?;
             return Err(AppError::Authentication(
                 "Invalid recovery code".to_string(),
             ));
         }
+        self.close_2fa_challenge(&key_id, user.id).await?;
 
-        if used_codes.contains(code) {
-            return Err(AppError::Authentication(
-                "Recovery code has already been used".to_string(),
-            ));
-        }
-
-        // Mark code as used
         let mut new_used_codes = used_codes;
         new_used_codes.insert(code.to_string());
         let used_codes_json = serde_json::to_string(&new_used_codes)
             .map_err(|e| AppError::Internal(format!("Failed to serialize used codes: {}", e)))?;
-
         self.repository
-            .users_mark_recovery_code_used(user_id, &used_codes_json)
+            .users_mark_recovery_code_used(user.id, &used_codes_json)
             .await?;
 
-        // Create token (scoped if must_change_password)
-        self.token_respecting_password_policy(&user).await
+        let token = self.token_respecting_password_policy(&user).await?;
+        Ok((user.id, token))
     }
 
     /// Create a full JWT token for a user (no scope restrictions).
@@ -1317,5 +1358,25 @@ fn retired_card_error(barcode: &str) -> AppError {
         409,
         error_code::CARD_NUMBER_RETIRED,
         format!("Card number {barcode} was retired and cannot be assigned again"),
+    )
+}
+
+/// Lifetime of a pending second-factor challenge issued by `/auth/login`.
+pub const TWO_FACTOR_CHALLENGE_TTL_SECS: u64 = 300;
+/// Wrong codes accepted on one challenge before it is dropped.
+pub const TWO_FACTOR_MAX_CHALLENGE_ATTEMPTS: u64 = 5;
+/// Wrong codes per account within [`TWO_FACTOR_FAILURE_WINDOW_SECS`] before a lock.
+pub const TWO_FACTOR_MAX_ACCOUNT_FAILURES: u64 = 10;
+/// Sliding window for the per-account second-factor failure counter.
+pub const TWO_FACTOR_FAILURE_WINDOW_SECS: u64 = 900;
+
+fn challenge_key_id(token: &str) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(token.as_bytes()))
+}
+
+fn invalid_2fa_challenge() -> AppError {
+    AppError::Authentication(
+        "Sign-in session expired or invalid. Please sign in again.".to_string(),
     )
 }
