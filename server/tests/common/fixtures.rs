@@ -203,11 +203,16 @@ pub async fn public_type_id_by_name(app: &super::TestApp, admin_token: &str, nam
 }
 
 /// Suffix so parallel / rerun tests do not collide on a shared database.
+/// Unique per call, also across parallel tests in one process (clock alone can repeat).
 pub fn unique_suffix() -> u128 {
-    std::time::SystemTime::now()
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("clock")
-        .as_nanos()
+        .as_nanos();
+    // Low 16 bits: a per-process counter, so two calls in the same clock tick still differ.
+    (nanos << 16) | u128::from(COUNTER.fetch_add(1, Ordering::Relaxed) & 0xFFFF)
 }
 
 /// Fragment for an account-type `code` (letters, digits, underscore; 50 chars max with a short prefix).

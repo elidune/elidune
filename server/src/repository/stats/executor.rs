@@ -11,37 +11,26 @@ use crate::models::stats_builder::{ColumnMeta, StatsTableResponse};
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(30);
 
-fn labeled_sql(data_sql: &str, count_sql: &str) -> String {
-    format!(
-        "-- data\n{}\n\n-- count\n{}",
-        data_sql.trim_end(),
-        count_sql.trim_end()
-    )
-}
+/// Client-facing message when PostgreSQL rejects a stats query. Details stay in the server log.
+const QUERY_FAILED_MESSAGE: &str = "The statistics query could not be executed";
 
-fn sql_failure_response(
-    limit: u32,
-    offset: u32,
-    data_sql: &str,
-    count_sql: &str,
-    message: impl Into<String>,
-) -> StatsTableResponse {
+fn failure_response(limit: u32, offset: u32, message: String) -> StatsTableResponse {
     StatsTableResponse {
         columns: Vec::new(),
         rows: Vec::new(),
         total_rows: 0,
         limit,
         offset,
-        sql: labeled_sql(data_sql, count_sql),
-        sql_error: Some(message.into()),
+        sql_error: Some(message),
     }
 }
 
-fn format_sqlx_error(e: &sqlx::Error) -> String {
-    match e {
-        sqlx::Error::Database(db) => db.message().to_string(),
-        _ => e.to_string(),
-    }
+fn sql_failure_response(limit: u32, offset: u32) -> StatsTableResponse {
+    failure_response(limit, offset, QUERY_FAILED_MESSAGE.to_string())
+}
+
+fn log_query_failure(e: &sqlx::Error) {
+    tracing::warn!(error = %e, "stats query failed");
 }
 
 pub async fn execute(
@@ -56,26 +45,16 @@ pub async fn execute(
         let rows = match execute_raw(pool, data_sql, binds).await {
             Ok(r) => r,
             Err(e) => {
-                return Ok(sql_failure_response(
-                    limit,
-                    offset,
-                    data_sql,
-                    count_sql,
-                    format_sqlx_error(&e),
-                ));
+                log_query_failure(&e);
+                return Ok(sql_failure_response(limit, offset));
             }
         };
 
         let total_rows = match fetch_count_row(pool, count_sql, binds).await {
             Ok(row) => parse_count_total(&row)?,
             Err(e) => {
-                return Ok(sql_failure_response(
-                    limit,
-                    offset,
-                    data_sql,
-                    count_sql,
-                    format_sqlx_error(&e),
-                ));
+                log_query_failure(&e);
+                return Ok(sql_failure_response(limit, offset));
             }
         };
 
@@ -102,18 +81,15 @@ pub async fn execute(
             total_rows,
             limit,
             offset,
-            sql: labeled_sql(data_sql, count_sql),
             sql_error: None,
         })
     };
 
     match tokio::time::timeout(QUERY_TIMEOUT, work).await {
         Ok(inner) => inner,
-        Err(_) => Ok(sql_failure_response(
+        Err(_) => Ok(failure_response(
             limit,
             offset,
-            data_sql,
-            count_sql,
             format!("Stats query timed out after {}s", QUERY_TIMEOUT.as_secs()),
         )),
     }
@@ -243,4 +219,18 @@ fn row_to_json(row: &PgRow) -> serde_json::Map<String, serde_json::Value> {
     }
 
     map
+}
+
+#[cfg(test)]
+mod tests {
+    use super::sql_failure_response;
+
+    #[test]
+    fn failure_response_hides_sql_and_database_message() {
+        let response = sql_failure_response(10, 0);
+        let json = serde_json::to_value(&response).expect("serialize");
+        assert!(json.get("sql").is_none(), "{json}");
+        let message = json["sqlError"].as_str().expect("sqlError");
+        assert!(!message.to_lowercase().contains("select"), "{message}");
+    }
 }
