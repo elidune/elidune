@@ -1059,14 +1059,24 @@ List responses omit **`attachmentDataBase64`**; **`GET /events/:id`**, **`POST /
   "createdAt": "2026-03-01T10:00:00Z",
   "updateAt": null,
   "announcementSentAt": null,
-  "attachmentFileName": "flyer.pdf",
-  "attachmentMimeType": "application/pdf",
+  "attachmentFileName": "flyer.png",
+  "attachmentMimeType": "image/png",
   "attachmentSize": 48210,
-  "attachmentDataBase64": "JVBERi0xLjQK…"
+  "attachmentDataBase64": "iVBORw0KGgo…",
+  "attachmentAltText": "Heure du conte, 10 April at 10:00",
+  "attachmentPdfFilename": "programme.pdf",
+  "attachmentPdfSize": 120394
 }
 ```
 
-**`CreateEvent` / `UpdateEvent` attachment input** (optional): `{ "fileName": "…", "mimeType": "application/pdf", "dataBase64": "…" }`. **`UpdateEvent`** may set **`removeAttachment`: `true`** to clear the file. See **`docs/events-api-frontend.md`**.
+**`CreateEvent` / `UpdateEvent` attachment input** (optional): `{ "fileName": "…", "mimeType": "…", "dataBase64": "…", "altText": "…", "pdf": { "fileName": "…", "dataBase64": "…" } }`.
+
+- The type is **detected from the content**; `mimeType` and the file name are ignored. `dataBase64` must be a PNG, JPEG or WebP image, decoded under hard limits (8192 px per side, 128 MiB), downscaled to at most **1600 px** on the long side and re-encoded (metadata dropped; JPEG stays JPEG, PNG and WebP are stored as PNG). SVG, a PDF in `dataBase64`, and any other type are refused.
+- `pdf` (optional) is the **original PDF** whose first page `dataBase64` is the rendering of (made by the browser with pdf.js). It is stored as is, **never parsed**: only the `%PDF-` signature at offset 0 and the size are checked. It requires `altText`. Download: **`GET /events/:id/attachment/pdf`** (public like `GET /events/:id`; `Content-Type: application/pdf`, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`).
+- `altText`: at most 500 characters, mandatory when `pdf` is present.
+- Each file is at most 10 MiB; create and update accept a body of about 27 MiB.
+- Refusals are **HTTP 422** with `code` `attachment_unsupported_type`, `attachment_invalid` (corrupt or beyond the decoding limits), `attachment_too_large` or `attachment_alt_text_required`.
+- **`UpdateEvent`**: `attachment` replaces the image, the PDF and the alt text together (no `pdf` drops the old PDF). `removeAttachment: true` clears all of it. `attachmentAltText` alone changes only the alt text (blank clears it, unless a PDF is kept).
 
 ### `EventsListResponse`
 ```json
