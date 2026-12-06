@@ -212,6 +212,11 @@ pub async fn create_user(
     ValidatedJson(user): ValidatedJson<UserPayload>,
 ) -> AppResult<(StatusCode, Json<User>)> {
     claims.require_write_users()?;
+    state
+        .services
+        .users
+        .authorize_staff_user_write(&claims, None, &user)
+        .await?;
     let for_audit = user.clone();
     match state
         .services
@@ -319,6 +324,11 @@ pub async fn update_user(
         .map_err(|e| AppError::Validation(format!("Invalid JSON body: {e}")))?;
     user.validate()
         .map_err(|e| AppError::Validation(e.to_string()))?;
+    state
+        .services
+        .users
+        .authorize_staff_user_write(&claims, Some(id), &user)
+        .await?;
     let audit_payload = user.clone();
     match state
         .services
