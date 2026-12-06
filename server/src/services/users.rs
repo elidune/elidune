@@ -18,8 +18,8 @@ use crate::{
         dto::card::{CardLostReason, ReplaceCardResponse, ReportedLostCard},
         secret::{ExposeSecret, PlaintextPassword},
         user::{
-            AccountTypeSlug, EventsConsentSource, GuardianIdPatch, UpdateProfile, User, UserClaims,
-            UserErasureResult, UserPayload, UserQuery, UserShort, UserStatus,
+            AccountTypeSlug, EventsConsentSource, GuardianIdPatch, Rights, UpdateProfile, User,
+            UserClaims, UserErasureResult, UserPayload, UserQuery, UserShort, UserStatus,
             SCOPE_CHANGE_PASSWORD,
         },
     },
@@ -112,6 +112,91 @@ impl UsersService {
 
         let token = self.token_respecting_password_policy(&user).await?;
         Ok((Some(token), user))
+    }
+
+    /// Guard the staff write paths (`POST /users`, `PUT /users/{id}`) against escalation.
+    ///
+    /// Administrators are not restricted. Other callers:
+    /// - may not create an `admin`, or an account type granting more than their own rights;
+    /// - may not change an account type on update (`PUT /users/{id}/account-type` is admin-only);
+    /// - may not modify an `admin` account, or one granting more than their own rights;
+    /// - may not change the password, login or status of another account that can manage users.
+    #[tracing::instrument(skip(self, caller, payload), err)]
+    pub async fn authorize_staff_user_write(
+        &self,
+        caller: &UserClaims,
+        target_id: Option<i64>,
+        payload: &UserPayload,
+    ) -> AppResult<()> {
+        if caller.is_admin() {
+            return Ok(());
+        }
+        let Some(target_id) = target_id else {
+            return match &payload.account_type {
+                Some(requested) => self.ensure_assignable(caller, requested).await,
+                None => Ok(()),
+            };
+        };
+
+        let target = self.repository.users_get_by_id(target_id).await?;
+        if payload
+            .account_type
+            .as_ref()
+            .is_some_and(|requested| *requested != target.account_type)
+        {
+            return Err(AppError::Authorization(
+                "Changing the account type requires an administrator".to_string(),
+            ));
+        }
+        if target_id == caller.user_id {
+            return Ok(());
+        }
+
+        let target_rights = self
+            .repository
+            .users_get_rights(&target.account_type)
+            .await?;
+        if target.account_type == AccountTypeSlug::Admin || target_rights.exceeds(&caller.rights) {
+            return Err(AppError::Authorization(
+                "Only an administrator can modify this account".to_string(),
+            ));
+        }
+        let manages_users = target_rights.users_rights.rank() >= Rights::Write.rank();
+        let credentials_change = payload.password.is_some()
+            || payload
+                .login
+                .as_ref()
+                .is_some_and(|login| Some(login) != target.login.as_ref())
+            || payload
+                .status
+                .is_some_and(|status| Some(status) != target.status);
+        if manages_users && credentials_change {
+            return Err(AppError::Authorization(
+                "Only an administrator can change a staff account's password, login or status"
+                    .to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    async fn ensure_assignable(
+        &self,
+        caller: &UserClaims,
+        requested: &AccountTypeSlug,
+    ) -> AppResult<()> {
+        let requested_rights = match self.repository.users_get_rights(requested).await {
+            Ok(rights) => rights,
+            Err(AppError::NotFound(_)) => {
+                return Err(AppError::Validation("Unknown account type".to_string()))
+            }
+            Err(err) => return Err(err),
+        };
+        if *requested == AccountTypeSlug::Admin || requested_rights.exceeds(&caller.rights) {
+            return Err(AppError::Authorization(
+                "Only an administrator can assign this account type".to_string(),
+            ));
+        }
+        Ok(())
     }
 
     /// Verify 2FA code and return JWT token

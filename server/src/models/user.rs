@@ -969,6 +969,49 @@ pub struct UserRights {
     pub circulation_override_rights: Rights,
 }
 
+impl UserRights {
+    /// Every domain level. Destructured without `..` so a new field must be listed here.
+    fn levels(&self) -> [Rights; 12] {
+        let Self {
+            items_rights,
+            users_rights,
+            loans_rights,
+            holds_rights,
+            settings_rights,
+            events_rights,
+            acquisitions_rights,
+            serials_rights,
+            weeding_rights,
+            weeding_cancel_rights,
+            items_archive_rights,
+            circulation_override_rights,
+        } = self;
+        [
+            *items_rights,
+            *users_rights,
+            *loans_rights,
+            *holds_rights,
+            *settings_rights,
+            *events_rights,
+            *acquisitions_rights,
+            *serials_rights,
+            *weeding_rights,
+            *weeding_cancel_rights,
+            *items_archive_rights,
+            *circulation_override_rights,
+        ]
+    }
+
+    /// `true` when `self` grants more than `other` in at least one domain.
+    #[must_use]
+    pub fn exceeds(&self, other: &Self) -> bool {
+        self.levels()
+            .iter()
+            .zip(other.levels())
+            .any(|(mine, theirs)| mine.rank() > theirs.rank())
+    }
+}
+
 impl Default for UserRights {
     fn default() -> Self {
         Self {
@@ -1555,5 +1598,22 @@ mod erasure_tests {
         let set: UserPayload =
             serde_json::from_value(serde_json::json!({ "guardianId": "42" })).unwrap();
         assert_eq!(set.guardian_id, GuardianIdPatch::Set(42));
+    }
+}
+
+#[cfg(test)]
+mod rights_order_tests {
+    use super::{Rights, UserRights};
+
+    #[test]
+    fn exceeds_detects_any_higher_domain() {
+        let base = UserRights::default();
+        let higher = UserRights {
+            circulation_override_rights: Rights::Write,
+            ..UserRights::default()
+        };
+        assert!(higher.exceeds(&base));
+        assert!(!base.exceeds(&higher));
+        assert!(!base.exceeds(&base.clone()));
     }
 }
