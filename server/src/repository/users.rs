@@ -1997,6 +1997,7 @@ fn map_user_unique_violation(err: sqlx::Error) -> AppError {
         _ => None,
     };
     match constraint.as_deref() {
+        Some("users_login_key") => AppError::Conflict("Login already exists".to_string()),
         Some("users_barcode_key") => {
             AppError::Conflict("Card number is already assigned".to_string())
         }

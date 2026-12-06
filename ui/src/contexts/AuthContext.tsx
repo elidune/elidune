@@ -1,6 +1,12 @@
 import { createContext, useContext, useRef, useState, useEffect, ReactNode } from 'react';
 import api from '@/services/api';
-import type { User, LoginRequest, LoginResponse, TwoFactorMethod, FirstSetupResponse } from '@/types';
+import type { User, LoginRequest, FirstSetupResponse } from '@/types';
+import {
+  pending2FAFromLogin,
+  verify2FAPayload,
+  verifyRecoveryPayload,
+  type Pending2FA,
+} from '@/utils/twoFactorChallenge';
 import {
   getHttpStatus,
   isInvalidSessionError,
@@ -48,12 +54,6 @@ function setMustChangePasswordFlag(on: boolean) {
   }
 }
 
-// Pending 2FA state when login requires verification
-interface Pending2FA {
-  userId: string;
-  method: TwoFactorMethod;
-  user: LoginResponse['user'];
-}
 
 export interface AuthContextType {
   user: User | null;
@@ -144,11 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // If 2FA is required, store pending state
     if (response.requires2fa) {
-      setPending2FA({
-        userId: response.user.id,
-        method: (response.twoFactorMethod || 'totp') as TwoFactorMethod,
-        user: response.user,
-      });
+      setPending2FA(pending2FAFromLogin(response));
       return { requires2FA: true };
     }
 
@@ -182,12 +178,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!pending2FA) throw new Error('No pending 2FA verification');
     const pending = pending2FA;
 
-    const res = await api.verify2FA({
-      userId: pending.userId,
-      code,
-      trustDevice,
-      deviceId: api.getDeviceId() ?? undefined,
-    });
+    const res = await api.verify2FA(
+      verify2FAPayload(pending, code, trustDevice, api.getDeviceId() ?? undefined),
+    );
 
     setPending2FA(null);
 
@@ -222,10 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!pending2FA) throw new Error('No pending 2FA verification');
     const pending = pending2FA;
 
-    const res = await api.verifyRecovery({
-      userId: pending.userId,
-      code,
-    });
+    const res = await api.verifyRecovery(verifyRecoveryPayload(pending, code));
 
     setPending2FA(null);
 

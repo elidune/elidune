@@ -423,6 +423,8 @@ export interface LoginResponse {
   mustChangePassword?: boolean;
   twoFactorMethod?: string | null;
   deviceId?: string | null;
+  /** Single-use token for `/auth/verify-2fa` or `/auth/verify-recovery` (present when `requires2fa`). */
+  challengeToken?: string | null;
   user: AuthMeUser;
 }
 
@@ -439,7 +441,7 @@ export interface Setup2FAResponse {
 }
 
 export interface Verify2FARequest {
-  userId: string;
+  challengeToken: string;
   code: string;
   trustDevice?: boolean;
   deviceId?: string;
@@ -454,7 +456,7 @@ export interface Verify2FAResponse {
 }
 
 export interface VerifyRecoveryRequest {
-  userId: string;
+  challengeToken: string;
   code: string;
 }
 

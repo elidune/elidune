@@ -150,9 +150,9 @@ Staff versus public JSON on catalog reads (`GET /biblios`, `GET /biblios/:id`, `
 | Endpoint | Required auth |
 |---|---|
 | `GET /users` | JWT + `require_read_users()` |
-| `POST /users` | JWT + `require_write_users()` |
+| `POST /users` | JWT + `require_write_users()`. A non-admin may not create an `admin`, nor an account type granting more than the caller's own rights (403) |
 | `GET /users/:id` | JWT + `users_rights` read or write for any id. `users_rights` own returns the caller's record only; any other id is 403 |
-| `PUT /users/:id` | JWT + `users_rights` write for a staff update. `users_rights` own may change only the caller's address, email, phone, language, and consents (`eventsConsent`, `receiveReminders`). Account type, rights, card number, status, or fines in the body is 403 and writes nothing |
+| `PUT /users/:id` | JWT + `users_rights` write for a staff update. `users_rights` own may change only the caller's address, email, phone, language, and consents (`eventsConsent`, `receiveReminders`). Account type, rights, card number, status, or fines in the body is 403 and writes nothing. With users write, a non-admin may not change `accountType` (use `PUT /users/:id/account-type`), may not modify an `admin` account or one granting more than the caller's rights, and may not change the password, login or status of another account with users write (403, nothing written) |
 | `DELETE /users/:id` | JWT + `require_write_users()` |
 | `PUT /users/:id/account-type` | JWT + `require_admin()` |
 | `PUT /users/:id/force-password-change` | JWT + `require_admin()` |
@@ -232,7 +232,7 @@ Loan checkout, return, renew, exceptions, and batch loan operations require **`l
 
 | Endpoint | Required auth |
 |---|---|
-| `GET /events/stream` | JWT (full) |
+| `GET /events/stream` | JWT (full). Loan events: every event with `loans_rights` read, otherwise only the caller's own. Hold and transit events: every event with `holds_rights` read, otherwise only the caller's own holds (no transits) |
 | `GET /z3950/search` | JWT + `require_read_items()` |
 | `POST /z3950/import` | JWT + `require_write_items()` |
 

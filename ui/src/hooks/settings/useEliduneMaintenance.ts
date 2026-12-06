@@ -14,6 +14,7 @@ import type {
   BackgroundTask,
 } from '@/types';
 import {
+  isCustomFormatArchive,
   normalizeSqlBlob,
   pickSqlDumpSaveTarget,
   triggerBlobDownload,
@@ -188,6 +189,10 @@ export function useEliduneMaintenance() {
     if (!restoreFile) return;
     if (restoreFile.size > MAX_RESTORE_SQL_BYTES) {
       setDatabaseError(t('settings.maintenance.database.restoreFileTooLarge'));
+      return;
+    }
+    if (!(await isCustomFormatArchive(restoreFile))) {
+      setDatabaseError(t('settings.maintenance.database.restoreNotArchive'));
       return;
     }
     const confirmed = window.confirm(t('settings.maintenance.database.restoreConfirm'));

@@ -53,7 +53,7 @@ pub use crate::services::maintenance_service::{
 use super::{tasks::TaskAcceptedResponse, AdminUser, ClientIp};
 
 /// Maximum upload size for [`restore_database`] (this route raises Axum's body limit).
-const MAX_RESTORE_SQL_BYTES: usize = 512 * 1024 * 1024;
+const MAX_RESTORE_ARCHIVE_BYTES: usize = 512 * 1024 * 1024;
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 
@@ -63,7 +63,7 @@ pub fn router() -> axum::Router<AppState> {
         .route("/maintenance/database/dump", get(dump_database))
         .route(
             "/maintenance/database/restore",
-            post(restore_database).layer(DefaultBodyLimit::max(MAX_RESTORE_SQL_BYTES)),
+            post(restore_database).layer(DefaultBodyLimit::max(MAX_RESTORE_ARCHIVE_BYTES)),
         )
 }
 
@@ -188,21 +188,13 @@ async fn pg_dump_plain_to_read_file(db_url: &str) -> AppResult<(tokio::fs::File,
     use std::process::Stdio;
     use tokio::process::Command as TokioCommand;
 
-    let path = std::env::temp_dir().join(format!("elidune-pg-dump-{}.sql", uuid::Uuid::new_v4()));
+    let path = std::env::temp_dir().join(format!("elidune-pg-dump-{}.dump", uuid::Uuid::new_v4()));
     let path_str = path
         .to_str()
         .ok_or_else(|| AppError::Internal("invalid temp dump path".into()))?;
 
     let output = TokioCommand::new("pg_dump")
-        .args([
-            "--format=plain",
-            "--no-owner",
-            "--no-acl",
-            "--clean",
-            "--if-exists",
-            "-f",
-            path_str,
-        ])
+        .args(["--format=custom", "--no-owner", "--no-acl", "-f", path_str])
         .arg(db_url)
         .stderr(Stdio::piped())
         .stdout(Stdio::null())
@@ -244,14 +236,15 @@ async fn pg_dump_plain_to_read_file(db_url: &str) -> AppResult<(tokio::fs::File,
     Ok((file, len))
 }
 
-/// Download a full PostgreSQL plain-SQL dump (admin only). The file is produced with `pg_dump` then streamed to the client.
+/// Download a full PostgreSQL custom-format archive (`pg_dump -Fc`, admin only).
+/// The file is produced with `pg_dump` then streamed to the client.
 #[utoipa::path(
     get,
     path = "/maintenance/database/dump",
     tag = "maintenance",
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "SQL dump", content_type = "application/sql"),
+        (status = 200, description = "Custom-format archive (`pg_dump -Fc`)", content_type = "application/octet-stream"),
         (status = 403, description = "Admin access required"),
         (status = 500, description = "pg_dump failed or client tools missing")
     )
@@ -275,7 +268,7 @@ pub async fn dump_database(
     );
 
     let filename = format!(
-        "elidune-db-dump-{}.sql",
+        "elidune-db-dump-{}.dump",
         Utc::now().format("%Y%m%dT%H%M%SZ")
     );
 
@@ -283,7 +276,7 @@ pub async fn dump_database(
 
     Response::builder()
         .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, "application/sql")
+        .header(header::CONTENT_TYPE, "application/octet-stream")
         .header(
             header::CONTENT_DISPOSITION,
             format!(r#"attachment; filename="{filename}""#),
@@ -292,7 +285,7 @@ pub async fn dump_database(
         .map_err(|e| AppError::Internal(format!("dump response: {e}")))
 }
 
-/// Deletes a temp restore SQL file on drop (best-effort).
+/// Deletes a temp restore archive on drop (best-effort).
 struct RestoreTempFile(std::path::PathBuf);
 
 impl Drop for RestoreTempFile {
@@ -301,45 +294,62 @@ impl Drop for RestoreTempFile {
             tracing::warn!(
                 path = %self.0.display(),
                 error = %e,
-                "failed to remove temp restore SQL file"
+                "failed to remove temp restore archive"
             );
         }
     }
 }
 
-/// Run `psql -f path.sql` (stdin closed).
-async fn run_psql_sql_file(db_url: &str, sql_path: &Path) -> AppResult<()> {
-    use std::process::Stdio;
+/// Magic header of a `pg_dump --format=custom` archive.
+const CUSTOM_ARCHIVE_MAGIC: &[u8] = b"PGDMP";
 
-    let db_url = db_url.to_string();
-    let sql_path = sql_path.to_path_buf();
-    let output = tokio::task::spawn_blocking(move || {
-        std::process::Command::new("psql")
-            .arg("--dbname")
-            .arg(db_url)
-            .args(["--variable", "ON_ERROR_STOP=1", "-f"])
-            .arg(sql_path.as_os_str())
-            .stdin(Stdio::null())
-            .output()
-    })
-    .await
-    .map_err(|e| AppError::Internal(format!("psql task: {e}")))?
-    .map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            AppError::Internal(
-                "psql not found: install PostgreSQL client tools (e.g. postgresql-client package)"
-                    .into(),
-            )
-        } else {
-            AppError::Internal(format!("psql: {e}"))
-        }
-    })?;
+/// Only custom-format archives are restored: `pg_restore` sends SQL to the server and,
+/// unlike `psql`, never interprets client-side meta-commands.
+fn is_custom_format_archive(bytes: &[u8]) -> bool {
+    bytes.starts_with(CUSTOM_ARCHIVE_MAGIC)
+}
+
+fn pg_restore_args() -> [&'static str; 6] {
+    [
+        "--clean",
+        "--if-exists",
+        "--no-owner",
+        "--no-acl",
+        "--single-transaction",
+        "--exit-on-error",
+    ]
+}
+
+/// Run `pg_restore` on a custom-format archive (no shell, stdin closed).
+async fn run_pg_restore(db_url: &str, archive_path: &Path) -> AppResult<()> {
+    use std::process::Stdio;
+    use tokio::process::Command as TokioCommand;
+
+    let output = TokioCommand::new("pg_restore")
+        .args(pg_restore_args())
+        .arg("--dbname")
+        .arg(db_url)
+        .arg(archive_path.as_os_str())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .await
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                AppError::Internal(
+                    "pg_restore not found: install PostgreSQL client tools (e.g. postgresql-client)"
+                        .into(),
+                )
+            } else {
+                AppError::Internal(format!("pg_restore: {e}"))
+            }
+        })?;
 
     if !output.status.success() {
         let err = String::from_utf8_lossy(&output.stderr);
-        let out = String::from_utf8_lossy(&output.stdout);
         return Err(AppError::Internal(format!(
-            "psql failed (status {status}): {err} {out}",
+            "pg_restore failed (status {status}): {err}",
             status = output.status
         )));
     }
@@ -347,17 +357,18 @@ async fn run_psql_sql_file(db_url: &str, sql_path: &Path) -> AppResult<()> {
     Ok(())
 }
 
-/// Apply a plain SQL script with `psql` (admin only). Use the same format as [`dump_database`] (plain `pg_dump`).
+/// Restore a custom-format archive with `pg_restore` (admin only), as produced by [`dump_database`].
+/// Plain SQL scripts are refused: apply them with `psql` from a shell if needed.
 #[utoipa::path(
     post,
     path = "/maintenance/database/restore",
     tag = "maintenance",
     security(("bearer_auth" = [])),
     responses(
-        (status = 204, description = "SQL applied"),
-        (status = 400, description = "Empty or oversize body"),
+        (status = 204, description = "Archive restored"),
+        (status = 400, description = "Empty or oversize body, or not a custom-format archive (`pg_dump -Fc`)"),
         (status = 403, description = "Admin access required"),
-        (status = 500, description = "psql failed or client tools missing")
+        (status = 500, description = "pg_restore failed or client tools missing")
     )
 )]
 pub async fn restore_database(
@@ -366,22 +377,29 @@ pub async fn restore_database(
     ClientIp(ip): ClientIp,
     body: Body,
 ) -> AppResult<Response<Body>> {
-    let bytes = axum::body::to_bytes(body, MAX_RESTORE_SQL_BYTES)
+    let bytes = axum::body::to_bytes(body, MAX_RESTORE_ARCHIVE_BYTES)
         .await
         .map_err(|e| {
             AppError::Validation(format!(
                 "read body (max {} MiB): {e}",
-                MAX_RESTORE_SQL_BYTES / (1024 * 1024)
+                MAX_RESTORE_ARCHIVE_BYTES / (1024 * 1024)
             ))
         })?;
 
     if bytes.is_empty() {
-        return Err(AppError::Validation("SQL body must not be empty".into()));
+        return Err(AppError::Validation(
+            "Restore body must not be empty".into(),
+        ));
+    }
+    if !is_custom_format_archive(&bytes) {
+        return Err(AppError::Validation(
+            "Restore expects a PostgreSQL custom-format archive (pg_dump -Fc), as produced by the dump endpoint".into(),
+        ));
     }
 
     let db_url = state.config.database.url.as_str();
 
-    let path = std::env::temp_dir().join(format!("elidune-restore-{}.sql", uuid::Uuid::new_v4()));
+    let path = std::env::temp_dir().join(format!("elidune-restore-{}.dump", uuid::Uuid::new_v4()));
 
     tokio::fs::write(&path, &bytes)
         .await
@@ -389,7 +407,7 @@ pub async fn restore_database(
 
     let _cleanup = RestoreTempFile(path.clone());
 
-    run_psql_sql_file(db_url, &path).await?;
+    run_pg_restore(db_url, &path).await?;
 
     state.services.audit.log(
         audit::event::MAINTENANCE_DATABASE_RESTORE,
@@ -405,4 +423,32 @@ pub async fn restore_database(
         .status(StatusCode::NO_CONTENT)
         .body(Body::empty())
         .map_err(|e| AppError::Internal(format!("restore response: {e}")))
+}
+
+#[cfg(test)]
+mod restore_format_tests {
+    use super::{is_custom_format_archive, pg_restore_args};
+
+    #[test]
+    fn detects_custom_format_magic() {
+        assert!(is_custom_format_archive(b"PGDMP\x01\x10\x00"));
+        assert!(!is_custom_format_archive(
+            b"--\n-- PostgreSQL database dump\n"
+        ));
+        assert!(!is_custom_format_archive(b"\\! id\n"));
+        assert!(!is_custom_format_archive(b"PGD"));
+    }
+
+    #[test]
+    fn pg_restore_runs_in_one_transaction_and_stops_on_error() {
+        let args = pg_restore_args();
+        for flag in [
+            "--single-transaction",
+            "--exit-on-error",
+            "--no-owner",
+            "--no-acl",
+        ] {
+            assert!(args.contains(&flag), "missing {flag}");
+        }
+    }
 }
