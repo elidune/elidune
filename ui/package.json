@@ -38,6 +38,7 @@
     "iconv-lite": "^0.7.2",
     "isbn3": "^2.0.6",
     "lucide-react": "^0.562.0",
+    "pdfjs-dist": "6.5.438",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

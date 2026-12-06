@@ -2734,10 +2734,24 @@ export interface ReminderReport {
 }
 
 // Events
+/** Original PDF kept next to its preview image. Only the signature and size are checked server-side. */
+export interface EventPdfInput {
+  fileName: string;
+  dataBase64: string;
+}
+
+/**
+ * Event attachment on create and update. The server detects the type from the content
+ * (PNG, JPEG, WebP; anything else is refused with 422) and ignores `mimeType`.
+ */
 export interface EventAttachmentInput {
   fileName: string;
   mimeType: string;
   dataBase64: string;
+  /** Original PDF that `dataBase64` is page 1 of. Requires `altText`. */
+  pdf?: EventPdfInput;
+  /** Alternative text, at most 500 characters. Mandatory with `pdf`. */
+  altText?: string;
 }
 
 export interface Event {
@@ -2769,6 +2783,11 @@ export interface Event {
   attachmentSize?: number | null;
   /** Present on GET single / POST / PUT responses when a file is stored. */
   attachmentDataBase64?: string | null;
+  /** Alternative text of the attachment image. */
+  attachmentAltText?: string | null;
+  /** File name of the original PDF, when one is kept (`GET /events/{id}/attachment/pdf`). */
+  attachmentPdfFilename?: string | null;
+  attachmentPdfSize?: number | null;
 }
 
 /** `GET /events/{id}/announcement-recipients/count` — opted-in recipients only. */
@@ -2815,6 +2834,8 @@ export interface UpdateEvent {
   notes?: string | null;
   attachment?: EventAttachmentInput | null;
   removeAttachment?: boolean | null;
+  /** Changes only the alt text of the stored attachment (blank clears it, unless a PDF is kept). */
+  attachmentAltText?: string | null;
 }
 
 export interface EventsListResponse {

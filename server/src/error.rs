@@ -64,6 +64,14 @@ pub mod error_code {
     pub const CARD_LOST_MESSAGE: &str = "Library card is reported lost or stolen";
     /// Renewal requested before `due date - renewWindowDays`.
     pub const RENEWAL_TOO_EARLY: &str = "renewal_too_early";
+    /// Event attachment (HTTP 422): the content is not a PNG, JPEG, WebP or PDF (SVG included).
+    pub const ATTACHMENT_UNSUPPORTED_TYPE: &str = "attachment_unsupported_type";
+    /// Event attachment (HTTP 422): corrupt, or beyond the decoding limits (dimensions, memory).
+    pub const ATTACHMENT_INVALID: &str = "attachment_invalid";
+    /// Event attachment (HTTP 422): a file exceeds the size limit.
+    pub const ATTACHMENT_TOO_LARGE: &str = "attachment_too_large";
+    /// Event attachment (HTTP 422): `altText` is missing or blank while an original PDF is attached.
+    pub const ATTACHMENT_ALT_TEXT_REQUIRED: &str = "attachment_alt_text_required";
     pub const DUPLICATE_ISBN: &str = "duplicate_isbn_needs_confirmation";
     pub const DUPLICATE_BARCODE: &str = "duplicate_barcode_needs_confirmation";
     pub const RATE_LIMITED: &str = "rate_limited";

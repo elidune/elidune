@@ -6,16 +6,38 @@ use serde_with::{serde_as, DisplayFromStr};
 use sqlx::FromRow;
 use utoipa::{IntoParams, ToSchema};
 
-/// Optional attachment supplied when creating an event (Base64-encoded payload).
+/// Original PDF kept next to its preview image (never parsed or rendered server-side).
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EventPdfInput {
+    /// Display file name (path segments are stripped server-side).
+    pub file_name: String,
+    /// PDF content as standard Base64. Only the `%PDF-` signature and the size are checked.
+    pub data_base64: String,
+}
+
+/// Optional attachment supplied when creating or updating an event (Base64 payloads).
+///
+/// The server detects the type from the content. PNG, JPEG and WebP are decoded under
+/// hard limits, downscaled to at most 1600 px on the long side and re-encoded (metadata
+/// is dropped). Anything else, SVG included, is refused with HTTP 422.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EventAttachmentInput {
     /// Display file name (path segments are stripped server-side).
     pub file_name: String,
-    /// MIME type (e.g. `application/pdf`, `image/png`).
-    pub mime_type: String,
-    /// File content encoded as standard Base64.
+    /// Ignored: kept for older clients. The type is detected from the content.
+    #[serde(default)]
+    pub mime_type: Option<String>,
+    /// Image content (PNG, JPEG or WebP) encoded as standard Base64.
     pub data_base64: String,
+    /// Original PDF whose first page `dataBase64` is the rendering of (made by the browser).
+    /// Kept as a download. Requires `altText`.
+    #[serde(default)]
+    pub pdf: Option<EventPdfInput>,
+    /// Alternative text of the image. Mandatory when `pdf` is present, at most 500 characters.
+    #[serde(default)]
+    pub alt_text: Option<String>,
 }
 
 /// Event record
@@ -65,6 +87,12 @@ pub struct Event {
     pub attachment_mime_type: Option<String>,
     /// Attachment size in bytes when present.
     pub attachment_size: Option<i32>,
+    /// Alternative text of the attachment image when present.
+    pub attachment_alt_text: Option<String>,
+    /// File name of the original PDF when one is kept (download: `GET /events/{id}/attachment/pdf`).
+    pub attachment_pdf_filename: Option<String>,
+    /// Size in bytes of the original PDF when one is kept.
+    pub attachment_pdf_size: Option<i32>,
     /// Full attachment as standard Base64. Included only in single-event responses (`GET` / `POST` / `PUT`), not in list responses.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[sqlx(skip)]
@@ -165,6 +193,11 @@ pub struct UpdateEvent {
     /// Replaces the attachment (same shape as in [`CreateEvent`]).
     #[serde(default)]
     pub attachment: Option<EventAttachmentInput>,
+    /// Changes only the alternative text of the stored attachment, files untouched.
+    /// Blank clears it, unless an original PDF is kept (then it is required).
+    /// Ignored when `attachment` or `removeAttachment` is sent.
+    #[serde(default)]
+    pub attachment_alt_text: Option<String>,
 }
 
 /// Query parameters for events

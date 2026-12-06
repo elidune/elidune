@@ -235,6 +235,7 @@ use crate::api::{
         // Events
         events::list_events,
         events::get_event,
+        events::get_event_attachment_pdf,
         events::create_event,
         events::update_event,
         events::delete_event,
@@ -661,6 +662,7 @@ use crate::api::{
             // Events
             crate::models::event::Event,
             crate::models::event::EventAttachmentInput,
+            crate::models::event::EventPdfInput,
             crate::models::event::CreateEvent,
             crate::models::event::UpdateEvent,
             crate::models::event::EventQuery,

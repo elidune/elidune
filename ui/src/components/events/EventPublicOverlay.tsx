@@ -6,6 +6,7 @@ import { X } from 'lucide-react';
 import type { Event, PublicType } from '@/types';
 import api from '@/services/api';
 import { base64ToDataUrl, isImageMime } from '@/utils/eventAttachment';
+import EventPdfLink from './EventPdfLink';
 import PublicEventDetailsContent from './PublicEventDetailsContent';
 
 interface EventPublicOverlayProps {
@@ -27,7 +28,7 @@ function fitsWithinViewportHalf(naturalWidth: number, naturalHeight: number) {
   return naturalWidth <= maxWidth && naturalHeight <= maxHeight;
 }
 
-function EventOverlayFlyerImage({ src }: { src: string }) {
+function EventOverlayFlyerImage({ src, alt }: { src: string; alt: string }) {
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
   const [useNaturalSize, setUseNaturalSize] = useState(false);
 
@@ -50,7 +51,7 @@ function EventOverlayFlyerImage({ src }: { src: string }) {
   return (
     <img
       src={src}
-      alt=""
+      alt={alt}
       onLoad={(event) => {
         const img = event.currentTarget;
         updateDisplayMode(img.naturalWidth, img.naturalHeight);
@@ -148,7 +149,7 @@ export default function EventPublicOverlay({
                 {isImageLoading ? (
                   <div className="aspect-[3/4] w-full max-w-[50vw] animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800" />
                 ) : imageSrc ? (
-                  <EventOverlayFlyerImage src={imageSrc} />
+                  <EventOverlayFlyerImage src={imageSrc} alt={detail?.attachmentAltText ?? ''} />
                 ) : null}
               </div>
             )}
@@ -160,6 +161,11 @@ export default function EventPublicOverlay({
                 variant="overlay"
                 hideTitle
               />
+              {event.attachmentPdfFilename && (
+                <div className="mt-5 text-sm">
+                  <EventPdfLink event={event} />
+                </div>
+              )}
             </div>
           </div>
         </div>
