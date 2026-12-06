@@ -82,6 +82,10 @@ RUN chmod +x /app/wait-and-start-server.sh
 
 RUN mkdir -p /meili_data /var/log/supervisor
 
+# elidune-server runs unprivileged under supervisord (see supervisord.conf).
+# It only reads /app and writes temp files (database dump/restore) under /tmp.
+RUN useradd --system --uid 10001 --home-dir /app --no-create-home --shell /usr/sbin/nologin elidune-app
+
 EXPOSE 5432 6379 7700 8080 80
 
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
