@@ -232,7 +232,7 @@ Loan checkout, return, renew, exceptions, and batch loan operations require **`l
 
 | Endpoint | Required auth |
 |---|---|
-| `GET /events/stream` | JWT (full) |
+| `GET /events/stream` | JWT (full). Loan events: every event with `loans_rights` read, otherwise only the caller's own. Hold and transit events: every event with `holds_rights` read, otherwise only the caller's own holds (no transits) |
 | `GET /z3950/search` | JWT + `require_read_items()` |
 | `POST /z3950/import` | JWT + `require_write_items()` |
 
