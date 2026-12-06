@@ -15,6 +15,30 @@ pub struct BuiltQuery {
     pub binds: Vec<serde_json::Value>,
 }
 
+/// Output column names: Unicode letters, digits and `_`, not starting with a digit.
+static OUTPUT_ALIAS_RE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"^[\p{L}_][\p{L}\p{N}_]*$").expect("valid output alias regex")
+});
+
+/// PostgreSQL truncates identifiers longer than `NAMEDATALEN - 1` bytes.
+const MAX_ALIAS_BYTES: usize = 63;
+
+fn validate_alias(alias: &str) -> Result<(), AppError> {
+    if alias.len() > MAX_ALIAS_BYTES || !OUTPUT_ALIAS_RE.is_match(alias) {
+        return Err(AppError::Validation(format!(
+            "Invalid alias '{}': use letters, digits and '_' (max {} bytes), not starting with a digit",
+            alias.chars().take(MAX_ALIAS_BYTES).collect::<String>(),
+            MAX_ALIAS_BYTES
+        )));
+    }
+    Ok(())
+}
+
+/// Quote an SQL identifier (defense in depth; aliases are validated first).
+fn quote_ident(ident: &str) -> String {
+    format!("\"{}\"", ident.replace('"', "\"\""))
+}
+
 pub fn build_sql(query: &StatsBuilderBody) -> Result<BuiltQuery, AppError> {
     super::schema::validate_union_field_usage(query)?;
     let entity = root_entity_def(query)?;
@@ -25,21 +49,36 @@ pub fn build_sql(query: &StatsBuilderBody) -> Result<BuiltQuery, AppError> {
     let mut bind_idx = 1usize;
 
     let mut select_parts: Vec<String> = Vec::new();
+    // Output column names; `orderBy` may only reference these.
+    let mut output_aliases: Vec<String> = Vec::new();
 
     for sf in &query.select {
         let resolved = resolve_field(&sf.field, &query.entity, &alias_map)?;
-        let alias = sf.alias.as_deref().unwrap_or(&sf.field);
+        // Without an explicit alias the column is named after the (schema-checked) field.
+        let alias = match sf.alias.as_deref() {
+            Some(alias) => {
+                validate_alias(alias)?;
+                alias
+            }
+            None => sf.field.as_str(),
+        };
         match resolved {
             ResolvedField::Physical {
                 ref table_alias,
                 ref column,
             } => {
-                select_parts.push(format!(r#""{}"."{}" AS "{}""#, table_alias, column, alias));
+                select_parts.push(format!(
+                    r#""{}"."{}" AS {}"#,
+                    table_alias,
+                    column,
+                    quote_ident(alias)
+                ));
             }
             ResolvedField::Computed { ref expression } => {
-                select_parts.push(format!(r#"({}) AS "{}""#, expression, alias));
+                select_parts.push(format!(r#"({}) AS {}"#, expression, quote_ident(alias)));
             }
         }
+        output_aliases.push(alias.to_string());
     }
 
     if let Some(ref tb) = query.time_bucket {
@@ -51,11 +90,21 @@ pub fn build_sql(query: &StatsBuilderBody) -> Result<BuiltQuery, AppError> {
             } => {
                 let trunc = granularity_to_pg(&tb.granularity);
                 let default_alias = format!("{}_{}", tb.field.replace('.', "_"), trunc);
-                let alias = tb.alias.as_deref().unwrap_or(&default_alias);
+                let alias = match tb.alias.as_deref() {
+                    Some(alias) => {
+                        validate_alias(alias)?;
+                        alias
+                    }
+                    None => default_alias.as_str(),
+                };
                 select_parts.push(format!(
-                    r#"DATE_TRUNC('{}', "{}"."{}") AS "{}""#,
-                    trunc, table_alias, column, alias
+                    r#"DATE_TRUNC('{}', "{}"."{}") AS {}"#,
+                    trunc,
+                    table_alias,
+                    column,
+                    quote_ident(alias)
                 ));
+                output_aliases.push(alias.to_string());
             }
             ResolvedField::Computed { .. } => {
                 return Err(AppError::Validation("timeBucket cannot use a computed field; use a physical date/timestamptz column".into()));
@@ -70,8 +119,10 @@ pub fn build_sql(query: &StatsBuilderBody) -> Result<BuiltQuery, AppError> {
                 table_alias,
                 column,
             } => {
+                validate_alias(&agg.alias)?;
                 let expr = build_agg_expr(&agg.function, &table_alias, &column);
-                select_parts.push(format!(r#"{} AS "{}""#, expr, agg.alias));
+                select_parts.push(format!(r#"{} AS {}"#, expr, quote_ident(&agg.alias)));
+                output_aliases.push(agg.alias.clone());
             }
             ResolvedField::Computed { .. } => {
                 return Err(AppError::Validation(
@@ -118,13 +169,18 @@ pub fn build_sql(query: &StatsBuilderBody) -> Result<BuiltQuery, AppError> {
             .order_by
             .iter()
             .map(|ob| {
+                if !output_aliases.contains(&ob.field) {
+                    return Err(AppError::Validation(
+                        "orderBy must reference a select, timeBucket or aggregation alias".into(),
+                    ));
+                }
                 let dir = match ob.dir.unwrap_or(SortDirection::Asc) {
                     SortDirection::Asc => "ASC",
                     SortDirection::Desc => "DESC",
                 };
-                format!(r#""{}" {}"#, ob.field, dir)
+                Ok(format!("{} {}", quote_ident(&ob.field), dir))
             })
-            .collect();
+            .collect::<Result<_, AppError>>()?;
         format!(" ORDER BY {}", ob_parts.join(", "))
     } else {
         String::new()
@@ -386,8 +442,8 @@ fn build_condition_sql(
 mod tests {
     use super::build_sql;
     use crate::models::stats_builder::{
-        AggregateFunction, SelectField, StatsAggregation, StatsBuilderBody, TimeBucket,
-        TimeGranularity,
+        AggregateFunction, SelectField, SortDirection, StatsAggregation, StatsBuilderBody,
+        StatsOrderBy, TimeBucket, TimeGranularity,
     };
     use crate::services::stats::validator::validate;
 
@@ -471,5 +527,94 @@ mod tests {
             offset: None,
         };
         assert!(validate(&q).is_err());
+    }
+
+    fn select_body(alias: &str) -> StatsBuilderBody {
+        let mut q = minimal_union_body();
+        q.union_with.clear();
+        q.select = vec![SelectField {
+            field: "loans.date".to_string(),
+            alias: Some(alias.to_string()),
+        }];
+        q
+    }
+
+    fn assert_rejected(q: &StatsBuilderBody) {
+        match build_sql(q) {
+            Err(crate::error::AppError::Validation(_)) => {}
+            Err(other) => panic!("expected a validation error, got {other:?}"),
+            Ok(built) => panic!("expected a validation error, built {}", built.data_sql),
+        }
+    }
+
+    #[test]
+    fn select_alias_with_quote_is_rejected() {
+        assert_rejected(&select_body(r#"x", (SELECT 1) AS "y"#));
+    }
+
+    #[test]
+    fn aggregation_alias_with_quote_is_rejected() {
+        let mut q = minimal_union_body();
+        q.aggregations[0].alias = r#"n" FROM users --"#.to_string();
+        assert_rejected(&q);
+    }
+
+    #[test]
+    fn time_bucket_alias_with_quote_is_rejected() {
+        let mut q = minimal_union_body();
+        q.time_bucket = Some(TimeBucket {
+            field: "loans.date".to_string(),
+            granularity: TimeGranularity::Month,
+            alias: Some(r#"m"; DROP TABLE x; --"#.to_string()),
+        });
+        assert_rejected(&q);
+    }
+
+    #[test]
+    fn overlong_alias_is_rejected() {
+        assert_rejected(&select_body(&"a".repeat(64)));
+    }
+
+    #[test]
+    fn order_by_unknown_alias_is_rejected() {
+        let mut q = minimal_union_body();
+        q.order_by = vec![StatsOrderBy {
+            field: r#"n" DESC, (SELECT 1) --"#.to_string(),
+            dir: None,
+        }];
+        assert_rejected(&q);
+        q.order_by[0].field = "not_an_output".to_string();
+        assert_rejected(&q);
+    }
+
+    #[test]
+    fn order_by_output_alias_is_accepted() {
+        let mut q = minimal_union_body();
+        q.order_by = vec![StatsOrderBy {
+            field: "n".to_string(),
+            dir: Some(SortDirection::Desc),
+        }];
+        let built = build_sql(&q).expect("build_sql");
+        assert!(
+            built.data_sql.contains(r#"ORDER BY "n" DESC"#),
+            "{}",
+            built.data_sql
+        );
+    }
+
+    #[test]
+    fn order_by_default_select_alias_is_accepted() {
+        let mut q = select_body("d");
+        q.select[0].alias = None;
+        q.order_by = vec![StatsOrderBy {
+            field: "loans.date".to_string(),
+            dir: None,
+        }];
+        build_sql(&q).expect("default alias is the field name");
+    }
+
+    #[test]
+    fn accented_alias_is_accepted() {
+        build_sql(&select_body("prêts_année")).expect("unicode letters are allowed");
     }
 }
