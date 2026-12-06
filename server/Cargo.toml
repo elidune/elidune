@@ -37,6 +37,7 @@ rand = "0.8"
 base32 = "0.4"
 base64 = "0.21"
 sha1 = "0.10"
+subtle = "2.6"
 
 # Validation
 validator = { version = "0.18", features = ["derive"] }

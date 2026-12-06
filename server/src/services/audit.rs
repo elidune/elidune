@@ -505,36 +505,38 @@ fn trace_audit(
     );
 }
 
-/// Strip sensitive field names from a JSONB payload before storing.
-pub fn mask_sensitive_fields(mut value: Value) -> Value {
-    const SENSITIVE: &[&str] = &[
-        "password",
-        "smtp_password",
-        "dataBase64",
-        "attachmentDataBase64",
-        "token",
-        "totp_secret",
-        "recovery_codes",
-        "recovery_codes_used",
-        "jwt_secret",
-        "new_password",
-        "current_password",
-    ];
-
-    if let Value::Object(ref mut map) = value {
-        for key in SENSITIVE {
-            if map.contains_key(*key) {
-                map.insert(key.to_string(), Value::String("[redacted]".to_string()));
-            }
-        }
-        // Recurse into nested objects (e.g. old_value/new_value in config events)
-        for v in map.values_mut() {
-            if v.is_object() {
-                *v = mask_sensitive_fields(v.clone());
-            }
-        }
+/// Redact sensitive values in a JSONB payload before storing, at any depth
+/// (objects, arrays and tuple payloads such as `[id, body]`).
+pub fn mask_sensitive_fields(value: Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(key, v)| {
+                    let v = if is_sensitive_key(&key) {
+                        Value::String("[redacted]".to_string())
+                    } else {
+                        mask_sensitive_fields(v)
+                    };
+                    (key, v)
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.into_iter().map(mask_sensitive_fields).collect()),
+        other => other,
     }
-    value
+}
+
+/// Case- and separator-insensitive match (`newPassword`, `new_password`, `smtp-password`).
+fn is_sensitive_key(key: &str) -> bool {
+    const SUFFIXES: &[&str] = &["password", "secret", "token", "database64"];
+    const EXACT: &[&str] = &["recoverycodes", "recoverycodesused"];
+    let normalized: String = key
+        .chars()
+        .filter(|c| *c != '_' && *c != '-')
+        .flat_map(char::to_lowercase)
+        .collect();
+    EXACT.contains(&normalized.as_str())
+        || SUFFIXES.iter().any(|suffix| normalized.ends_with(suffix))
 }
 
 /// X-Forwarded-For (first IP) → X-Real-IP → optional TCP peer address.
@@ -569,6 +571,58 @@ pub fn extract_client_ip(headers: &HeaderMap) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::event;
+
+    mod masking {
+        use super::super::mask_sensitive_fields;
+        use serde_json::json;
+
+        const R: &str = "[redacted]";
+
+        #[test]
+        fn masks_object_inside_tuple_array() {
+            let masked = mask_sensitive_fields(json!([42, { "login": "x", "password": "p" }]));
+            assert_eq!(masked, json!([42, { "login": "x", "password": R }]));
+        }
+
+        #[test]
+        fn masks_objects_nested_in_arrays_and_objects() {
+            let masked = mask_sensitive_fields(json!({
+                "items": [{ "a": [{ "smtpPassword": "p" }] }],
+                "outer": { "inner": { "totp_secret": "s" } }
+            }));
+            assert_eq!(masked["items"][0]["a"][0]["smtpPassword"], R);
+            assert_eq!(masked["outer"]["inner"]["totp_secret"], R);
+        }
+
+        #[test]
+        fn masks_camel_and_snake_case_variants() {
+            let masked = mask_sensitive_fields(json!({
+                "newPassword": "a",
+                "current_password": "b",
+                "recoveryCodes": ["1"],
+                "jwtSecret": "c",
+                "challengeToken": "d",
+                "logoDataBase64": "e"
+            }));
+            for key in [
+                "newPassword",
+                "current_password",
+                "recoveryCodes",
+                "jwtSecret",
+                "challengeToken",
+                "logoDataBase64",
+            ] {
+                assert_eq!(masked[key], R, "{key}");
+            }
+        }
+
+        #[test]
+        fn keeps_non_sensitive_fields() {
+            let input =
+                json!({ "login": "x", "tokenVersion": 3, "passwordChanged": true, "ids": [1, 2] });
+            assert_eq!(mask_sensitive_fields(input.clone()), input);
+        }
+    }
 
     #[test]
     fn internal_audit_event_constants_have_expected_values() {
