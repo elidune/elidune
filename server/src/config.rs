@@ -470,20 +470,57 @@ pub struct AppConfig {
     pub privacy: PrivacyConfig,
 }
 
+const CORS_ORIGINS_ENV: &str = "ELIDUNE_SERVER__CORS_ORIGINS";
+
+/// `ELIDUNE_SERVER__CORS_ORIGINS`: comma-separated origins, or a JSON array of strings.
+fn parse_origin_list(raw: &str) -> Result<Vec<String>, ConfigError> {
+    let raw = raw.trim();
+    if raw.starts_with('[') {
+        return serde_json::from_str(raw).map_err(|e| {
+            ConfigError::Message(format!("{CORS_ORIGINS_ENV}: invalid JSON array: {e}"))
+        });
+    }
+    Ok(raw
+        .split(',')
+        .map(str::trim)
+        .filter(|origin| !origin.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
 impl AppConfig {
-    /// Load configuration from the given file path.
+    /// Load configuration from the given file path, then `ELIDUNE_*` environment variables.
     pub fn load(path: Option<impl AsRef<Path>>) -> Result<Self, ConfigError> {
+        Self::load_from(path, None)
+    }
+
+    /// Same as [`Self::load`] with an explicit environment map (`None`: process environment).
+    pub fn load_from(
+        path: Option<impl AsRef<Path>>,
+        env: Option<std::collections::HashMap<String, String>>,
+    ) -> Result<Self, ConfigError> {
         let mut builder = Config::builder();
         if let Some(path) = path {
             builder = builder
                 .add_source(File::from(path.as_ref().to_path_buf().as_path()).required(false));
         }
 
+        // List-valued keys are parsed here: config-rs list parsing would require
+        // `try_parsing`, which also turns numeric-looking strings (secrets) into numbers.
+        let cors_raw = match &env {
+            Some(map) => map.get(CORS_ORIGINS_ENV).cloned(),
+            None => std::env::var(CORS_ORIGINS_ENV).ok(),
+        };
+        if let Some(raw) = cors_raw {
+            builder = builder.set_override("server.cors_origins", parse_origin_list(&raw)?)?;
+        }
+
         let config = builder
             .add_source(
                 Environment::with_prefix("ELIDUNE")
                     .prefix_separator("_")
-                    .separator("__"),
+                    .separator("__")
+                    .source(env),
             )
             .build()?;
 
@@ -679,6 +716,60 @@ impl Default for LoggingConfig {
 #[cfg(test)]
 mod tests {
     use super::{AppConfig, DatabaseConfig, MeilisearchConfig};
+
+    fn load_with_env(vars: &[(&str, &str)]) -> AppConfig {
+        let mut env: std::collections::HashMap<String, String> = vars
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+            .collect();
+        env.entry("ELIDUNE_DATABASE__URL".into())
+            .or_insert_with(|| "postgres://localhost/elidune".into());
+        AppConfig::load_from(Some("config/sample.toml"), Some(env)).expect("load config")
+    }
+
+    #[test]
+    fn cors_origins_env_accepts_a_comma_separated_list() {
+        let cfg = load_with_env(&[(
+            "ELIDUNE_SERVER__CORS_ORIGINS",
+            "https://a.example.org, https://b.example.org",
+        )]);
+        assert_eq!(
+            cfg.server.cors_origins,
+            Some(vec![
+                "https://a.example.org".to_string(),
+                "https://b.example.org".to_string()
+            ])
+        );
+    }
+
+    #[test]
+    fn cors_origins_env_accepts_a_json_array() {
+        let cfg = load_with_env(&[(
+            "ELIDUNE_SERVER__CORS_ORIGINS",
+            r#"["https://a.example.org"]"#,
+        )]);
+        assert_eq!(
+            cfg.server.cors_origins,
+            Some(vec!["https://a.example.org".to_string()])
+        );
+    }
+
+    #[test]
+    fn other_env_strings_are_not_reparsed() {
+        let cfg = load_with_env(&[
+            ("ELIDUNE_SERVER__CORS_ORIGINS", "https://a.example.org"),
+            ("ELIDUNE_USERS__JWT_SECRET", "000123,456"),
+            (
+                "ELIDUNE_SERVER__TRUSTED_PROXIES",
+                "127.0.0.1/32,172.17.0.1/32",
+            ),
+        ]);
+        assert_eq!(cfg.users.jwt_secret, "000123,456");
+        assert_eq!(
+            cfg.server.trusted_proxies.as_deref(),
+            Some("127.0.0.1/32,172.17.0.1/32")
+        );
+    }
 
     #[test]
     fn database_pool_sizes_default_when_omitted() {
