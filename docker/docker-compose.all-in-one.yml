@@ -2,7 +2,7 @@
 # Config: `ELIDUNE_*` env vars (prefix ELIDUNE, nested keys use __) override TOML — see server/src/config.rs.
 #
 # Optional overrides (set in `.env`; do not set empty values — breaks deserialization):
-#   ELIDUNE_SERVER__CORS_ORIGINS — JSON array, e.g. ["https://app.example.com"]
+#   ELIDUNE_SERVER__CORS_ORIGINS — comma-separated origins (or a JSON array), e.g. https://app.example.com,https://admin.example.com
 #   ELIDUNE_LOGGING__FILE_PATH, ELIDUNE_LOGGING__FILE_ROTATION — when logging.output=file
 #
 

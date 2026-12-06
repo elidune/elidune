@@ -207,6 +207,6 @@ Authorization: Bearer <staff token>
 
 ## Notes
 
-- **CORS:** If the browser calls the API on another origin, set `[server].cors_origins` in TOML to your frontend origin(s) for production.
+- **CORS:** If the browser calls the API on another origin, set `[server].cors_origins` in TOML (or `ELIDUNE_SERVER__CORS_ORIGINS=https://a.example.org,https://b.example.org`) to your frontend origin(s) for production.
 - **WebSockets:** Elidune’s API is primarily HTTP/JSON; if you add WebSocket routes later, use `Upgrade` and `Connection` headers in Nginx (see Nginx WebSocket proxy docs).
 - **“Complete” Docker stack** (API + UI + DB in one compose): see [README-docker.md](../README-docker.md) for host-level Nginx in front of published ports.
