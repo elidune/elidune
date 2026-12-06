@@ -256,9 +256,9 @@ impl Repository {
             "WHERE i.biblio_id = $1 AND i.archived_at IS NULL ORDER BY {SERIAL_COPY_ORDER}"
         ));
         let mut items = sqlx::query_as::<_, Item>(&sql)
-        .bind(biblio_id)
-        .fetch_all(&self.pool)
-        .await?;
+            .bind(biblio_id)
+            .fetch_all(&self.pool)
+            .await?;
         self.fill_expected_return_dates(&mut items).await?;
         Ok(items)
     }

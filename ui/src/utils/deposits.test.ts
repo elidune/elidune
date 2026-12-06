@@ -71,9 +71,9 @@ function axiosError(status: number, code: string, message = 'server', extra: Rec
 describe('deposit badge', () => {
   it('formats the short French badge and staff tooltip', async () => {
     const t = await tFor('fr');
-    assert.equal(depositBadgeText(deposit, t, 'fr'), 'Dépôt: Médiathèque départementale');
+    assert.equal(depositBadgeText(deposit, t), 'Dépôt: Médiathèque départementale');
     assert.equal(
-      depositBadgeText(deposit, t, 'fr', 'public'),
+      depositBadgeText(deposit, t),
       'Dépôt: Médiathèque départementale',
     );
     assert.equal(
@@ -81,13 +81,13 @@ describe('deposit badge', () => {
       'LOT-2026 · retour le 1 septembre 2026',
     );
     assert.equal(depositBadgeTooltip(deposit, t, 'fr', 'public'), null);
-    assert.equal(depositBadgeText(null, t, 'fr'), null);
-    assert.equal(depositBadgeText(undefined, t, 'fr'), null);
+    assert.equal(depositBadgeText(null, t), null);
+    assert.equal(depositBadgeText(undefined, t), null);
   });
 
   it('formats the English badge and permanent tooltip', async () => {
     const t = await tFor('en');
-    assert.equal(depositBadgeText(deposit, t, 'en'), 'Deposit: Médiathèque départementale');
+    assert.equal(depositBadgeText(deposit, t), 'Deposit: Médiathèque départementale');
     assert.equal(
       depositBadgeTooltip(deposit, t, 'en'),
       'LOT-2026 · return on September 1, 2026',

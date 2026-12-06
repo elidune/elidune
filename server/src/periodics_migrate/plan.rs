@@ -106,15 +106,16 @@ pub fn build_plan(
         );
         let items = items_by_biblio.get(&biblio.id).cloned().unwrap_or_default();
         let key = resolve_cluster_key(&parsed.cluster_key, &overrides.cluster_merges);
-        grouped.entry(key).or_default().push((biblio, parsed, items));
+        grouped
+            .entry(key)
+            .or_default()
+            .push((biblio, parsed, items));
     }
 
     let mut applied_merges = overrides.cluster_merges.clone();
     if overrides.auto_merge_typo_clusters {
-        let (merged, fuzzy) = merge_grouped_by_fuzzy_similarity(
-            grouped,
-            overrides.auto_merge_min_similarity,
-        );
+        let (merged, fuzzy) =
+            merge_grouped_by_fuzzy_similarity(grouped, overrides.auto_merge_min_similarity);
         grouped = merged;
         applied_merges.extend(fuzzy);
     }
@@ -201,7 +202,9 @@ fn title_len(title: &str) -> usize {
     title.chars().filter(|c| !c.is_whitespace()).count()
 }
 
-fn infer_site_id(members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)]) -> Option<i64> {
+fn infer_site_id(
+    members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)],
+) -> Option<i64> {
     let mut counts: HashMap<i64, u32> = HashMap::new();
     for (_, _, items) in members {
         for item in items {
@@ -214,9 +217,7 @@ fn infer_site_id(members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow
         .map(|(site, _)| site)
 }
 
-fn issue_collisions(
-    members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)],
-) -> bool {
+fn issue_collisions(members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)]) -> bool {
     let mut seen = HashMap::new();
     for (_, parsed, _) in members {
         if parsed.supplement {
@@ -275,23 +276,19 @@ fn infer_first_issue_date(members: &[PlannedMember]) -> Option<NaiveDate> {
     dates.into_iter().min()
 }
 
+/// Biblio rows grouped by cluster key.
+type GroupedBiblios = HashMap<String, Vec<(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)>>;
+
 fn merge_grouped_by_fuzzy_similarity(
-    grouped: HashMap<String, Vec<(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)>>,
+    grouped: GroupedBiblios,
     min_similarity: f64,
-) -> (
-    HashMap<String, Vec<(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)>>,
-    HashMap<String, String>,
-) {
-    let sizes: HashMap<String, usize> = grouped
-        .iter()
-        .map(|(k, v)| (k.clone(), v.len()))
-        .collect();
+) -> (GroupedBiblios, HashMap<String, String>) {
+    let sizes: HashMap<String, usize> = grouped.iter().map(|(k, v)| (k.clone(), v.len())).collect();
     let merges = suggest_cluster_merges(&sizes, min_similarity);
     if merges.is_empty() {
         return (grouped, HashMap::new());
     }
-    let mut out: HashMap<String, Vec<(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)>> =
-        HashMap::new();
+    let mut out: GroupedBiblios = HashMap::new();
     for (key, members) in grouped {
         let canon = resolve_cluster_key(&key, &merges);
         out.entry(canon).or_default().extend(members);
@@ -299,15 +296,15 @@ fn merge_grouped_by_fuzzy_similarity(
     (out, merges)
 }
 
-pub fn clusters_for_apply<'a>(
-    plan: &'a MigrationPlan,
+pub fn clusters_for_apply(
+    plan: &MigrationPlan,
     include_review: bool,
-) -> impl Iterator<Item = &'a PlannedCluster> {
-    plan.clusters.iter().filter(move |cluster| {
-        match cluster.confidence {
+) -> impl Iterator<Item = &PlannedCluster> {
+    plan.clusters
+        .iter()
+        .filter(move |cluster| match cluster.confidence {
             ParseConfidence::High => true,
             ParseConfidence::Review => include_review,
             ParseConfidence::Blocked => false,
-        }
-    })
+        })
 }

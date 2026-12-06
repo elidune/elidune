@@ -573,8 +573,14 @@ async fn mark_item_lost_on_shelf_own_stock_without_fine() {
     assert_eq!(body["itemStatus"], "lost");
     assert_eq!(body["borrowable"], false);
     assert_eq!(body["loanClosed"], false);
-    assert!(body["loanId"].is_null() || body.get("loanId").is_none(), "{body}");
-    assert!(body["charge"].is_null(), "own-stock shelf must not bill: {body}");
+    assert!(
+        body["loanId"].is_null() || body.get("loanId").is_none(),
+        "{body}"
+    );
+    assert!(
+        body["charge"].is_null(),
+        "own-stock shelf must not bill: {body}"
+    );
 
     let item = item_copy(&app, &admin_token, item_id).await;
     assert_eq!(item["circulationStatus"], 1);

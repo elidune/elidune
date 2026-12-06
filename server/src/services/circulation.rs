@@ -91,13 +91,11 @@ impl CirculationService {
         let deposit = self.repository.item_deposit_replacement(item_id).await?;
         let has_open_loan = match loan_id {
             Some(_) => true,
-            None => {
-                !self
-                    .repository
-                    .loans_get_active_ids_for_item(item_id)
-                    .await?
-                    .is_empty()
-            }
+            None => !self
+                .repository
+                .loans_get_active_ids_for_item(item_id)
+                .await?
+                .is_empty(),
         };
         // Lost: amount is always optional. Deposit uses rate/price/staff amount when
         // available; otherwise mark lost without a charge. Own-stock bills only on
@@ -455,8 +453,7 @@ impl CirculationService {
             }
         }
         if applied.loan_closed {
-            if let (Some(closed_loan_id), Some(closed_user_id)) =
-                (applied.loan_id, applied.user_id)
+            if let (Some(closed_loan_id), Some(closed_user_id)) = (applied.loan_id, applied.user_id)
             {
                 self.events
                     .loan_returned(closed_loan_id, closed_user_id, applied.item_id);

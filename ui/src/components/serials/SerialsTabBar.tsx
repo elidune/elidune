@@ -1,12 +1,7 @@
 import { Gift, Newspaper } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { SectionTabBar } from '@/components/common';
-
-export type SerialsTab = 'subscriptions' | 'gifts';
-
-export function isSerialsTab(value: string | null): value is SerialsTab {
-  return value === 'subscriptions' || value === 'gifts';
-}
+import type { SerialsTab } from '@/components/serials/serialsTab';
 
 type SerialsTabBarProps = {
   activeTab: SerialsTab;

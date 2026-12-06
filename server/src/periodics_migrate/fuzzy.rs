@@ -58,7 +58,7 @@ pub fn suggest_cluster_merges(
     compress_merge_chains(merges)
 }
 
-fn compress_merge_chains(mut merges: HashMap<String, String>) -> HashMap<String, String> {
+fn compress_merge_chains(merges: HashMap<String, String>) -> HashMap<String, String> {
     fn resolve(key: &str, merges: &HashMap<String, String>) -> String {
         let mut current = key.to_string();
         let mut seen = std::collections::HashSet::new();
@@ -112,9 +112,7 @@ fn levenshtein_chars(a: &str, b: &str) -> usize {
         curr[0] = i;
         for j in 1..=m {
             let cost = if a[i - 1] == b[j - 1] { 0 } else { 1 };
-            curr[j] = (prev[j] + 1)
-                .min(curr[j - 1] + 1)
-                .min(prev[j - 1] + cost);
+            curr[j] = (prev[j] + 1).min(curr[j - 1] + 1).min(prev[j - 1] + cost);
         }
         std::mem::swap(&mut prev, &mut curr);
     }
@@ -132,11 +130,11 @@ mod tests {
 
     #[test]
     fn suggest_merges_typo_into_larger() {
-        let sizes = HashMap::from([
-            ("4 saisons".to_string(), 31),
-            ("4 saisonns".to_string(), 1),
-        ]);
+        let sizes = HashMap::from([("4 saisons".to_string(), 31), ("4 saisonns".to_string(), 1)]);
         let merges = suggest_cluster_merges(&sizes, 0.90);
-        assert_eq!(merges.get("4 saisonns").map(String::as_str), Some("4 saisons"));
+        assert_eq!(
+            merges.get("4 saisonns").map(String::as_str),
+            Some("4 saisons")
+        );
     }
 }

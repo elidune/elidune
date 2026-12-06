@@ -7,10 +7,8 @@ use std::collections::HashMap;
 use unicode_normalization::UnicodeNormalization;
 
 static RE_HS: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(
-        r"(?i)hors[\s-]*s[ée]rie|h\.\s*s\.|\bhs\b|n[°o]?\s*sp[ée]cial|\bsp[ée]cial\b",
-    )
-    .expect("hs regex")
+    Regex::new(r"(?i)hors[\s-]*s[ée]rie|h\.\s*s\.|\bhs\b|n[°o]?\s*sp[ée]cial|\bsp[ée]cial\b")
+        .expect("hs regex")
 });
 static RE_EXPLICIT_ISSUE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)\bn[°o\.]?\s*(\d+)\b|\bno\.?\s*(\d+)\b").expect("issue regex"));
@@ -167,7 +165,9 @@ fn strip_suffixes(text: &str) -> String {
     ] {
         base = re.replace(&base, "").to_string();
     }
-    base.split_whitespace().collect::<Vec<_>>().join(" ")
+    base.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
         .trim_matches(|c: char| c == ',' || c == '-' || c == ' ')
         .to_string()
 }
@@ -207,5 +207,4 @@ mod tests {
         let p = parse_periodic_title("Science et vie junior HS 56", None, &aliases);
         assert!(p.supplement);
     }
-
 }

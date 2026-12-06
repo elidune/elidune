@@ -142,10 +142,7 @@ pub async fn run(args: &[String]) -> Result<(), MigrateFailure> {
             emit_report(&file, parsed.format, parsed.out.as_deref())?;
         }
         Subcommand::Analyze => {
-            let corrections = parsed
-                .corrections
-                .clone()
-                .unwrap_or_default();
+            let corrections = parsed.corrections.clone().unwrap_or_default();
             let plan = load_plan(&pool, &corrections).await?;
             let report = AnalyzeReport {
                 dry_run: true,
@@ -154,9 +151,10 @@ pub async fn run(args: &[String]) -> Result<(), MigrateFailure> {
             emit_report(&report, parsed.format, parsed.out.as_deref())?;
         }
         Subcommand::Apply { dry_run } => {
-            let corrections = parsed.corrections.as_ref().ok_or_else(|| {
-                MigrateFailure::invalid("apply requires --corrections <path>")
-            })?;
+            let corrections = parsed
+                .corrections
+                .as_ref()
+                .ok_or_else(|| MigrateFailure::invalid("apply requires --corrections <path>"))?;
             let plan = load_plan(&pool, corrections).await?;
             let apply_summary = if dry_run {
                 None
@@ -168,8 +166,8 @@ pub async fn run(args: &[String]) -> Result<(), MigrateFailure> {
                         parsed.include_review,
                         &issue_override_index(&corrections.issue_overrides),
                     )
-                        .await
-                        .map_err(MigrateFailure::failed)?,
+                    .await
+                    .map_err(MigrateFailure::failed)?,
                 )
             };
             let report = ApplyReport {
@@ -180,9 +178,7 @@ pub async fn run(args: &[String]) -> Result<(), MigrateFailure> {
             emit_report(&report, parsed.format, parsed.out.as_deref())?;
         }
         Subcommand::Verify => {
-            let report = verify(&pool)
-                .await
-                .map_err(MigrateFailure::failed)?;
+            let report = verify(&pool).await.map_err(MigrateFailure::failed)?;
             emit_report(&report, parsed.format, parsed.out.as_deref())?;
         }
     }
@@ -260,10 +256,7 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs, MigrateFailure> {
     }
 
     let corrections = if let Some(path) = corrections_path {
-        Some(
-            load_corrections_file(Path::new(&path))
-                .map_err(MigrateFailure::invalid)?,
-        )
+        Some(load_corrections_file(Path::new(&path)).map_err(MigrateFailure::invalid)?)
     } else {
         None
     };
@@ -301,8 +294,13 @@ async fn connect_database(db: &DatabaseConfig) -> Result<PgPool, sqlx::Error> {
 
 async fn fetch_sources(
     pool: &PgPool,
-) -> Result<(Vec<PeriodicBiblioRow>, std::collections::HashMap<i64, Vec<ItemRow>>), MigrateFailure>
-{
+) -> Result<
+    (
+        Vec<PeriodicBiblioRow>,
+        std::collections::HashMap<i64, Vec<ItemRow>>,
+    ),
+    MigrateFailure,
+> {
     let biblios: Vec<PeriodicBiblioRow> = sqlx::query_as(
         "SELECT id, title, publication_date FROM biblios \
          WHERE media_type = 'periodic' AND archived_at IS NULL \
@@ -351,15 +349,11 @@ async fn load_plan(
     let (biblios, items_by_biblio) = fetch_sources(pool).await?;
     let overrides = corrections.to_overrides();
 
-    let migrated: i64 = match sqlx::query_scalar(
-        "SELECT COUNT(*)::bigint FROM periodic_migration_sources",
-    )
-    .fetch_one(pool)
-    .await
-    {
-        Ok(count) => count,
-        Err(_) => 0,
-    };
+    let migrated: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::bigint FROM periodic_migration_sources")
+            .fetch_one(pool)
+            .await
+            .unwrap_or_default();
 
     let mut plan = build_plan(biblios, items_by_biblio, &overrides);
     plan.skipped_already_migrated = migrated;
