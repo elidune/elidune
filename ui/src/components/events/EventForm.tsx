@@ -14,7 +14,19 @@ import {
 } from '@/utils/eventPublicType';
 import { localizedPublicTypeLabel } from '@/utils/publicTypeDisplay';
 import { CHILD_PUBLIC_TYPE_NAME } from '@/utils/legalGuardian';
-import { fileToAttachmentInput, base64ToDataUrl, isImageMime } from '@/utils/eventAttachment';
+import {
+  EVENT_ATTACHMENT_ACCEPT,
+  MAX_ALT_TEXT_CHARS,
+  MAX_EVENT_ATTACHMENT_BYTES,
+  altTextProblem,
+  base64ToDataUrl,
+  buildAttachmentInput,
+  classifyAttachment,
+  isImageMime,
+  pngFileName,
+  type AttachmentClassification,
+} from '@/utils/eventAttachment';
+import { renderPdfFirstPage } from '@/utils/pdfPreview';
 import {
   formChoiceControlClass,
   formControlClass,
@@ -29,6 +41,23 @@ export interface EventFormProps {
   onLoadingChange: (loading: boolean) => void;
   onSuccess: () => void;
 }
+
+/** File chosen in the form. A PDF is held as its rendered first page plus the original bytes. */
+interface AttachmentSelection {
+  fileName: string;
+  imageBytes: Uint8Array;
+  imageMime: string;
+  pdf?: { fileName: string; bytes: Uint8Array };
+}
+
+const REFUSAL_KEYS: Record<
+  Extract<AttachmentClassification, { ok: false }>['reason'],
+  string
+> = {
+  unsupported: 'events.attachmentUnsupported',
+  too_large: 'events.attachmentTooLarge',
+  empty: 'events.attachmentEmpty',
+};
 
 export default function EventForm({
   formId,
@@ -62,8 +91,13 @@ export default function EventForm({
   const [audienceError, setAudienceError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
+  const [attachment, setAttachment] = useState<AttachmentSelection | null>(null);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [converting, setConverting] = useState(false);
+  const [altText, setAltText] = useState(initialValues?.attachmentAltText ?? '');
+  const [altTextError, setAltTextError] = useState<string | null>(null);
   const [removeAttachment, setRemoveAttachment] = useState(false);
+  const selectionSeq = useRef(0);
 
   const { data: fullEvent } = useQuery({
     queryKey: ['event-edit', initialValues?.id],
@@ -73,15 +107,19 @@ export default function EventForm({
   });
 
   const attachmentSource = fullEvent ?? initialValues;
-  const previewMime = attachmentFile?.type ?? attachmentSource?.attachmentMimeType ?? '';
-  const previewIsImage = attachmentFile
-    ? isImageMime(attachmentFile.type)
-    : isImageMime(previewMime);
+  const storedMime = attachmentSource?.attachmentMimeType ?? '';
+  const storedIsImage = isImageMime(storedMime);
+  const storedHasPdf = !!attachmentSource?.attachmentPdfFilename;
 
-  const attachmentPreviewUrl = useMemo(() => {
-    if (attachmentFile && isImageMime(attachmentFile.type)) return URL.createObjectURL(attachmentFile);
-    return null;
-  }, [attachmentFile]);
+  const attachmentPreviewUrl = useMemo(
+    () =>
+      attachment
+        ? URL.createObjectURL(
+            new Blob([attachment.imageBytes as BlobPart], { type: attachment.imageMime }),
+          )
+        : null,
+    [attachment],
+  );
 
   useEffect(() => {
     return () => {
@@ -89,15 +127,94 @@ export default function EventForm({
     };
   }, [attachmentPreviewUrl]);
 
+  const hasImage = !removeAttachment && (attachment !== null || storedIsImage);
+  const imageFromPdf = attachment ? attachment.pdf !== undefined : storedHasPdf;
+
+  const setConversion = (active: boolean) => {
+    setConverting(active);
+    onLoadingChange(active);
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    const seq = ++selectionSeq.current;
+    const isCurrent = () => seq === selectionSeq.current;
+    setAttachmentError(null);
+    setAltTextError(null);
+    setRemoveAttachment(false);
+    setConversion(false);
+    if (!file) {
+      setAttachment(null);
+      return;
+    }
+    const refuse = (message: string) => {
+      if (!isCurrent()) return;
+      setAttachment(null);
+      setAttachmentError(message);
+      input.value = '';
+    };
+    const fileName = file.name;
+    // The stored alt text described the previous file: drop it unless the user edited it.
+    if (altText === (attachmentSource?.attachmentAltText ?? '')) setAltText('');
+    if (file.size > MAX_EVENT_ATTACHMENT_BYTES) {
+      refuse(t(REFUSAL_KEYS.too_large, { fileName }));
+      return;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const verdict = classifyAttachment(bytes);
+    if (!verdict.ok) {
+      refuse(t(REFUSAL_KEYS[verdict.reason], { fileName }));
+      return;
+    }
+    if (verdict.kind !== 'pdf') {
+      if (!isCurrent()) return;
+      setAttachment({
+        fileName,
+        imageBytes: bytes,
+        imageMime: verdict.kind === 'jpeg' ? 'image/jpeg' : verdict.kind === 'webp' ? 'image/webp' : 'image/png',
+      });
+      return;
+    }
+    if (!isCurrent()) return;
+    setConversion(true);
+    try {
+      const png = await renderPdfFirstPage(bytes);
+      if (!isCurrent()) return;
+      setAttachment({
+        fileName: pngFileName(fileName),
+        imageBytes: png,
+        imageMime: 'image/png',
+        pdf: { fileName, bytes },
+      });
+    } catch {
+      refuse(t('events.attachmentPdfRenderFailed', { fileName }));
+    } finally {
+      if (isCurrent()) setConversion(false);
+    }
+  };
+
   const [prevEventId, setPrevEventId] = useState(initialValues?.id);
   if (initialValues?.id !== prevEventId) {
     setPrevEventId(initialValues?.id);
-    setAttachmentFile(null);
+    setAttachment(null);
+    setAttachmentError(null);
+    setAltText(initialValues?.attachmentAltText ?? '');
+    setAltTextError(null);
     setRemoveAttachment(false);
   }
 
+  const attachmentInput = (selection: AttachmentSelection) =>
+    buildAttachmentInput({
+      fileName: selection.fileName,
+      imageBytes: selection.imageBytes,
+      pdf: selection.pdf,
+      altText,
+    });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (converting) return;
     const audience = resolveEventAudiences({
       allAudiences: formData.allAudiences,
       publicTypes: formData.publicTypes,
@@ -107,6 +224,15 @@ export default function EventForm({
       setAudienceError(t(eventAudienceErrorKey(audience.reason)));
       return;
     }
+    const altProblem = hasImage ? altTextProblem(imageFromPdf, altText) : null;
+    if (altProblem) {
+      setSaveError(null);
+      setAltTextError(
+        t(altProblem === 'required' ? 'events.attachmentAltTextRequired' : 'events.attachmentAltTextTooLong'),
+      );
+      return;
+    }
+    setAltTextError(null);
     setAudienceError(null);
     setSaveError(null);
     onLoadingChange(true);
@@ -131,7 +257,10 @@ export default function EventForm({
       if (isEdit && initialValues) {
         const u: UpdateEvent = { ...common };
         if (removeAttachment) u.removeAttachment = true;
-        else if (attachmentFile) u.attachment = await fileToAttachmentInput(attachmentFile);
+        else if (attachment) u.attachment = attachmentInput(attachment);
+        else if (storedIsImage && altText.trim() !== (attachmentSource?.attachmentAltText ?? '')) {
+          u.attachmentAltText = altText;
+        }
         await api.updateEvent(initialValues.id, u);
       } else {
         const c: CreateEvent = {
@@ -150,7 +279,7 @@ export default function EventForm({
           publicTypes: audience.payload.publicTypes,
           notes: common.notes,
         };
-        if (attachmentFile) c.attachment = await fileToAttachmentInput(attachmentFile);
+        if (attachment) c.attachment = attachmentInput(attachment);
         await api.createEvent(c);
       }
       onSuccess();
@@ -299,24 +428,39 @@ export default function EventForm({
       )}
 
       <div className="space-y-2">
-        <span className={formLabelClass({ marginBottom: false })}>
+        <label
+          htmlFor={`${formId}-attachment`}
+          className={formLabelClass({ marginBottom: false })}
+        >
           {t('events.flyerOrAttachment')}
-        </span>
+        </label>
         <input
+          id={`${formId}-attachment`}
           ref={fileInputRef}
           type="file"
-          accept="image/*,application/pdf"
+          accept={EVENT_ATTACHMENT_ACCEPT}
+          aria-describedby={`${formId}-attachment-help`}
+          aria-invalid={attachmentError ? true : undefined}
           className={formControlClass({
             autoHeight: true,
             className:
               'w-full cursor-pointer text-sm text-gray-600 file:mr-3 file:rounded-md file:border-0 file:bg-amber-50 file:px-3 file:py-1 file:text-sm file:font-medium file:text-amber-800 hover:file:bg-amber-100 dark:text-gray-400 dark:file:bg-amber-900/40 dark:file:text-amber-200 dark:hover:file:bg-amber-900/60',
           })}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            setAttachmentFile(f ?? null);
-            setRemoveAttachment(false);
-          }}
+          onChange={handleFileChange}
         />
+        <p id={`${formId}-attachment-help`} className="text-xs text-gray-500 dark:text-gray-400">
+          {t('events.attachmentHelp')}
+        </p>
+        {attachmentError && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {attachmentError}
+          </p>
+        )}
+        {converting && (
+          <p role="status" className="text-sm text-gray-600 dark:text-gray-400">
+            {t('events.attachmentConverting')}
+          </p>
+        )}
         {isEdit &&
           (attachmentSource?.attachmentFileName || attachmentSource?.attachmentDataBase64) && (
             <label className={formChoiceLabelClass()}>
@@ -327,7 +471,10 @@ export default function EventForm({
                 onChange={(e) => {
                   setRemoveAttachment(e.target.checked);
                   if (e.target.checked) {
-                    setAttachmentFile(null);
+                    selectionSeq.current += 1;
+                    setConversion(false);
+                    setAttachment(null);
+                    setAttachmentError(null);
                     if (fileInputRef.current) fileInputRef.current.value = '';
                   }
                 }}
@@ -335,35 +482,64 @@ export default function EventForm({
               {t('events.removeAttachment')}
             </label>
           )}
-        {!removeAttachment &&
-          previewIsImage &&
-          (attachmentPreviewUrl ||
-            (attachmentSource?.attachmentDataBase64 && !attachmentFile)) && (
-            <div className="mt-1">
-              <img
-                src={
-                  attachmentPreviewUrl ??
-                  (attachmentSource?.attachmentDataBase64 && previewMime
-                    ? base64ToDataUrl(attachmentSource.attachmentDataBase64, previewMime)
-                    : '')
-                }
-                alt=""
-                className="max-h-36 rounded-lg border border-gray-200 dark:border-gray-700 object-contain bg-gray-50 dark:bg-gray-950"
-              />
-            </div>
-          )}
-        {!removeAttachment && attachmentFile && !previewIsImage && (
-          <p className="text-sm text-gray-600 dark:text-gray-400">{attachmentFile.name}</p>
+        {!removeAttachment && (attachmentPreviewUrl || (storedIsImage && attachmentSource?.attachmentDataBase64 && !attachment)) && (
+          <div className="mt-1">
+            <img
+              src={
+                attachmentPreviewUrl ??
+                base64ToDataUrl(attachmentSource?.attachmentDataBase64 ?? '', storedMime)
+              }
+              alt={altText.trim()}
+              className="max-h-36 rounded-lg border border-gray-200 dark:border-gray-700 object-contain bg-gray-50 dark:bg-gray-950"
+            />
+          </div>
         )}
-        {!removeAttachment &&
-          !attachmentFile &&
-          !previewIsImage &&
-          attachmentSource?.attachmentFileName &&
-          (attachmentSource.attachmentDataBase64 || attachmentSource.attachmentFileName) && (
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              {attachmentSource.attachmentFileName}
+        {!removeAttachment && !attachment && !storedIsImage && attachmentSource?.attachmentFileName && (
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            {attachmentSource.attachmentFileName}
+          </p>
+        )}
+        {!removeAttachment && (attachment?.pdf?.fileName ?? (storedHasPdf ? attachmentSource?.attachmentPdfFilename : null)) && (
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            {t('events.attachmentPdfKept', {
+              fileName: attachment?.pdf?.fileName ?? attachmentSource?.attachmentPdfFilename,
+            })}
+          </p>
+        )}
+        {hasImage && (
+          <div>
+            <label htmlFor={`${formId}-alt-text`} className={formLabelClass()}>
+              {t('events.attachmentAltText')}
+              {imageFromPdf && (
+                <span className="text-red-600 dark:text-red-400 ml-0.5 font-medium" aria-hidden="true">
+                  *
+                </span>
+              )}
+            </label>
+            <textarea
+              id={`${formId}-alt-text`}
+              value={altText}
+              onChange={(e) => {
+                setAltText(e.target.value);
+                setAltTextError(null);
+              }}
+              rows={2}
+              maxLength={MAX_ALT_TEXT_CHARS}
+              aria-required={imageFromPdf}
+              aria-describedby={`${formId}-alt-text-help`}
+              aria-invalid={altTextError ? true : undefined}
+              className={formTextareaClass({ className: 'resize-none' })}
+            />
+            <p id={`${formId}-alt-text-help`} className="text-xs text-gray-500 dark:text-gray-400">
+              {t('events.attachmentAltTextHelp')}
             </p>
-          )}
+            {altTextError && (
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {altTextError}
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div>

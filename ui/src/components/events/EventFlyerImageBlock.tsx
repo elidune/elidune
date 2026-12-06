@@ -8,6 +8,8 @@ interface EventFlyerImageBlockProps {
   dataBase64: string;
   mimeType: string;
   modalTitle: string;
+  /** Alternative text of the image. Empty (decorative) when omitted. */
+  alt?: string;
   /** Small list leading image, full-height strip, square card poster, or panel */
   variant: 'thumb' | 'listLead' | 'cardPoster' | 'panel';
   className?: string;
@@ -22,11 +24,12 @@ interface EventFlyerImageBlockProps {
 interface EventImageLightboxProps {
   src: string;
   title: string;
+  alt?: string;
   isOpen: boolean;
   onClose: () => void;
 }
 
-function EventImageLightbox({ src, title, isOpen, onClose }: EventImageLightboxProps) {
+function EventImageLightbox({ src, title, alt = '', isOpen, onClose }: EventImageLightboxProps) {
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -71,7 +74,7 @@ function EventImageLightbox({ src, title, isOpen, onClose }: EventImageLightboxP
       </button>
       <img
         src={src}
-        alt=""
+        alt={alt}
         className="relative z-10 max-h-[min(90vh,900px)] w-auto max-w-[min(92vw,1200px)] object-contain rounded-lg shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       />
@@ -84,6 +87,7 @@ export default function EventFlyerImageBlock({
   dataBase64,
   mimeType,
   modalTitle,
+  alt = '',
   variant,
   className,
   fillAvailable = false,
@@ -132,12 +136,13 @@ export default function EventFlyerImageBlock({
         className={triggerClass}
         aria-label={t('events.viewAttachmentLarge')}
       >
-        <img src={src} alt="" className={imgClass} />
+        <img src={src} alt={alt} className={imgClass} />
       </button>
       {!useExternalLightbox && (
         <EventImageLightbox
           src={src}
           title={modalTitle}
+          alt={alt}
           isOpen={lightboxOpen}
           onClose={() => setLightboxOpen(false)}
         />

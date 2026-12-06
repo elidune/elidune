@@ -21,6 +21,7 @@ import { EVENT_TYPE_COLORS, EVENT_TYPE_KEYS } from './eventDisplayConstants';
 import { formatEventDateOnly } from './eventDateFormat';
 import { eventTimesFromRow, formatEventTimeRange } from '@/utils/eventTimes';
 import EventFlyerImageBlock from './EventFlyerImageBlock';
+import EventPdfLink from './EventPdfLink';
 
 interface EventDetailPaneProps {
   eventId: string;
@@ -203,6 +204,11 @@ export default function EventDetailPane({
 
           return (
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              {detail.attachmentPdfFilename && (
+                <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pt-4 text-sm sm:px-5">
+                  <EventPdfLink event={detail} />
+                </div>
+              )}
               {hasImageDescRow ? (
                 <>
                   <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-4 sm:px-5 lg:flex-row lg:items-start lg:gap-6">
@@ -214,6 +220,7 @@ export default function EventDetailPane({
                           dataBase64={attachment!.data}
                           mimeType={attachment!.mime}
                           modalTitle={detail.name}
+                          alt={detail.attachmentAltText ?? ''}
                         />
                       </div>
                     </div>
@@ -244,6 +251,7 @@ export default function EventDetailPane({
                         dataBase64={attachment!.data}
                         mimeType={attachment!.mime}
                         modalTitle={detail.name}
+                        alt={detail.attachmentAltText ?? ''}
                       />
                     </div>
                   </div>

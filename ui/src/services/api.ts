@@ -2106,6 +2106,11 @@ class ApiService {
     return response.data;
   }
 
+  /** Original PDF of an event (public, like `GET /events/{id}`): always served as an attachment. */
+  getEventPdfUrl(id: string): string {
+    return `${API_BASE_URL}/events/${encodeURIComponent(id)}/attachment/pdf`;
+  }
+
   // ─── Cover images (proxy) ────────────────────────────────────────
 
   getCoverUrl(isbn: string, size: 'S' | 'M' | 'L' = 'M'): string {
