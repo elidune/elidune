@@ -1278,6 +1278,7 @@
     "server": "Z39.50-Server",
     "login": "Benutzername",
     "password": "Passwort",
+    "passwordStored": "Gespeichert — leer lassen, um es zu behalten",
     "serverUnavailable": "Fehler bei der Suche. Der Server ist möglicherweise nicht verfügbar.",
     "sourcesError": "Standorte konnten nicht geladen werden",
     "atLeastOneCriteria": "Bitte geben Sie mindestens ein Suchkriterium ein",

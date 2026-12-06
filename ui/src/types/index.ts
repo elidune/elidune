@@ -2014,8 +2014,14 @@ export interface Z3950Server {
   port: number;
   database?: string;
   format?: string;
+  /** Omitted by the server for accounts without settings write. */
   login?: string;
+  /** Write-only: never returned. Leave empty to keep the stored password. */
   password?: string;
+  /** Write-only: remove the stored password. */
+  clearPassword?: boolean;
+  /** Read-only: a password is stored. */
+  hasPassword?: boolean;
   encoding?: string;
   isActive: boolean;
 }

@@ -1278,6 +1278,7 @@
     "server": "Z39.50 Server",
     "login": "Login",
     "password": "Password",
+    "passwordStored": "Stored — leave empty to keep",
     "serverUnavailable": "Error during search. The server may be unavailable.",
     "sourcesError": "Failed to load sites",
     "atLeastOneCriteria": "Please enter at least one search criterion",

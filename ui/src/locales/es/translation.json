@@ -1278,6 +1278,7 @@
     "server": "Servidor Z39.50",
     "login": "Usuario",
     "password": "Contraseña",
+    "passwordStored": "Guardada — dejar vacío para conservarla",
     "serverUnavailable": "Error en la búsqueda. El servidor puede no estar disponible.",
     "sourcesError": "Error al cargar las sedes",
     "atLeastOneCriteria": "Por favor ingrese al menos un criterio de búsqueda",

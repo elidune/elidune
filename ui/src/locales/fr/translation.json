@@ -1278,6 +1278,7 @@
     "server": "Serveur Z39.50",
     "login": "Identifiant",
     "password": "Mot de passe",
+    "passwordStored": "Enregistré — laisser vide pour le conserver",
     "serverUnavailable": "Erreur lors de la recherche. Le serveur est peut-être indisponible.",
     "sourcesError": "Impossible de charger les sites",
     "atLeastOneCriteria": "Veuillez renseigner au moins un critère de recherche",

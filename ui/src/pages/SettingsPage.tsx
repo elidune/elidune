@@ -2321,6 +2321,8 @@ export default function SettingsPage() {
                   label={t('z3950.password')}
                   type="password"
                   value={server.password || ''}
+                  placeholder={server.hasPassword ? t('z3950.passwordStored') : undefined}
+                  autoComplete="new-password"
                   disabled={!server.isActive}
                   onChange={(e) => updateZ3950Server(index, 'password', e.target.value)}
                 />
