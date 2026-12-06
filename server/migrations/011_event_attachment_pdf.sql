@@ -23,3 +23,6 @@ COMMENT ON COLUMN events.attachment_pdf_data IS
     'Original PDF the attachment image was rendered from (first page). Stored as is, never parsed, served as a download only.';
 COMMENT ON COLUMN events.attachment_pdf_filename IS
     'Sanitized file name of the original PDF, used in Content-Disposition.';
+
+-- PDFs are already compressed: skip pglz, store out of line uncompressed.
+ALTER TABLE events ALTER COLUMN attachment_pdf_data SET STORAGE EXTERNAL;
