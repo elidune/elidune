@@ -490,7 +490,7 @@ export function EliduneDatabaseMaintenancePanel({
               >
                 <input
                   type="file"
-                  accept=".sql,text/plain,application/sql,.txt"
+                  accept=".dump,.backup,application/octet-stream"
                   className="sr-only"
                   disabled={restoreLoading || dumpLoading}
                   onChange={(e) => {

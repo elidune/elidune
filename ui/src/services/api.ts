@@ -2196,7 +2196,7 @@ class ApiService {
       const quoted = cd?.match(/filename="([^"]+)"/);
       const plain = cd?.match(/filename=([^;\s]+)/);
       const raw = quoted?.[1] ?? plain?.[1]?.replace(/^"|"$/g, '');
-      const filename = raw?.trim() || 'elidune-database-dump.sql';
+      const filename = raw?.trim() || 'elidune-database-dump.dump';
       return { blob: response.data as Blob, filename };
     } catch (err) {
       const axiosErr = err as AxiosError<Blob | ApiError>;
@@ -2214,11 +2214,11 @@ class ApiService {
   }
 
   /**
-   * POST /maintenance/database/restore — raw SQL body (admin). Expects 204 No Content on success.
+   * POST /maintenance/database/restore — `pg_dump -Fc` archive body (admin). Expects 204 No Content on success.
    */
   async postMaintenanceDatabaseRestore(sqlFile: Blob): Promise<void> {
     await this.client.post('/maintenance/database/restore', sqlFile, {
-      headers: { 'Content-Type': 'application/sql' },
+      headers: { 'Content-Type': 'application/octet-stream' },
       timeout: MAINTENANCE_DATABASE_TIMEOUT_MS,
     });
   }
