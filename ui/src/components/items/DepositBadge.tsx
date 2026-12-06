@@ -22,7 +22,7 @@ interface DepositBadgeProps {
 /** Sober pill. Own stock (`deposit` null) renders nothing. Staff: tooltip + link to the batch. */
 export default function DepositBadge({ deposit, size = 'sm', audience = 'staff' }: DepositBadgeProps) {
   const { t, i18n } = useTranslation();
-  const label = depositBadgeText(deposit, t, i18n.language, audience);
+  const label = depositBadgeText(deposit, t);
   if (!label) return null;
   const tooltip = depositBadgeTooltip(deposit, t, i18n.language, audience);
   const linkable = audience === 'staff' && isDepositCopy(deposit);

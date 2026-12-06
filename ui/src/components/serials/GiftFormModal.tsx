@@ -9,6 +9,7 @@ import api from '@/services/api';
 import type { CreateSerialGift, Site } from '@/types';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { formControlClass, formLabelClass } from '@/utils/formControl';
+import { deferFromEffect } from '@/utils/deferFromEffect';
 
 type GiftFormValues = {
   biblioId: string;
@@ -69,17 +70,19 @@ export default function GiftFormModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    const next = emptyValues();
-    const defaultSite = sites.find((s) => s.default)?.id ?? sites[0]?.id ?? '';
-    next.siteId = defaultSite ? String(defaultSite) : '';
-    if (initialBiblioId) {
-      next.biblioId = initialBiblioId;
-      next.biblioTitle = initialBiblioTitle?.trim() || initialBiblioId;
-    }
-    setValues(next);
-    setFieldErrors({});
-    setBiblioQuery('');
-    setLocalError(null);
+    return deferFromEffect(() => {
+      const next = emptyValues();
+      const defaultSite = sites.find((s) => s.default)?.id ?? sites[0]?.id ?? '';
+      next.siteId = defaultSite ? String(defaultSite) : '';
+      if (initialBiblioId) {
+        next.biblioId = initialBiblioId;
+        next.biblioTitle = initialBiblioTitle?.trim() || initialBiblioId;
+      }
+      setValues(next);
+      setFieldErrors({});
+      setBiblioQuery('');
+      setLocalError(null);
+    });
   }, [isOpen, initialBiblioId, initialBiblioTitle, sites]);
 
   useEffect(() => {

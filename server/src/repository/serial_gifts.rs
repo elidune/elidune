@@ -82,7 +82,9 @@ impl Repository {
             .bind(id)
             .fetch_optional(&self.pool)
             .await?
-            .ok_or_else(|| crate::error::AppError::NotFound(format!("Serial gift {id} not found")))?;
+            .ok_or_else(|| {
+                crate::error::AppError::NotFound(format!("Serial gift {id} not found"))
+            })?;
         Ok(map_gift(row))
     }
 

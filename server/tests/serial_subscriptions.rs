@@ -434,7 +434,11 @@ async fn serial_subscription_crud_search_and_rights() {
             Some(&admin),
         )
         .await;
-    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{generate_while_paused}");
+    assert_eq!(
+        status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "{generate_while_paused}"
+    );
 
     let mut resumed = suspended_body.clone();
     resumed["status"] = json!("active");

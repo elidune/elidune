@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use super::fuzzy::suggest_cluster_merges;
-use super::plan::{build_plan, MigrationOverrides, MigrationPlan, PeriodicBiblioRow, ItemRow};
+use super::plan::{build_plan, ItemRow, MigrationOverrides, PeriodicBiblioRow};
 
 pub const CORRECTIONS_VERSION: u32 = 1;
 
@@ -127,14 +127,6 @@ pub fn load_corrections_file(path: &std::path::Path) -> Result<MigrationCorrecti
     Ok(file)
 }
 
-/// Keys that would receive issues on apply (after merges), for sanity checks.
-pub fn effective_subscription_keys(plan: &MigrationPlan) -> HashSet<String> {
-    plan.clusters
-        .iter()
-        .map(|c| c.cluster_key.clone())
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,5 +146,4 @@ mod tests {
         let back: MigrationCorrectionsFile = serde_json::from_str(&json).unwrap();
         assert_eq!(back.cluster_merges.get("4 saisonns").unwrap(), "4 saisons");
     }
-
 }

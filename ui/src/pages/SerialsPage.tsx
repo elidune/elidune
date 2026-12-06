@@ -16,7 +16,8 @@ import {
   SearchInput,
   Table,
 } from '@/components/common';
-import SerialsTabBar, { isSerialsTab, type SerialsTab } from '@/components/serials/SerialsTabBar';
+import SerialsTabBar from '@/components/serials/SerialsTabBar';
+import { isSerialsTab, type SerialsTab } from '@/components/serials/serialsTab';
 import SerialGiftsPanel from '@/components/serials/SerialGiftsPanel';
 import { SubscriptionStatusBadge } from '@/components/serials/IssueStatusBadge';
 import SubscriptionFormModal from '@/components/serials/SubscriptionFormModal';

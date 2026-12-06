@@ -101,8 +101,6 @@ export function uniqueDeposits(
 export function depositBadgeText(
   deposit: ItemDeposit | ItemDepositPublic | null | undefined,
   t: TFunction,
-  _language?: string,
-  _audience: AvailabilityAudience = 'staff',
 ): string | null {
   if (!isDepositCopy(deposit)) return null;
   return t('deposits.badge', { lender: deposit.lenderName });

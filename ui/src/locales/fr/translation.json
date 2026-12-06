@@ -896,7 +896,7 @@
       "foundDisposition": "État",
       "foundSuccess": "Exemplaire marqué retrouvé",
       "lostTitle": "Marquer l'exemplaire perdu",
-      "lostShelfMessage": "Un exemplaire de fonds propres hors prêt est marqué perdu sans amende usager.",
+      "lostShelfMessage": "Un exemplaire de fonds propres hors prêt est marqué perdu sans amende au lecteur.",
       "lostOnLoanMessage": "Un prêt ouvert sur cet exemplaire sera fermé. Vous pouvez facturer un remplacement.",
       "lostDepositMessage": "Les exemplaires de dépôt facturent le prêteur lorsqu'un tarif, un prix d'exemplaire ou un montant est disponible. Le montant est optionnel.",
       "depositAmountHint": "Optionnel. Utilisé si le prêteur n'a pas de tarif et que l'exemplaire n'a pas de prix",
