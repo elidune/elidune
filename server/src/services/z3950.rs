@@ -358,8 +358,12 @@ impl Z3950Service {
         Ok((biblio, report))
     }
 
-    /// Staff UI: all Z39.50 server rows.
-    pub async fn get_servers_for_settings(&self) -> AppResult<Vec<Z3950ServerConfig>> {
+    /// Staff UI: all Z39.50 server rows. Passwords are never returned; `login` only
+    /// when `include_login` (settings writers).
+    pub async fn get_servers_for_settings(
+        &self,
+        include_login: bool,
+    ) -> AppResult<Vec<Z3950ServerConfig>> {
         let rows = self.repository.z3950_servers_list_all().await?;
         Ok(rows
             .into_iter()
@@ -370,8 +374,13 @@ impl Z3950Service {
                 port: r.port.unwrap_or(2200),
                 database: r.database,
                 format: r.format,
-                login: r.login,
-                password: r.password,
+                login: r.login.filter(|_| include_login),
+                has_password: r
+                    .password
+                    .as_ref()
+                    .is_some_and(|p| !p.expose_secret().as_str().is_empty()),
+                password: None,
+                clear_password: false,
                 encoding: r.encoding.unwrap_or_else(|| "utf-8".to_string()),
                 is_active: r.activated.unwrap_or(false),
             })
@@ -383,8 +392,18 @@ impl Z3950Service {
         &self,
         servers: Vec<Z3950ServerConfig>,
     ) -> AppResult<Vec<Z3950ServerConfig>> {
+        let existing = self.repository.z3950_servers_list_all().await?;
         for server in servers {
-            let password = optional_exposed_string(&server.password);
+            let submitted = optional_exposed_string(&server.password).filter(|p| !p.is_empty());
+            let password = match submitted {
+                Some(password) => Some(password),
+                None if server.clear_password || server.id <= 0 => None,
+                None => existing
+                    .iter()
+                    .find(|row| row.id == server.id)
+                    .and_then(|row| row.password.as_ref())
+                    .map(|p| p.expose_secret().as_str().to_string()),
+            };
             if server.id > 0 {
                 self.repository
                     .z3950_server_update(
@@ -416,6 +435,6 @@ impl Z3950Service {
                     .await?;
             }
         }
-        self.get_servers_for_settings().await
+        self.get_servers_for_settings(true).await
     }
 }

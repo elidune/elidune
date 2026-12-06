@@ -255,7 +255,12 @@ pub async fn get_z3950_servers(
     AuthenticatedUser(claims): AuthenticatedUser,
 ) -> AppResult<Json<Vec<Z3950ServerConfig>>> {
     claims.require_read_settings()?;
-    let rows = state.services.z3950.get_servers_for_settings().await?;
+    let include_login = claims.require_write_settings().is_ok();
+    let rows = state
+        .services
+        .z3950
+        .get_servers_for_settings(include_login)
+        .await?;
     Ok(Json(rows))
 }
 
@@ -279,7 +284,7 @@ pub async fn update_z3950_servers(
 ) -> AppResult<Json<Vec<Z3950ServerConfig>>> {
     claims.require_write_settings()?;
     let Some(servers) = body.z3950_servers else {
-        let rows = state.services.z3950.get_servers_for_settings().await?;
+        let rows = state.services.z3950.get_servers_for_settings(true).await?;
         return Ok(Json(rows));
     };
     let rows = state

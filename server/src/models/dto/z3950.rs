@@ -22,9 +22,20 @@ pub struct Z3950ServerConfig {
     pub port: i32,
     pub database: Option<String>,
     pub format: Option<String>,
+    /// Hidden from accounts without `settings_rights` write.
     pub login: Option<String>,
-    #[schema(value_type = Option<String>)]
+    /// Write-only. Never returned; omit it (or send an empty string) to keep the stored one.
+    #[serde(default, skip_serializing)]
+    #[schema(value_type = Option<String>, write_only)]
     pub password: Option<PlaintextPassword>,
+    /// Write-only. When true, the stored password is removed.
+    #[serde(default, skip_serializing)]
+    #[schema(write_only)]
+    pub clear_password: bool,
+    /// Read-only. A password is stored for this server.
+    #[serde(default)]
+    #[schema(read_only)]
+    pub has_password: bool,
     #[serde(default = "default_z3950_encoding")]
     pub encoding: String,
     pub is_active: bool,
