@@ -809,6 +809,9 @@
       "audioNonMusicCd": "CD de audio no musical"
     },
     "z3950InvalidIsbn": "El ISBN no contiene dígitos válidos.",
+    "isbnCheckDigitHint": "Dígito de control incorrecto: compruebe el ISBN en la contraportada del libro. Se guarda tal cual, sin detección de duplicados ni búsqueda Z39.50.",
+    "z3950UnreliableIsbn": "El dígito de control del ISBN es incorrecto, por lo que no sirve para buscar en Z39.50. Corríjalo o busque por título.",
+    "createdWithWarnings": "Registro creado. A comprobar: {{details}}",
     "z3950NeedIsbnOrTitle": "Indique un ISBN o un título para ejecutar la búsqueda Z39.50.",
     "identification": "Identificación",
     "isbn": "ISBN",
@@ -2466,6 +2469,35 @@
     "legalNotice": "Aviso legal",
     "legalNoticeLink": "Ver política de privacidad"
   },
+  "fieldWarnings": {
+    "toCheck": "A comprobar",
+    "panelTitle": "Campos por comprobar",
+    "panelIntro": "El registro se importa con el máximo de campos rellenados. Revíselos antes de guardar.",
+    "fields": {
+      "isbn": "ISBN",
+      "title": "Título",
+      "publicationDate": "Fecha de publicación",
+      "authors": "Autores",
+      "lang": "Idioma",
+      "series": "Serie",
+      "collections": "Colección",
+      "dewey": "Dewey"
+    },
+    "codes": {
+      "isbn_check_digit": "Dígito de control incorrecto: compruebe el ISBN en la contraportada del libro.",
+      "isbn_several_one": "Registro de conjunto recibido: 1 ISBN más, probablemente otro volumen de la serie ({{values}}). Solo se conserva un ISBN en este registro.",
+      "isbn_several_other": "Registro de conjunto recibido: {{count}} ISBN más, probablemente otros volúmenes de la serie ({{values}}). Solo se conserva un ISBN en este registro.",
+      "isbn_unusable": "El ISBN recibido no es válido (longitud o caracteres incorrectos) y no se importó ({{values}}).",
+      "title_set_record": "El registro parece describir toda la serie: revise el título y el número de volumen.",
+      "title_several": "El registro contiene varios títulos ({{values}}): compruebe cuál es el título de este documento.",
+      "publication_date_missing": "Sin fecha de publicación.",
+      "publication_date_impossible": "Fecha de publicación imposible ({{values}}): compruébela.",
+      "authors_missing": "Ningún autor en el registro recibido.",
+      "lang_missing": "Ningún idioma en el registro recibido.",
+      "series_volume_missing": "Serie o colección sin número de volumen ({{values}}).",
+      "value_truncated": "Valor demasiado largo, recortado al tamaño máximo del campo."
+    }
+  },
   "errors": {
     "notFound": "Recurso no encontrado",
     "generic": "Se produjo un error",
@@ -2517,6 +2549,11 @@
       "upgradeRequired": "Se requiere un protocolo o versión más reciente."
     },
     "apiCode": {
+      "isbn_multiple": "ISBN no válido o demasiado largo: se han detectado varios ISBN en este campo. Introduzca un solo ISBN.",
+      "isbn_too_long": "ISBN no válido: demasiado largo. Un ISBN tiene 10 o 13 caracteres.",
+      "isbn_invalid_format": "ISBN no válido: debe tener 10 caracteres (cifras, la última puede ser X) o 13 cifras.",
+      "value_too_long": "Un valor es demasiado largo para su campo.",
+      "invalid_body": "Los datos enviados están incompletos o son incorrectos.",
       "authentication_failed": "Autenticación fallida. Compruebe sus credenciales.",
       "authorization_failed": "No tiene permiso para realizar esta acción.",
       "not_found": "Recurso no encontrado.",

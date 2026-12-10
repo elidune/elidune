@@ -809,6 +809,9 @@
       "audioNonMusicCd": "Nicht-musikalische Audio-CD"
     },
     "z3950InvalidIsbn": "Die ISBN enthält keine gültigen Ziffern.",
+    "isbnCheckDigitHint": "Falsche Prüfziffer: Prüfen Sie die ISBN auf der Buchrückseite. Sie wird unverändert gespeichert, ohne Dublettenprüfung und ohne Z39.50-Suche.",
+    "z3950UnreliableIsbn": "Die Prüfziffer der ISBN ist falsch, daher ist keine Z39.50-Suche damit möglich. Korrigieren Sie sie oder suchen Sie nach dem Titel.",
+    "createdWithWarnings": "Titelaufnahme angelegt. Bitte prüfen: {{details}}",
     "z3950NeedIsbnOrTitle": "Geben Sie eine ISBN oder einen Titel ein, um die Z39.50-Suche zu starten.",
     "identification": "Identifikation",
     "isbn": "ISBN",
@@ -2466,6 +2469,35 @@
     "legalNotice": "Impressum / Datenschutz",
     "legalNoticeLink": "Datenschutzerklärung anzeigen"
   },
+  "fieldWarnings": {
+    "toCheck": "Bitte prüfen",
+    "panelTitle": "Zu prüfende Felder",
+    "panelIntro": "Die Titelaufnahme wird mit möglichst vielen ausgefüllten Feldern übernommen. Prüfen Sie diese vor dem Speichern.",
+    "fields": {
+      "isbn": "ISBN",
+      "title": "Titel",
+      "publicationDate": "Erscheinungsdatum",
+      "authors": "Autoren",
+      "lang": "Sprache",
+      "series": "Reihe",
+      "collections": "Sammlung",
+      "dewey": "Dewey"
+    },
+    "codes": {
+      "isbn_check_digit": "Falsche Prüfziffer: Prüfen Sie die ISBN auf der Buchrückseite.",
+      "isbn_several_one": "Gesamtaufnahme erhalten: 1 weitere ISBN, vermutlich ein anderer Band der Reihe ({{values}}). Nur eine ISBN bleibt in dieser Aufnahme.",
+      "isbn_several_other": "Gesamtaufnahme erhalten: {{count}} weitere ISBN, vermutlich andere Bände der Reihe ({{values}}). Nur eine ISBN bleibt in dieser Aufnahme.",
+      "isbn_unusable": "Die erhaltene ISBN ist ungültig (falsche Länge oder Zeichen) und wurde nicht übernommen ({{values}}).",
+      "title_set_record": "Die Aufnahme scheint die ganze Reihe zu beschreiben: Prüfen Sie Titel und Bandnummer.",
+      "title_several": "Die Aufnahme enthält mehrere Titel ({{values}}): Prüfen Sie, welcher der Titel dieses Dokuments ist.",
+      "publication_date_missing": "Kein Erscheinungsdatum.",
+      "publication_date_impossible": "Unmögliches Erscheinungsdatum ({{values}}): bitte prüfen.",
+      "authors_missing": "Kein Autor in der erhaltenen Aufnahme.",
+      "lang_missing": "Keine Sprache in der erhaltenen Aufnahme.",
+      "series_volume_missing": "Reihe oder Sammlung ohne Bandnummer ({{values}}).",
+      "value_truncated": "Wert zu lang, auf die maximale Feldgröße gekürzt."
+    }
+  },
   "errors": {
     "notFound": "Ressource nicht gefunden",
     "generic": "Ein Fehler ist aufgetreten",
@@ -2517,6 +2549,11 @@
       "upgradeRequired": "Neueres Protokoll oder Version erforderlich."
     },
     "apiCode": {
+      "isbn_multiple": "Ungültige oder zu lange ISBN: In diesem Feld wurden mehrere ISBN gefunden. Geben Sie nur eine ISBN ein.",
+      "isbn_too_long": "Ungültige ISBN: zu lang. Eine ISBN hat 10 oder 13 Zeichen.",
+      "isbn_invalid_format": "Ungültige ISBN: Sie muss 10 Zeichen (Ziffern, die letzte darf X sein) oder 13 Ziffern haben.",
+      "value_too_long": "Ein Wert ist für sein Feld zu lang.",
+      "invalid_body": "Die gesendeten Daten sind unvollständig oder fehlerhaft.",
       "authentication_failed": "Authentifizierung fehlgeschlagen. Prüfen Sie Ihre Zugangsdaten.",
       "authorization_failed": "Sie haben keine Berechtigung für diese Aktion.",
       "not_found": "Ressource nicht gefunden.",

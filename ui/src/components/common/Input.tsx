@@ -1,10 +1,13 @@
 import { forwardRef, InputHTMLAttributes, ReactNode, useId } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { formControlClass, formLabelClass } from '@/utils/formControl';
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
   hint?: string;
+  /** Non-blocking "to check" remark; shown with an icon and text (never colour alone). */
+  warning?: string;
   leftIcon?: ReactNode;
   /** Renders inside the field on the right (e.g. password visibility toggle). */
   rightIcon?: ReactNode;
@@ -13,12 +16,13 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, hint, leftIcon, rightIcon, wrapperClassName, className = '', required, ...props }, ref) => {
+  ({ label, error, hint, warning, leftIcon, rightIcon, wrapperClassName, className = '', required, ...props }, ref) => {
     const generatedId = useId();
     const inputId = props.id ?? generatedId;
     const hintId = hint ? `${inputId}-hint` : undefined;
     const errorId = error ? `${inputId}-error` : undefined;
-    const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
+    const warningId = warning ? `${inputId}-warning` : undefined;
+    const describedBy = [errorId, warningId, hintId].filter(Boolean).join(' ') || undefined;
 
     return (
       <div className={wrapperClassName ?? 'w-full min-w-0'}>
@@ -57,6 +61,15 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         {hint && !error && (
           <p id={hintId} className="mt-1 text-xs text-gray-500 dark:text-gray-400">
             {hint}
+          </p>
+        )}
+        {warning && (
+          <p
+            id={warningId}
+            className="mt-1 flex items-start gap-1 text-xs font-medium text-amber-800 dark:text-amber-300"
+          >
+            <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{warning}</span>
           </p>
         )}
         {error && (

@@ -809,6 +809,9 @@
       "audioNonMusicCd": "CD audio non musical"
     },
     "z3950InvalidIsbn": "L'ISBN saisi ne contient pas de chiffres valides.",
+    "isbnCheckDigitHint": "Clé de contrôle incorrecte : vérifiez l'ISBN au dos du livre. Il sera enregistré tel quel, sans détection de doublon ni recherche Z39.50.",
+    "z3950UnreliableIsbn": "La clé de contrôle de l'ISBN est incorrecte : il ne peut pas servir à la recherche Z39.50. Corrigez-le ou recherchez par titre.",
+    "createdWithWarnings": "Notice créée. À vérifier : {{details}}",
     "z3950NeedIsbnOrTitle": "Renseignez un ISBN ou un titre pour lancer la recherche Z39.50.",
     "identification": "Identification",
     "isbn": "ISBN",
@@ -2466,6 +2469,35 @@
     "legalNotice": "Mentions légales",
     "legalNoticeLink": "Voir la politique de confidentialité"
   },
+  "fieldWarnings": {
+    "toCheck": "À vérifier",
+    "panelTitle": "Champs à vérifier",
+    "panelIntro": "La notice est importée avec le maximum de champs remplis. Contrôlez ceux-ci avant d'enregistrer.",
+    "fields": {
+      "isbn": "ISBN",
+      "title": "Titre",
+      "publicationDate": "Date de publication",
+      "authors": "Auteurs",
+      "lang": "Langue",
+      "series": "Série",
+      "collections": "Collection",
+      "dewey": "Dewey"
+    },
+    "codes": {
+      "isbn_check_digit": "Clé de contrôle incorrecte : vérifiez l'ISBN au dos du livre.",
+      "isbn_several_one": "Notice d'ensemble reçue : 1 autre ISBN, probablement un autre tome de la série ({{values}}). Un seul ISBN est conservé sur cette notice.",
+      "isbn_several_other": "Notice d'ensemble reçue : {{count}} autres ISBN, probablement d'autres tomes de la série ({{values}}). Un seul ISBN est conservé sur cette notice.",
+      "isbn_unusable": "ISBN reçu invalide (longueur ou caractères incorrects), non importé ({{values}}).",
+      "title_set_record": "La notice reçue semble décrire l'ensemble de la série : reprenez le titre et le numéro de tome.",
+      "title_several": "La notice contient plusieurs titres ({{values}}) : vérifiez lequel est le titre de ce document.",
+      "publication_date_missing": "Date de publication absente.",
+      "publication_date_impossible": "Date de publication impossible ({{values}}) : vérifiez-la.",
+      "authors_missing": "Aucun auteur dans la notice reçue.",
+      "lang_missing": "Langue absente de la notice reçue.",
+      "series_volume_missing": "Série ou collection sans numéro de tome ({{values}}).",
+      "value_truncated": "Valeur trop longue, tronquée à la taille maximale du champ."
+    }
+  },
   "errors": {
     "notFound": "Ressource introuvable",
     "generic": "Une erreur s'est produite",
@@ -2517,6 +2549,11 @@
       "networkAuthRequired": "Authentification réseau requise."
     },
     "apiCode": {
+      "isbn_multiple": "ISBN invalide ou trop long : plusieurs ISBN détectés dans ce champ. Saisissez un seul ISBN.",
+      "isbn_too_long": "ISBN invalide : trop long. Un ISBN comporte 10 ou 13 caractères.",
+      "isbn_invalid_format": "ISBN invalide : il doit comporter 10 caractères (chiffres, le dernier peut être X) ou 13 chiffres.",
+      "value_too_long": "Une valeur saisie est trop longue pour son champ.",
+      "invalid_body": "Les données envoyées sont incomplètes ou incorrectes.",
       "authentication_failed": "Authentification échouée. Vérifiez vos identifiants.",
       "authorization_failed": "Vous n'avez pas les droits pour effectuer cette action.",
       "not_found": "Ressource introuvable.",

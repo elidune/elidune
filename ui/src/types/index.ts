@@ -1765,10 +1765,23 @@ export interface PaginatedResponse<T> {
   pageCount: number;
 }
 
+/** A field the cataloguer should check ("à vérifier"). The record is saved anyway. */
+export interface FieldWarning {
+  /** JSON name of the `Biblio` property concerned (`isbn`, `publicationDate`, ...). */
+  field: string;
+  /** Stable code, translated under `fieldWarnings.codes`. */
+  code: string;
+  /** English fallback text. */
+  message: string;
+  /** Values the text refers to (other ISBNs, parallel titles, series names). */
+  values?: string[];
+}
+
 export interface ImportReport {
   action: 'created' | 'mergedBibliographic' | 'replacedArchived' | 'replacedConfirmed';
   existingId?: string;
   warnings: string[];
+  fieldWarnings?: FieldWarning[];
   message?: string;
 }
 
@@ -1776,6 +1789,14 @@ export interface ImportResult<T> {
   /** Imported bibliographic record */
   biblio: T;
   importReport: ImportReport;
+}
+
+/** GET /z3950/search: records plus, per cached record id, the fields to check. */
+export interface Z3950SearchResult {
+  total: number;
+  biblios: Biblio[];
+  source: string;
+  fieldWarnings?: Record<string, FieldWarning[]>;
 }
 
 // UNIMARC batch upload / import (POST load-marc, GET marc-batch/:id)
@@ -1923,6 +1944,8 @@ export interface ApiError {
   code: string;
   error: string;
   message: string;
+  /** JSON name of the rejected property (e.g. `isbn`), when the error is about one field. */
+  field?: string;
 }
 
 export type ApiErrorCode =

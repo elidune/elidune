@@ -5,7 +5,9 @@ import { Button, Modal } from '@/components/common';
 import { useAuth } from '@/contexts/AuthContext';
 import { canManageItems } from '@/types';
 import api from '@/services/api';
-import type { DuplicateConfirmationRequired } from '@/types';
+import type { Biblio, DuplicateConfirmationRequired, ImportResult } from '@/types';
+import { useToast } from '@/contexts/ToastContext';
+import { createdWithWarningsMessage } from '@/utils/fieldWarnings';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AxiosError } from 'axios';
@@ -38,6 +40,7 @@ function getDuplicateConfirmationRequired(error: unknown): DuplicateConfirmation
 export default function BiblioCreatePage() {
   const { user } = useAuth();
   const { t } = useTranslation();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const genreShelfCodes = useGenreShelfCodes();
@@ -108,6 +111,13 @@ export default function BiblioCreatePage() {
     };
   }, [confirmReplaceModal]);
 
+  /** Saved: tell the cataloguer what still deserves a check, then open the record. */
+  const goToCreated = (created: ImportResult<Biblio>) => {
+    const message = createdWithWarningsMessage(created.importReport?.fieldWarnings, t);
+    if (message) showToast({ message, variant: 'info', duration: 15_000 });
+    goToDetail(created.biblio.id ?? null);
+  };
+
   const goToDetail = (biblioId: string | null | undefined) => {
     queryClient.invalidateQueries({ queryKey: ['biblios'] });
     if (biblioId) {
@@ -153,7 +163,7 @@ export default function BiblioCreatePage() {
     setIsLoading(true);
     try {
       const created = await api.createBiblio(merged);
-      goToDetail(created.biblio.id ?? null);
+      goToCreated(created);
     } catch (error) {
       const confirm = getDuplicateConfirmationRequired(error);
       if (confirm) {
@@ -164,7 +174,8 @@ export default function BiblioCreatePage() {
           existingTitle: undefined,
         });
       } else {
-        console.error('Error creating item:', error);
+        // The form shows it: next to the field the server names, else in a banner.
+        throw error;
       }
     } finally {
       setIsLoading(false);
@@ -180,7 +191,7 @@ export default function BiblioCreatePage() {
         confirmReplaceExistingId: confirmReplaceModal.existingId,
       });
       setConfirmReplaceModal(null);
-      goToDetail(created.biblio.id ?? null);
+      goToCreated(created);
     } catch (err) {
       console.error('Error confirming replace existing item:', err);
       setConfirmReplaceError(getApiErrorMessage(err, t));
@@ -198,7 +209,7 @@ export default function BiblioCreatePage() {
         allowDuplicateIsbn: true,
       });
       setConfirmReplaceModal(null);
-      goToDetail(created.biblio.id ?? null);
+      goToCreated(created);
     } catch (err) {
       console.error('Error creating item with duplicate ISBN:', err);
       setConfirmReplaceError(getApiErrorMessage(err, t));

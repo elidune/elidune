@@ -16,7 +16,10 @@ import {
 import { Card, CardHeader, Button, Table, Modal, Input, ScrollableListRegion, ResponsiveRecordList, BarcodeScanField, PageHeading, ListResultCountBar } from '@/components/common';
 import CallNumberField from '@/components/specimen/CallNumberField';
 import api from '@/services/api';
-import type { Biblio, Author, Z3950Server, Site, ImportReport, DuplicateConfirmationRequired } from '@/types';
+import type { Biblio, Author, Z3950Server, Site, ImportReport, DuplicateConfirmationRequired, FieldWarning, Z3950SearchResult } from '@/types';
+import { FieldWarningsPanel, PickWarningsLine } from '@/components/items/FieldWarningsPanel';
+import { isbnCheckState } from '@/utils/isbnCheck';
+import { getApiErrorMessage } from '@/utils/apiError';
 import { buildCallNumberOptions, validateCallNumber } from '@/utils/callNumber';
 import { useGenreShelfCodes } from '@/hooks/useGenresQuery';
 import { formatIsbnDisplay } from '@/utils/isbnDisplay';
@@ -38,12 +41,6 @@ function getDuplicateConfirmationRequired(error: unknown): DuplicateConfirmation
 
 /** Z39.50 search returns full Biblio objects. */
 type Z3950Result = Biblio;
-
-interface Z3950SearchResponse {
-  total: number;
-  biblios: Z3950Result[];
-  source: string;
-}
 
 interface SpecimenToAdd {
   barcode: string;
@@ -79,6 +76,8 @@ export default function Z3950SearchPage() {
   // Import state
   const [showImportModal, setShowImportModal] = useState(false);
   const [selectedItem, setSelectedItem] = useState<Z3950Result | null>(null);
+  /** Fields to check per cached record id, from the last search. */
+  const [fieldWarnings, setFieldWarnings] = useState<Record<string, FieldWarning[]>>({});
   /** Id of the item to import (kept as string to preserve i64/u64 precision). */
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [specimens, setSpecimens] = useState<SpecimenToAdd[]>([{ barcode: '', callNumber: '' }]);
@@ -150,11 +149,18 @@ export default function Z3950SearchPage() {
       return;
     }
 
+    // An ISBN with a wrong check digit is never searched: it would match the wrong book or nothing.
+    const isbnState = isbnCheckState(searchParams.isbn);
+    if (isbnState === 'badCheckDigit' || isbnState === 'badFormat') {
+      setSearchError(t(isbnState === 'badCheckDigit' ? 'items.z3950UnreliableIsbn' : 'items.z3950InvalidIsbn'));
+      return;
+    }
+
     setIsSearching(true);
     setSearchError('');
 
     try {
-      const response: Z3950SearchResponse = await api.searchZ3950({
+      const response: Z3950SearchResult = await api.searchZ3950({
         isbn: searchParams.isbn || undefined,
         title: searchParams.title || undefined,
         author: searchParams.author || undefined,
@@ -162,6 +168,7 @@ export default function Z3950SearchPage() {
         maxResults: maxResults,
       });
       setResults(response.biblios);
+      setFieldWarnings(response.fieldWarnings ?? {});
       setTotalResults(response.total);
       setSource(response.source);
     } catch (error) {
@@ -249,7 +256,7 @@ export default function Z3950SearchPage() {
         setConfirmReplaceModal({ existingId: confirm.existingId, message: confirm.message });
       } else {
         console.error('Error importing biblio:', error);
-        setImportError(t('z3950.importError'));
+        setImportError(getApiErrorMessage(error, t));
       }
     } finally {
       setIsImporting(false);
@@ -309,6 +316,7 @@ export default function Z3950SearchPage() {
             <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
               {formatIsbnDisplay(item.isbn)}
             </p>
+            <PickWarningsLine warnings={fieldWarnings[String(item.id)]} />
           </div>
         </div>
       ),
@@ -508,6 +516,7 @@ export default function Z3950SearchPage() {
                             <div className="min-w-0 flex-1">
                               <p className="font-medium text-gray-900 dark:text-white">{item.title || t('items.notSpecified')}</p>
                               <p className="text-xs text-gray-500 font-mono">{formatIsbnDisplay(item.isbn)}</p>
+                              <PickWarningsLine warnings={fieldWarnings[String(item.id)]} />
                               <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
                                 {formatAuthors(item.authors && item.authors.length > 0 ? item.authors : [])}
                               </p>
@@ -577,6 +586,9 @@ export default function Z3950SearchPage() {
                   {importReport.message || importReport.action}
                   {importReport.existingId != null ? ` (ID: ${importReport.existingId})` : ''}
                 </div>
+                <div className="mt-3">
+                  <FieldWarningsPanel warnings={importReport.fieldWarnings ?? []} />
+                </div>
                 {importReport.warnings?.length > 0 && (
                   <ul className="mt-2 list-disc pl-5 text-sm text-emerald-800 dark:text-emerald-300 space-y-1">
                     {importReport.warnings.map((w, idx) => (
@@ -617,6 +629,9 @@ export default function Z3950SearchPage() {
                     ISBN: {formatIsbnDisplay(selectedItem.isbn)}
                   </p>
                 )}
+                <div className="mt-3">
+                  <FieldWarningsPanel warnings={fieldWarnings[String(selectedItem.id)] ?? []} />
+                </div>
               </div>
             )}
 
