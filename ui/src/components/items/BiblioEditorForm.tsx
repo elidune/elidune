@@ -466,7 +466,15 @@ export default function BiblioEditorForm({
       setZ3950Warnings(warnings);
       setFieldErrors({});
       setSubmitError(null);
-      setZ3950Message({ type: 'success', text: t('z3950.dataFound') });
+      const fieldsToCheck = new Set(warnings.map((w) => w.field)).size;
+      const found = t('z3950.dataFound');
+      setZ3950Message({
+        type: 'success',
+        text:
+          fieldsToCheck > 0
+            ? t('z3950.dataFoundWithChecks', { count: fieldsToCheck, message: found })
+            : found,
+      });
       requestAnimationFrame(() => {
         formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
@@ -638,7 +646,8 @@ export default function BiblioEditorForm({
         <h3 className={BIBLIO_SECTION_TITLE}>{t('items.identification')}</h3>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)] gap-2.5">
           <Input
-            label={t('items.isbn')}
+            label={t('items.isbnEanLabel')}
+            hint={t('items.isbnEanHelp')}
             value={formData.isbn}
             id={fieldAnchorId(formId, 'isbn')}
             error={fieldErrors.isbn}
@@ -852,6 +861,7 @@ export default function BiblioEditorForm({
 
         {z3950Message && (
           <div
+            role={z3950Message.type === "success" ? "status" : "alert"}
             className={`flex items-center gap-2 p-3 rounded-lg text-sm ${
               z3950Message.type === 'success'
                 ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400'

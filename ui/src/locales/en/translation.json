@@ -815,6 +815,8 @@
     "z3950NeedIsbnOrTitle": "Enter an ISBN or a title to run Z39.50 search.",
     "identification": "Identification",
     "isbn": "ISBN",
+    "isbnEanLabel": "ISBN / EAN",
+    "isbnEanHelp": "ISBN, EAN or UPC",
     "issn": "ISSN",
     "issnPlaceholder": "1234-5678",
     "titleField": "Title",
@@ -1270,6 +1272,8 @@
   },
   "z3950": {
     "dataFound": "Data found and fields prefilled!",
+    "dataFoundWithChecks_one": "{{message}} 1 field to check.",
+    "dataFoundWithChecks_other": "{{message}} {{count}} fields to check.",
     "noResults": "No results found. Try with different search criteria.",
     "searchError": "Error during Z39.50 search",
     "autocompleteWithSearch": "Autocomplete with a Z39.50 search ({{serverName}})",

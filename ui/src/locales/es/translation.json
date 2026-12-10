@@ -815,6 +815,8 @@
     "z3950NeedIsbnOrTitle": "Indique un ISBN o un título para ejecutar la búsqueda Z39.50.",
     "identification": "Identificación",
     "isbn": "ISBN",
+    "isbnEanLabel": "ISBN / EAN",
+    "isbnEanHelp": "ISBN, EAN o UPC",
     "issn": "ISSN",
     "issnPlaceholder": "1234-5678",
     "titleField": "Título",
@@ -1270,6 +1272,8 @@
   },
   "z3950": {
     "dataFound": "¡Datos encontrados y campos rellenados!",
+    "dataFoundWithChecks_one": "{{message}} 1 campo por comprobar.",
+    "dataFoundWithChecks_other": "{{message}} {{count}} campos por comprobar.",
     "noResults": "No se encontraron resultados. Intente con otros criterios de búsqueda.",
     "searchError": "Error durante la búsqueda Z39.50",
     "autocompleteWithSearch": "Completar con una búsqueda Z39.50 ({{serverName}})",
