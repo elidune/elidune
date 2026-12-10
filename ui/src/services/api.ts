@@ -20,6 +20,7 @@ import type {
   LoanListItem,
   HoldListItem,
   ImportResult,
+  Z3950SearchResult,
   MyLoan,
   MyHold,
   Stats,
@@ -1929,7 +1930,7 @@ class ApiService {
     author?: string;
     serverId?: string;
     maxResults?: number;
-  }): Promise<{ total: number; biblios: Biblio[]; source: string }> {
+  }): Promise<Z3950SearchResult> {
     const cqlParts: string[] = [];
 
     if (params.isbn) cqlParts.push(`isbn="${params.isbn.trim()}"`);

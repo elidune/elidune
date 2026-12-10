@@ -481,9 +481,35 @@ Each preview item is a **`BiblioShort`-shaped object** (flattened) plus **`valid
   "action": "mergedBibliographic",
   "existingId": "123456789",
   "warnings": ["No ISBN found"],
+  "fieldWarnings": [
+    { "field": "isbn", "code": "isbn_check_digit", "message": "ISBN check digit is wrong: check the ISBN on the book." }
+  ],
   "message": "Merged into existing record"
 }
 ```
+
+`fieldWarnings` (omitted when empty) lists the fields the cataloguer should check. The record is saved anyway. Each entry is `{ field, code, message, values? }`: `field` is the JSON name of the `Biblio` property, `code` is stable (the UI translates it under `fieldWarnings.codes`), `message` is an English fallback, and `values` holds the other ISBNs, parallel titles or series names the text refers to. Codes, in priority order: `isbn_check_digit`, `isbn_several`, `isbn_unusable`, `title_set_record`, `title_several`, `publication_date_missing`, `publication_date_impossible`, `authors_missing`, `lang_missing`, `series_volume_missing`, `value_truncated`.
+
+`GET /z3950/search` adds `fieldWarnings: { "<recordId>": [ ...FieldWarning... ] }` next to `biblios`. `POST /z3950/import` returns the same warnings in `importReport.fieldWarnings`.
+
+### Identifier validation (`isbn` field: ISBN, EAN-13, UPC-A)
+The value is cleaned (qualifiers in parentheses, `ISBN` prefix, hyphens and spaces are dropped), then must be one of:
+
+| Length | Kind |
+|--------|------|
+| 10 characters (digits, last may be `X`) | ISBN-10 |
+| 13 digits starting with 978 or 979 | ISBN-13 |
+| 13 digits with any other prefix | EAN-13 (DVD, CD, ...) |
+| 12 digits | UPC-A |
+
+EAN-8 and any other length are rejected. The check digit uses the ISBN-13 algorithm for 13 digits, the same algorithm on a leading `0` for UPC-A, and the ISBN-10 algorithm for 10 characters.
+
+- **Manual entry** (`POST /biblios`, `PUT /biblios/{id}`): several identifiers glued together, too long, or malformed → **422** `isbn_multiple` | `isbn_too_long` | `isbn_invalid_format`, with `"field": "isbn"`.
+- **Imports** (Z39.50 search and import, Z39.50 refresh, MARC file import, deposit import): never rejected for the identifier. A malformed value is left out (the field stays empty) and quoted in an `isbn_unusable` field warning.
+- Well formed with a wrong check digit: accepted and stored as typed, with a field warning: `isbn_check_digit` for an ISBN, `ean_check_digit` for another EAN-13 or a UPC-A. It is never used for duplicate detection or Z39.50 searches (nor for matching records in a deposit import).
+- Z39.50: the searched ISBN is kept, else the first one of the record (check digit valid first). Other ISBNs of a set record are only cited in an `isbn_several` warning.
+
+MARC batch import (`POST /biblios/import-marc-batch`, plain or deposit mode) adds `toCheck: [{ "key": "<record key>", "fieldWarnings": [ ...FieldWarning... ] }]` to its report for imported records whose identifier needs a check. Only identifier warnings are listed there.
 
 `action` values: `created` | `mergedBibliographic` | `replacedArchived` | `replacedConfirmed`
 
@@ -1609,6 +1635,12 @@ All error responses share the same envelope:
 ```json
 { "code": "not_found", "error": "Not Found", "message": "Biblio 123 not found" }
 ```
+
+When the error is about one request property, `field` names it (JSON name, e.g. `isbn`):
+```json
+{ "code": "isbn_multiple", "error": "Validation Error", "message": "Invalid ISBN: ...", "field": "isbn" }
+```
+A JSON body with a missing or mistyped property is **422** `invalid_body` (with `field` when the property is known). A body that is not JSON is **400** `invalid_body`. A value too long for its column is **422** `value_too_long`. Never a 500.
 
 Common `code` values:
 | code | HTTP status |

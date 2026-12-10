@@ -809,6 +809,9 @@
       "audioNonMusicCd": "Non-musical audio CD"
     },
     "z3950InvalidIsbn": "The ISBN field has no valid digits.",
+    "isbnCheckDigitHint": "Wrong check digit: check the ISBN on the back of the book. It is saved as typed, with no duplicate detection and no Z39.50 search.",
+    "z3950UnreliableIsbn": "The ISBN check digit is wrong, so it cannot be used for a Z39.50 search. Fix it or search by title.",
+    "createdWithWarnings": "Record created. To check: {{details}}",
     "z3950NeedIsbnOrTitle": "Enter an ISBN or a title to run Z39.50 search.",
     "identification": "Identification",
     "isbn": "ISBN",
@@ -1345,6 +1348,8 @@
     "deleteSerieConfirm": "Delete series “{{name}}”? This cannot be undone."
   },
   "importMarc": {
+    "toCheckRecords": "Imported records with fields to check: {{count}}",
+    "recordNumber": "Record no. {{number}}",
     "default": "default",
     "depositDuplicate": {
       "title": "Deposit copy already in catalog",
@@ -2466,6 +2471,39 @@
     "legalNotice": "Legal notice",
     "legalNoticeLink": "View privacy policy"
   },
+  "fieldWarnings": {
+    "toCheck": "To check",
+    "panelTitle": "Fields to check",
+    "summaryTitle_one": "1 field to check",
+    "summaryTitle_other": "{{count}} fields to check",
+    "errorSummaryTitle": "The record was not saved",
+    "panelIntro": "The record is imported with as many fields filled as possible. Review these before saving.",
+    "fields": {
+      "isbn": "ISBN",
+      "title": "Title",
+      "publicationDate": "Publication date",
+      "authors": "Authors",
+      "lang": "Language",
+      "series": "Series",
+      "collections": "Collection",
+      "dewey": "Dewey"
+    },
+    "codes": {
+      "isbn_check_digit": "Wrong check digit: check the ISBN on the back of the book.",
+      "ean_check_digit": "Wrong check digit: check the EAN or UPC code on the item.",
+      "isbn_several_one": "Set record received: 1 other ISBN, probably another volume of the series. Only one ISBN is kept on this record.",
+      "isbn_several_other": "Set record received: {{count}} other ISBNs, probably other volumes of the series. Only one ISBN is kept on this record.",
+      "isbn_unusable": "Malformed ISBN received: the ISBN field is left empty. Received value:",
+      "title_set_record": "The record seems to describe the whole series: check the title and the volume number.",
+      "title_several": "Several titles received: keep the one of this volume ({{values}}).",
+      "publication_date_missing": "No publication date: fill it in.",
+      "publication_date_impossible": "Impossible publication date ({{values}}): correct it.",
+      "authors_missing": "No author in the received record: add it if it appears on the item.",
+      "lang_missing": "No language in the received record: set it.",
+      "series_volume_missing": "Series or collection without a volume number ({{values}}): enter the number.",
+      "value_truncated": "Value too long: it was shortened to the field size. Check it."
+    }
+  },
   "errors": {
     "notFound": "Resource not found",
     "generic": "An error occurred",
@@ -2517,6 +2555,11 @@
       "upgradeRequired": "Newer protocol or version required."
     },
     "apiCode": {
+      "isbn_multiple": "Invalid or too long ISBN: several ISBNs were found in this field. Enter a single ISBN.",
+      "isbn_too_long": "Invalid ISBN: too long. An ISBN has 10 or 13 characters, a UPC has 12 digits.",
+      "isbn_invalid_format": "Invalid ISBN, EAN or UPC: enter a 10-character ISBN (the last one may be X), a 13-digit ISBN or EAN, or a 12-digit UPC.",
+      "value_too_long": "A value is too long for its field.",
+      "invalid_body": "The submitted data is incomplete or incorrect.",
       "authentication_failed": "Authentication failed. Check your credentials.",
       "authorization_failed": "You do not have permission to perform this action.",
       "not_found": "Resource not found.",

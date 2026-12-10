@@ -314,3 +314,28 @@ pub async fn assign_public_type(app: &super::TestApp, user_id: i64, public_type_
         .await
         .expect("assign public type for test setup");
 }
+
+/// Valid ISBN-13 (correct check digit) that starts with `prefix` (3 digits) and differs on every call.
+pub fn valid_isbn13(prefix: &str) -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    assert_eq!(prefix.len(), 3, "prefix must be 3 digits");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos();
+    let seq = u128::from(SEQ.fetch_add(1, Ordering::Relaxed));
+    let pid = u128::from(std::process::id());
+    let mixed = nanos
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        .wrapping_add(pid << 17)
+        .wrapping_add(seq);
+    let twelve = format!("{prefix}{:09}", mixed % 1_000_000_000);
+    let sum: u32 = twelve
+        .bytes()
+        .enumerate()
+        .map(|(i, b)| u32::from(b - b'0') * if i % 2 == 0 { 1 } else { 3 })
+        .sum();
+    format!("{twelve}{}", (10 - sum % 10) % 10)
+}

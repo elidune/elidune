@@ -196,6 +196,20 @@ pub mod error_code {
     pub const DEPOSIT_LOSS_ALREADY_NOTIFIED: &str = "deposit_loss_already_notified";
     /// Instance feature flag is off (HTTP 403). Distinct from RBAC `authorization_failed`.
     pub const FEATURE_DISABLED: &str = "feature_disabled";
+    /// HTTP 422: the ISBN field holds several valid ISBNs glued together.
+    pub const ISBN_MULTIPLE: &str = "isbn_multiple";
+    /// HTTP 422: the ISBN field is longer than an ISBN-13 and is not a list of ISBNs.
+    pub const ISBN_TOO_LONG: &str = "isbn_too_long";
+    /// HTTP 422: the ISBN field is not 10 characters (digits, trailing `X`) or 13 digits.
+    pub const ISBN_INVALID_FORMAT: &str = "isbn_invalid_format";
+    /// HTTP 422: a value is longer than its database column allows (safety net).
+    pub const VALUE_TOO_LONG: &str = "value_too_long";
+    /// HTTP 400/415/422: the JSON request body could not be read. `field` names the
+    /// offending property when the parser reports one.
+    pub const INVALID_BODY: &str = "invalid_body";
+    /// Non-blocking warning on a record: the ISBN check digit is wrong.
+    pub const ISBN_CHECK_DIGIT: &str = "isbn_check_digit";
+    pub const EAN_CHECK_DIGIT: &str = "ean_check_digit";
 }
 
 /// Main application error type
@@ -307,6 +321,15 @@ pub enum AppError {
         message: String,
     },
 
+    /// A field was rejected (HTTP 422) with a stable `code`. `field` is the JSON name of the
+    /// offending property (`isbn`), when known.
+    #[error("{message}")]
+    InvalidField {
+        code: &'static str,
+        field: Option<String>,
+        message: String,
+    },
+
     /// Batch disposal applied to none of the ids. `failures` is one reason per rejected id.
     #[error("No withdrawal was marked disposed")]
     WithdrawalDisposeRejected {
@@ -344,6 +367,30 @@ impl AppError {
             status,
             code,
             message: message.into(),
+        }
+    }
+
+    /// HTTP 422 naming the rejected field.
+    #[must_use]
+    pub fn invalid_field(
+        code: &'static str,
+        field: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self::InvalidField {
+            code,
+            field: Some(field.into()),
+            message: message.into(),
+        }
+    }
+
+    /// JSON property to show the message next to, when the error is about one field.
+    #[must_use]
+    pub fn field(&self) -> Option<String> {
+        match self {
+            Self::InvalidField { field, .. } => field.clone(),
+            Self::Database(e) => string_too_long_column(e).flatten(),
+            _ => None,
         }
     }
 
@@ -430,6 +477,9 @@ pub struct ErrorResponse {
     pub error: String,
     /// Detailed error message
     pub message: String,
+    /// JSON name of the rejected property (e.g. `"isbn"`), when the error is about one field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
 }
 
 /// `422` from `POST /deposit-batches/{id}/scan-out` while this copy is still on loan.
@@ -587,6 +637,12 @@ impl AppError {
                 label: "Validation Error",
                 message: msg.clone(),
             },
+            AppError::Database(e) if string_too_long_column(e).is_some() => HttpErrorFields {
+                status: StatusCode::UNPROCESSABLE_ENTITY,
+                code: ec::VALUE_TOO_LONG,
+                label: "Validation Error",
+                message: "A value is too long for its field".to_string(),
+            },
             AppError::Database(e) => {
                 tracing::error!("Database error: {:?}", e);
                 HttpErrorFields {
@@ -686,6 +742,12 @@ impl AppError {
                 },
                 message: message.clone(),
             },
+            AppError::InvalidField { code, message, .. } => HttpErrorFields {
+                status: StatusCode::UNPROCESSABLE_ENTITY,
+                code,
+                label: "Validation Error",
+                message: message.clone(),
+            },
             AppError::WithdrawalDisposeRejected { status, .. } => HttpErrorFields {
                 status: StatusCode::from_u16(*status).unwrap_or(StatusCode::CONFLICT),
                 code: ec::WITHDRAWAL_DISPOSE_REJECTED,
@@ -718,10 +780,41 @@ impl AppError {
     }
 }
 
+impl AppError {
+    /// Log a 4xx answer so a rejected request can be diagnosed: status, stable code and
+    /// field only, never the message (it may echo what the user typed).
+    /// 5xx errors are logged where they are built.
+    fn log_client_error(&self) {
+        if matches!(self, AppError::Internal(_)) {
+            return;
+        }
+        if matches!(self, AppError::Database(e) if string_too_long_column(e).is_none()) {
+            return;
+        }
+        let (status, code, _) = self.audit_http_fields();
+        if !(400..500).contains(&status) {
+            return;
+        }
+        let field = self.field();
+        match status {
+            400 | 409 | 422 => {
+                tracing::warn!(
+                    status,
+                    code,
+                    field = field.as_deref(),
+                    "client error response"
+                );
+            }
+            _ => tracing::info!(status, code, "client error response"),
+        }
+    }
+}
+
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         use error_code as ec;
 
+        self.log_client_error();
         match self {
             AppError::DuplicateNeedsConfirmation {
                 existing_id,
@@ -819,11 +912,13 @@ impl IntoResponse for AppError {
                 (StatusCode::UNPROCESSABLE_ENTITY, body).into_response()
             }
             other => {
+                let field = other.field();
                 let fields = other.http_fields();
                 let body = Json(ErrorResponse {
                     code: fields.code.to_string(),
                     error: fields.label.to_string(),
                     message: fields.message,
+                    field,
                 });
                 (fields.status, body).into_response()
             }
@@ -849,6 +944,20 @@ impl AppError {
             }
         }
     }
+}
+
+/// `Some(column)` when `err` is a PostgreSQL "string data, right truncation" (22001);
+/// the inner `Option` is the column name when the server reports it.
+fn string_too_long_column(err: &sqlx::Error) -> Option<Option<String>> {
+    let db = err.as_database_error()?;
+    if db.code().as_deref() != Some("22001") {
+        return None;
+    }
+    let column = db
+        .try_downcast_ref::<sqlx::postgres::PgDatabaseError>()
+        .and_then(|pg| pg.column())
+        .map(str::to_owned);
+    Some(column)
 }
 
 /// Result type alias for application operations
@@ -913,5 +1022,151 @@ mod tests {
         assert_eq!(status, 422);
         assert_eq!(code, error_code::PAYMENT_EXCEEDS_BALANCE);
         assert!(message.contains("1100"));
+    }
+
+    /// `sqlx` database error stub with a fixed SQLSTATE.
+    #[derive(Debug)]
+    struct StubDbError(&'static str);
+
+    impl std::fmt::Display for StubDbError {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "value too long for type character varying(30)")
+        }
+    }
+
+    impl std::error::Error for StubDbError {}
+
+    impl sqlx::error::DatabaseError for StubDbError {
+        fn message(&self) -> &str {
+            "value too long for type character varying(30)"
+        }
+        fn code(&self) -> Option<std::borrow::Cow<'_, str>> {
+            Some(self.0.into())
+        }
+        fn as_error(&self) -> &(dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+        fn as_error_mut(&mut self) -> &mut (dyn std::error::Error + Send + Sync + 'static) {
+            self
+        }
+        fn into_error(self: Box<Self>) -> Box<dyn std::error::Error + Send + Sync + 'static> {
+            self
+        }
+        fn kind(&self) -> sqlx::error::ErrorKind {
+            sqlx::error::ErrorKind::Other
+        }
+    }
+
+    fn db_error(sqlstate: &'static str) -> AppError {
+        AppError::from(sqlx::Error::Database(Box::new(StubDbError(sqlstate))))
+    }
+
+    async fn body_json(err: AppError) -> (u16, serde_json::Value) {
+        use axum::response::IntoResponse;
+        let response = err.into_response();
+        let status = response.status().as_u16();
+        let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+            .await
+            .expect("body");
+        (status, serde_json::from_slice(&bytes).expect("json"))
+    }
+
+    #[test]
+    fn string_too_long_database_error_is_a_422_not_a_500() {
+        let (status, code, message) = db_error("22001").audit_http_fields();
+        assert_eq!(status, 422);
+        assert_eq!(code, error_code::VALUE_TOO_LONG);
+        assert!(
+            !message.contains("character varying"),
+            "no SQL detail: {message}"
+        );
+    }
+
+    #[test]
+    fn other_database_errors_stay_500() {
+        let (status, code, _) = db_error("23505").audit_http_fields();
+        assert_eq!(status, 500);
+        assert_eq!(code, error_code::DATABASE);
+    }
+
+    #[tokio::test]
+    async fn invalid_field_body_names_the_field() {
+        let (status, body) = body_json(AppError::invalid_field(
+            error_code::ISBN_MULTIPLE,
+            "isbn",
+            "Several ISBNs",
+        ))
+        .await;
+        assert_eq!(status, 422);
+        assert_eq!(body["code"], "isbn_multiple");
+        assert_eq!(body["field"], "isbn");
+        assert_eq!(body["message"], "Several ISBNs");
+    }
+
+    #[tokio::test]
+    async fn errors_without_a_field_omit_it() {
+        let (_, body) = body_json(AppError::NotFound("x".into())).await;
+        assert!(body.get("field").is_none());
+    }
+
+    #[test]
+    fn invalid_field_exposes_its_field() {
+        let err = AppError::invalid_field(error_code::ISBN_TOO_LONG, "isbn", "m");
+        assert_eq!(err.field().as_deref(), Some("isbn"));
+        assert_eq!(AppError::NotFound("x".into()).field(), None);
+    }
+
+    /// Capture what `tracing` emits while `f` runs.
+    fn captured_logs(f: impl FnOnce()) -> String {
+        use std::sync::{Arc, Mutex};
+        #[derive(Clone)]
+        struct Buf(Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Buf {
+            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+                self.0
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .extend_from_slice(data);
+                Ok(data.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let buf = Buf(Arc::new(Mutex::new(Vec::new())));
+        let writer = buf.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        tracing::subscriber::with_default(subscriber, f);
+        let bytes = buf.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+
+    #[test]
+    fn a_client_error_response_logs_status_code_and_field_but_not_the_message() {
+        use axum::response::IntoResponse;
+        let logs = captured_logs(|| {
+            let _ = AppError::invalid_field(
+                error_code::ISBN_MULTIPLE,
+                "isbn",
+                "secret-looking message text",
+            )
+            .into_response();
+        });
+        assert!(logs.contains("422"), "{logs}");
+        assert!(logs.contains("isbn_multiple"), "{logs}");
+        assert!(logs.contains("isbn"), "{logs}");
+        assert!(!logs.contains("secret-looking"), "{logs}");
+    }
+
+    #[test]
+    fn a_server_error_is_not_logged_twice() {
+        use axum::response::IntoResponse;
+        let logs = captured_logs(|| {
+            let _ = AppError::Internal("boom".into()).into_response();
+        });
+        assert_eq!(logs.matches("boom").count(), 1, "{logs}");
     }
 }

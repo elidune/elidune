@@ -23,12 +23,24 @@ import type {
   MediaType,
   MediaTypeOption,
   Z3950Server,
+  FieldWarning,
   Serie,
   Collection,
 } from '@/types';
 import { LANG_OPTIONS, FUNCTION_OPTIONS, PUBLIC_TYPE_OPTIONS } from '@/utils/codeLabels';
 import { useGenreSelectOptions } from '@/hooks/useGenresQuery';
 import { formatIsbnDisplay, stripIsbnForZ3950Query } from '@/utils/isbnDisplay';
+import { isbnCheckState, isReliableIsbn } from '@/utils/isbnCheck';
+import { getApiErrorMessage } from '@/utils/apiError';
+import { apiFieldError, inlineFieldWarning, warningsForField } from '@/utils/fieldWarnings';
+import {
+  ErrorSummary,
+  FieldWarningNote,
+  FieldWarningsPanel,
+  PickWarningsLine,
+} from './FieldWarningsPanel';
+import { FieldWarningInline } from './FieldWarningInline';
+import { fieldAnchorId } from '@/utils/fieldAnchors';
 import { EntityLinker, type LinkedEntry } from './EntityLinker';
 
 export type CreateBiblioPayload = Omit<Partial<Biblio>, 'items'> & { items?: CreateBiblioItemInput[] };
@@ -164,6 +176,7 @@ export default function BiblioEditorForm({
   const { t } = useTranslation();
   const genreOptions = useGenreSelectOptions();
   const formTopRef = useRef<HTMLFormElement>(null);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   const toAuthorForm = (a: Author): AuthorFormRow => ({
     id: a.id,
@@ -258,6 +271,21 @@ export default function BiblioEditorForm({
   const [z3950Message, setZ3950Message] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null,
   );
+  /** Fields of the Z39.50 record in the form that deserve a check ("à vérifier"). */
+  const [z3950Warnings, setZ3950Warnings] = useState<FieldWarning[]>([]);
+  const [z3950PickWarnings, setZ3950PickWarnings] = useState<Record<string, FieldWarning[]>>({});
+  /** Server rejection of one field, shown next to it until the user edits it. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const clearFieldError = (field: string) => {
+    setSubmitError(null);
+    setFieldErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => key !== field)));
+  };
+  /** Editing a field settles its Z39.50 "à vérifier" remark. */
+  const settleWarnings = (field: string) => {
+    setZ3950Warnings((prev) => prev.filter((w) => w.field !== field));
+  };
+
   const [z3950PickList, setZ3950PickList] = useState<Biblio[] | null>(null);
   const [z3950PickPage, setZ3950PickPage] = useState(0);
 
@@ -348,15 +376,18 @@ export default function BiblioEditorForm({
     const arr = [...formData.authors];
     arr[index] = { ...arr[index], [field]: value };
     setFormData({ ...formData, authors: arr });
+    settleWarnings('authors');
   };
   const addAuthor = () => {
     setFormData({
       ...formData,
       authors: [...formData.authors, { id: '', lastname: '', firstname: '', function: '' }],
     });
+    settleWarnings('authors');
   };
   const removeAuthor = (index: number) => {
     setFormData({ ...formData, authors: formData.authors.filter((_, i) => i !== index) });
+    settleWarnings('authors');
   };
 
   const buildLinkedPayload = () => {
@@ -414,7 +445,7 @@ export default function BiblioEditorForm({
   };
 
   const applyZ3950Record = useCallback(
-    (item: Biblio) => {
+    (item: Biblio, warnings: FieldWarning[]) => {
       const prevForm = formDataRef.current;
       const prevColl = linkedCollectionsRef.current;
       const prevSer = linkedSeriesRef.current;
@@ -432,6 +463,9 @@ export default function BiblioEditorForm({
       }
       setZ3950PickList(null);
       setZ3950PickPage(0);
+      setZ3950Warnings(warnings);
+      setFieldErrors({});
+      setSubmitError(null);
       setZ3950Message({ type: 'success', text: t('z3950.dataFound') });
       requestAnimationFrame(() => {
         formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -445,12 +479,18 @@ export default function BiblioEditorForm({
     const titleTrim = formData.title.trim();
     const isbnQuery = stripIsbnForZ3950Query(isbnTrim);
 
-    if (isbnTrim !== '') {
-      if (!isbnQuery) {
-        setZ3950Message({ type: 'error', text: t('items.z3950InvalidIsbn') });
+    // An ISBN with a wrong check digit is never searched: it would match the wrong book or nothing.
+    const searchByIsbn = isbnTrim !== '' && isReliableIsbn(isbnTrim) && isbnQuery !== '';
+    if (isbnTrim !== '' && !searchByIsbn) {
+      if (!titleTrim) {
+        const state = isbnCheckState(isbnTrim);
+        setZ3950Message({
+          type: 'error',
+          text: t(state === 'badCheckDigit' ? 'items.z3950UnreliableIsbn' : 'items.z3950InvalidIsbn'),
+        });
         return;
       }
-    } else if (!titleTrim) {
+    } else if (isbnTrim === '' && !titleTrim) {
       setZ3950Message({ type: 'error', text: t('items.z3950NeedIsbnOrTitle') });
       return;
     }
@@ -463,17 +503,20 @@ export default function BiblioEditorForm({
     setZ3950Message(null);
     setZ3950PickList(null);
     setZ3950PickPage(0);
+    setZ3950PickWarnings({});
     try {
       const response = await api.searchZ3950(
-        isbnTrim !== '' ? { isbn: isbnQuery, serverId } : { title: titleTrim, serverId },
+        searchByIsbn ? { isbn: isbnQuery, serverId } : { title: titleTrim, serverId },
       );
+      const warningsById = response.fieldWarnings ?? {};
+      setZ3950PickWarnings(warningsById);
       const list = response.biblios ?? [];
       if (list.length === 0) {
         setZ3950Message({ type: 'error', text: t('z3950.noResults') });
         return;
       }
       if (list.length === 1) {
-        applyZ3950Record(list[0]);
+        applyZ3950Record(list[0], warningsById[String(list[0].id)] ?? []);
       } else {
         setZ3950PickList(list);
         setZ3950PickPage(0);
@@ -510,12 +553,33 @@ export default function BiblioEditorForm({
     return t('z3950.autocompleteWithSearch', { serverName });
   }, [t, z3950Servers, z3950SelectedServerId]);
 
+  /** A rejected field gets its message next to it; any other failure goes to a banner. */
+  const showSubmitError = (error: unknown) => {
+    const onField = apiFieldError(error, t);
+    if (onField) {
+      setFieldErrors({ [onField.field]: onField.message });
+    } else {
+      setSubmitError(getApiErrorMessage(error, t));
+    }
+    // The error summary at the top takes focus, with links to the refused fields.
+    requestAnimationFrame(() => {
+      errorSummaryRef.current?.focus();
+      errorSummaryRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    });
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (formData.title.trim() === '') return;
+    setFieldErrors({});
+    setSubmitError(null);
 
     if (mode === 'create') {
-      await onSubmitCreate?.(buildCreatePayload());
+      try {
+        await onSubmitCreate?.(buildCreatePayload());
+      } catch (error) {
+        showSubmitError(error);
+      }
       return;
     }
 
@@ -553,6 +617,8 @@ export default function BiblioEditorForm({
       onLoadingChange?.(true);
       try {
         await onSubmitEdit(updateData);
+      } catch (error) {
+        showSubmitError(error);
       } finally {
         onLoadingChange?.(false);
       }
@@ -561,16 +627,34 @@ export default function BiblioEditorForm({
 
   return (
     <form id={formId} ref={formTopRef} onSubmit={handleSubmit} className="space-y-3">
+      <ErrorSummary
+        errors={fieldErrors}
+        general={submitError}
+        formId={formId}
+        summaryRef={errorSummaryRef}
+      />
+      <FieldWarningsPanel warnings={z3950Warnings} formId={formId} />
       <section className={BIBLIO_FORM_SECTION}>
         <h3 className={BIBLIO_SECTION_TITLE}>{t('items.identification')}</h3>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)] gap-2.5">
           <Input
             label={t('items.isbn')}
             value={formData.isbn}
+            id={fieldAnchorId(formId, 'isbn')}
+            error={fieldErrors.isbn}
+            warning={
+              warningsForField(z3950Warnings, 'isbn').length > 0 ? (
+                <FieldWarningInline warnings={z3950Warnings} field="isbn" />
+              ) : isbnCheckState(formData.isbn) === 'badCheckDigit' ? (
+                `${t('fieldWarnings.toCheck')} : ${t('items.isbnCheckDigitHint')}`
+              ) : undefined
+            }
             onChange={(e) => {
               setFormData({ ...formData, isbn: e.target.value });
               setZ3950Message(null);
               setZ3950PickList(null);
+              clearFieldError('isbn');
+              settleWarnings('isbn');
             }}
             onBlur={() => {
               const raw = formData.isbn.trim();
@@ -584,7 +668,11 @@ export default function BiblioEditorForm({
           <Input
             label={t('items.issn')}
             value={formData.issn}
-            onChange={(e) => setFormData({ ...formData, issn: e.target.value })}
+            error={fieldErrors.issn}
+            onChange={(e) => {
+              setFormData({ ...formData, issn: e.target.value });
+              clearFieldError('issn');
+            }}
             onBlur={() => {
               const raw = formData.issn.trim();
               if (!raw) return;
@@ -596,11 +684,16 @@ export default function BiblioEditorForm({
           />
           <Input
             label={t('items.titleField')}
+            id={fieldAnchorId(formId, 'title')}
             value={formData.title}
+            error={fieldErrors.title}
+            warning={<FieldWarningInline warnings={z3950Warnings} field="title" />}
             onChange={(e) => {
               setFormData({ ...formData, title: e.target.value });
               setZ3950Message(null);
               setZ3950PickList(null);
+              clearFieldError('title');
+              settleWarnings('title');
             }}
             required
           />
@@ -695,22 +788,25 @@ export default function BiblioEditorForm({
                       key={`${z3950PickPage * Z3950_PICK_PAGE_SIZE + idx}-${b.title ?? ''}-${b.isbn ?? ''}`}
                       className="flex flex-wrap items-center gap-2 sm:flex-nowrap rounded-md border border-gray-200/90 dark:border-gray-600/90 px-3 py-2.5 shadow-sm odd:bg-gray-50/95 even:bg-white dark:odd:bg-gray-800/45 dark:even:bg-gray-800/70 hover:border-amber-300/70 hover:bg-amber-50/80 dark:hover:border-amber-700/50 dark:hover:bg-amber-950/25 transition-colors"
                     >
-                      <p className="min-w-0 flex-1 text-sm text-gray-800 dark:text-gray-100 truncate">
-                        <span className="font-medium">{b.title?.trim() || '—'}</span>
-                        <span className="text-gray-400 dark:text-gray-500"> · </span>
-                        <span className="font-mono text-xs">
-                          {formatIsbnDisplay(b.isbn || '') || '—'}
-                        </span>
-                        <span className="text-gray-400 dark:text-gray-500"> · </span>
-                        <span>{primaryAuthorLine(b)}</span>
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-gray-800 dark:text-gray-100 truncate">
+                          <span className="font-medium">{b.title?.trim() || '—'}</span>
+                          <span className="text-gray-400 dark:text-gray-500"> · </span>
+                          <span className="font-mono text-xs">
+                            {formatIsbnDisplay(b.isbn || '') || '—'}
+                          </span>
+                          <span className="text-gray-400 dark:text-gray-500"> · </span>
+                          <span>{primaryAuthorLine(b)}</span>
+                        </p>
+                        <PickWarningsLine warnings={z3950PickWarnings[String(b.id)]} />
+                      </div>
                       <Button
                         type="button"
                         variant="primary"
                         size="sm"
                         className="flex-shrink-0 shadow-sm"
                         leftIcon={<Import className="h-4 w-4" aria-hidden />}
-                        onClick={() => applyZ3950Record(b)}
+                        onClick={() => applyZ3950Record(b, z3950PickWarnings[String(b.id)] ?? [])}
                       >
                         {t('items.z3950Choose')}
                       </Button>
@@ -774,7 +870,11 @@ export default function BiblioEditorForm({
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         <div className="space-y-3 min-w-0">
-          <section className={BIBLIO_FORM_SECTION}>
+          <section
+            className={BIBLIO_FORM_SECTION}
+            id={fieldAnchorId(formId, 'authors')}
+            tabIndex={-1}
+          >
             <div className="flex items-center justify-between gap-2">
               <h3 className={BIBLIO_SECTION_TITLE}>{t('items.authors')}</h3>
               <Button
@@ -829,6 +929,10 @@ export default function BiblioEditorForm({
                 </div>
               ))
             )}
+            <FieldWarningNote
+              id={`${fieldAnchorId(formId, 'authors')}-warning`}
+              text={inlineFieldWarning(z3950Warnings, 'authors', t)}
+            />
           </section>
 
           <section className={BIBLIO_FORM_SECTION}>
@@ -875,15 +979,33 @@ export default function BiblioEditorForm({
               </div>
               <Input
                 label={t('items.publicationDate')}
+                id={fieldAnchorId(formId, 'publicationDate')}
                 value={formData.publicationDate}
-                onChange={(e) => setFormData({ ...formData, publicationDate: e.target.value })}
+                error={fieldErrors.publicationDate}
+                warning={<FieldWarningInline warnings={z3950Warnings} field="publicationDate" />}
+                onChange={(e) => {
+                  setFormData({ ...formData, publicationDate: e.target.value });
+                  clearFieldError('publicationDate');
+                  settleWarnings('publicationDate');
+                }}
                 placeholder="YYYY"
               />
               <div>
-                <label className={formLabelClass()}>{t('items.language')}</label>
+                <label className={formLabelClass()} htmlFor={fieldAnchorId(formId, 'lang')}>
+                  {t('items.language')}
+                </label>
                 <select
+                  id={fieldAnchorId(formId, 'lang')}
+                  aria-describedby={
+                    warningsForField(z3950Warnings, 'lang').length > 0
+                      ? `${fieldAnchorId(formId, 'lang')}-warning`
+                      : undefined
+                  }
                   value={formData.lang}
-                  onChange={(e) => setFormData({ ...formData, lang: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, lang: e.target.value });
+                    settleWarnings('lang');
+                  }}
                   className={BIBLIO_FORM_SELECT}
                 >
                   <option value="">{t('items.notSpecified')}</option>
@@ -893,6 +1015,10 @@ export default function BiblioEditorForm({
                     </option>
                   ))}
                 </select>
+                <FieldWarningNote
+                  id={`${fieldAnchorId(formId, 'lang')}-warning`}
+                  text={inlineFieldWarning(z3950Warnings, 'lang', t)}
+                />
               </div>
               <div>
                 <label className={formLabelClass()}>{t('items.publicType')}</label>
@@ -963,28 +1089,50 @@ export default function BiblioEditorForm({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        <section className={BIBLIO_FORM_SECTION}>
+        <section
+          className={BIBLIO_FORM_SECTION}
+          id={fieldAnchorId(formId, 'collection')}
+          tabIndex={-1}
+        >
           <h3 className={BIBLIO_SECTION_TITLE}>{t('items.collection')}</h3>
           <EntityLinker
             label={t('items.collection')}
             addLabel={t('catalog.searchOrCreateCollection')}
             entries={linkedCollections}
-            onChange={setLinkedCollections}
+            onChange={(entries) => {
+              setLinkedCollections(entries);
+              settleWarnings('collections');
+            }}
             onSearch={searchCollections}
             volumeLabel={t('catalog.volumeNumber')}
             hideLabel
           />
+          <FieldWarningNote
+            id={`${fieldAnchorId(formId, 'collections')}-warning`}
+            text={inlineFieldWarning(z3950Warnings, 'collections', t)}
+          />
         </section>
-        <section className={BIBLIO_FORM_SECTION}>
+        <section
+          className={BIBLIO_FORM_SECTION}
+          id={fieldAnchorId(formId, 'series')}
+          tabIndex={-1}
+        >
           <h3 className={BIBLIO_SECTION_TITLE}>{t('items.series')}</h3>
           <EntityLinker
             label={t('items.series')}
             addLabel={t('catalog.searchOrCreateSerie')}
             entries={linkedSeries}
-            onChange={setLinkedSeries}
+            onChange={(entries) => {
+              setLinkedSeries(entries);
+              settleWarnings('series');
+            }}
             onSearch={searchSeries}
             volumeLabel={t('catalog.volumeNumber')}
             hideLabel
+          />
+          <FieldWarningNote
+            id={`${fieldAnchorId(formId, 'series')}-warning`}
+            text={inlineFieldWarning(z3950Warnings, 'series', t)}
           />
         </section>
       </div>

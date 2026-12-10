@@ -4,6 +4,7 @@
 //! records in Redis under marc:record keys, and importing
 //! them into the local catalog.
 
+use chrono::Datelike;
 use redis::AsyncCommands;
 use serde::{Deserialize, Serialize};
 use serde_with::{serde_as, DisplayFromStr};
@@ -12,12 +13,13 @@ use z3950_rs::marc_rs::{encoding::Encoding as MarcFileEncoding, MarcReader};
 
 use crate::{
     error::{AppError, AppResult},
-    marc::{MarcImportPreview, MarcRecord},
+    marc::{review, MarcImportPreview, MarcRecord},
     models::{
         biblio::Biblio,
         dto::deposit_import::{
             DepositDuplicatePolicy, DepositDuplicatePolicyRuntime, DepositDuplicateScanReport,
         },
+        import_report::FieldWarning,
     },
 };
 
@@ -123,6 +125,20 @@ pub struct MarcBatchImportReport {
     pub copies_refused: Vec<MarcDepositRefusedLine>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies_overwritten: Vec<MarcDepositCopyLine>,
+    /// Imported records with fields to check ("à vérifier"), e.g. an ISBN that could not
+    /// be used and was left empty. The record itself is imported.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub to_check: Vec<MarcBatchToCheck>,
+}
+
+/// One imported record of a MARC batch that has fields to check.
+#[serde_as]
+#[derive(Debug, Clone, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MarcBatchToCheck {
+    /// Record key inside the batch (same value as in `imported`).
+    pub key: String,
+    pub field_warnings: Vec<FieldWarning>,
 }
 
 #[serde_as]
@@ -578,6 +594,8 @@ impl MarcService {
         let mut copies_relabeled = Vec::new();
         let mut copies_refused = Vec::new();
         let mut copies_overwritten = Vec::new();
+        let mut to_check = Vec::new();
+        let current_year = chrono::Utc::now().year();
         let mut deposit_policy = deposit_duplicate_policy.map(DepositDuplicatePolicyRuntime::new);
         let total = keys.len();
 
@@ -613,8 +631,12 @@ impl MarcService {
                 }
             };
 
-            let mut biblio: Biblio = record.into();
+            let (mut biblio, mut record_warnings) = review::import_view(record, None, current_year);
+            // Batch report: only the identifier problems. The other review flags (date,
+            // authors, language...) would list almost every record of a file.
+            record_warnings.retain(|w| w.field == "isbn");
             let record_key = Self::item_key_from_record_key(&key);
+            let mut imported_ok = false;
             if let Some(batch) = deposit_batch.as_ref() {
                 match self
                     .deposits
@@ -623,6 +645,7 @@ impl MarcService {
                 {
                     Ok(outcome) => {
                         if let Some(biblio_id) = outcome.biblio_id {
+                            imported_ok = true;
                             if outcome.created {
                                 created.push(record_key.clone());
                             } else {
@@ -683,7 +706,7 @@ impl MarcService {
                     }
                     Err(error) => {
                         failed.push(MarcBatchImportError {
-                            key: record_key,
+                            key: record_key.clone(),
                             error: format!("Failed to import deposit copy: {error}"),
                             existing_id: None,
                             code: None,
@@ -702,7 +725,8 @@ impl MarcService {
                     .await
                 {
                     Ok((_biblio, _report)) => {
-                        imported.push(record_key);
+                        imported_ok = true;
+                        imported.push(record_key.clone());
                     }
                     Err(AppError::DuplicateNeedsConfirmation {
                         existing_id,
@@ -730,6 +754,12 @@ impl MarcService {
                     }
                 }
             }
+            if imported_ok && !record_warnings.is_empty() {
+                to_check.push(MarcBatchToCheck {
+                    key: record_key.clone(),
+                    field_warnings: record_warnings,
+                });
+            }
             if let Some(ref handle) = task_handle {
                 handle
                     .set_progress(
@@ -755,6 +785,7 @@ impl MarcService {
             copies_relabeled,
             copies_refused,
             copies_overwritten,
+            to_check,
         })
     }
 }

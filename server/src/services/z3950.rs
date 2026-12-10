@@ -16,8 +16,56 @@ use crate::{
     services::catalog::CatalogService,
     services::redis::RedisService,
 };
+use chrono::Datelike;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use z3950_rs::marc_rs::{MarcFormat, Record as MarcRecord};
 use z3950_rs::{Client, QueryLanguage};
+
+use crate::marc::review;
+use crate::models::import_report::FieldWarning;
+
+/// A Z39.50 record in the Redis cache, with the ISBN the librarian searched for (if any)
+/// so that the import keeps the same ISBN as the search result.
+#[derive(Debug, Serialize, Deserialize)]
+struct CachedRecord {
+    record: MarcRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    searched_isbn: Option<String>,
+}
+
+impl CachedRecord {
+    /// Reads the current format, or a bare record cached by an older version.
+    fn parse(json: &str) -> serde_json::Result<Self> {
+        serde_json::from_str(json).or_else(|_| {
+            serde_json::from_str::<MarcRecord>(json).map(|record| Self {
+                record,
+                searched_isbn: None,
+            })
+        })
+    }
+}
+
+/// Append `extra` to `into`, skipping a warning whose field and code are already there.
+fn merge_field_warnings(into: &mut Vec<FieldWarning>, extra: Vec<FieldWarning>) {
+    for warning in extra {
+        if !into
+            .iter()
+            .any(|w| w.field == warning.field && w.code == warning.code)
+        {
+            into.push(warning);
+        }
+    }
+}
+
+/// Result of a Z39.50 search: records plus, per record id, the fields to check.
+#[derive(Debug)]
+pub struct Z3950SearchOutcome {
+    pub biblios: Vec<Biblio>,
+    pub total: i32,
+    pub source: String,
+    pub field_warnings: BTreeMap<String, Vec<FieldWarning>>,
+}
 
 /// Z39.50 server configuration (from `z3950servers` row) for connect / query.
 #[derive(Debug, Clone)]
@@ -58,7 +106,7 @@ impl Z3950Service {
 
     /// Search remote catalogs via Z39.50
     #[tracing::instrument(skip(self), err)]
-    pub async fn search(&self, query: &Z3950SearchQuery) -> AppResult<(Vec<Biblio>, i32, String)> {
+    pub async fn search(&self, query: &Z3950SearchQuery) -> AppResult<Z3950SearchOutcome> {
         tracing::info!("Z39.50 search started");
         tracing::debug!("Search params - query: {}", query.query);
 
@@ -98,6 +146,9 @@ impl Z3950Service {
         let max_results = query.max_results.unwrap_or(50) as usize;
 
         let mut all_biblios = Vec::new();
+        let mut field_warnings = BTreeMap::new();
+        let searched_isbn = review::searched_isbn(&query.query);
+        let current_year = chrono::Utc::now().year();
         let mut sources = Vec::new();
         let search_start = std::time::Instant::now();
 
@@ -120,11 +171,22 @@ impl Z3950Service {
                         for (rec_idx, record) in records.into_iter().enumerate() {
                             tracing::debug!("Processing record {}/{}", rec_idx + 1, len);
 
-                            match self.upsert_cache_record(&record).await {
+                            let cached = CachedRecord {
+                                record,
+                                searched_isbn: searched_isbn.clone(),
+                            };
+                            match self.upsert_cache_record(&cached).await {
                                 Ok(id) => {
                                     tracing::debug!("Cached record as remote_biblio id={:?}", id);
-                                    let mut biblio = Biblio::from(record);
+                                    let (mut biblio, warnings) = review::import_view(
+                                        cached.record,
+                                        searched_isbn.as_deref(),
+                                        current_year,
+                                    );
                                     biblio.id = Some(id.parse::<i64>().unwrap_or(0));
+                                    if !warnings.is_empty() {
+                                        field_warnings.insert(id, warnings);
+                                    }
                                     all_biblios.push(biblio);
                                 }
                                 Err(e) => {
@@ -164,7 +226,12 @@ impl Z3950Service {
         };
 
         tracing::info!("Z39.50 search complete: {} results from {}", total, source);
-        Ok((all_biblios, total, source))
+        Ok(Z3950SearchOutcome {
+            biblios: all_biblios,
+            total,
+            source,
+            field_warnings,
+        })
     }
 
     /// Load one **active** Z39.50 server by id (same filter as search).
@@ -288,9 +355,9 @@ impl Z3950Service {
     }
 
     /// Upsert a MARC record in Redis cache and return ItemRemoteShort
-    async fn upsert_cache_record(&self, record: &MarcRecord) -> AppResult<String> {
+    async fn upsert_cache_record(&self, record: &CachedRecord) -> AppResult<String> {
         // Serialize to JSON and store in Redis
-        let json_str = serde_json::to_string(&record)
+        let json_str = serde_json::to_string(record)
             .map_err(|e| AppError::Internal(format!("Failed to serialize item to JSON: {}", e)))?;
 
         let mut conn = self.redis.get_connection().await?;
@@ -333,19 +400,24 @@ impl Z3950Service {
             .await
             .map_err(|e| AppError::Internal(format!("Failed to get biblio from Redis: {}", e)))?;
 
-        let marc_record: MarcRecord =
-            serde_json::from_str(&json_str.ok_or_else(|| {
+        let cached =
+            CachedRecord::parse(&json_str.ok_or_else(|| {
                 AppError::NotFound("Remote biblio not found in cache".to_string())
             })?)
             .map_err(|e| {
                 AppError::Internal(format!("Failed to deserialize biblio from Redis: {}", e))
             })?;
 
-        let biblio: Biblio = marc_record.into();
-        let (mut biblio, report) = self
+        let (biblio, field_warnings) = review::import_view(
+            cached.record,
+            cached.searched_isbn.as_deref(),
+            chrono::Utc::now().year(),
+        );
+        let (mut biblio, mut report) = self
             .catalog
             .create_biblio(biblio, false, confirm_replace_existing_id)
             .await?;
+        merge_field_warnings(&mut report.field_warnings, field_warnings);
 
         if let (Some(items_list), Some(created_biblio_id)) = (items, biblio.id) {
             for s in items_list {
@@ -436,5 +508,65 @@ impl Z3950Service {
             }
         }
         self.get_servers_for_settings(true).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record_with_isbn(value: &str) -> MarcRecord {
+        let mut record = MarcRecord::default();
+        record
+            .identification
+            .isbn
+            .push(z3950_rs::marc_rs::record::Isbn {
+                value: value.to_owned(),
+                qualifying: None,
+            });
+        record
+    }
+
+    #[test]
+    fn a_cached_record_remembers_the_isbn_that_was_searched() {
+        let cached = CachedRecord {
+            record: record_with_isbn("9782070408504"),
+            searched_isbn: Some("9782070408504".into()),
+        };
+        let json = serde_json::to_string(&cached).expect("serialize");
+        let back = CachedRecord::parse(&json).expect("parse");
+        assert_eq!(back.searched_isbn.as_deref(), Some("9782070408504"));
+        assert_eq!(back.record.isbn().len(), 1);
+    }
+
+    #[test]
+    fn a_record_cached_before_the_wrapper_existed_still_imports() {
+        let json = serde_json::to_string(&record_with_isbn("9782070408504")).expect("serialize");
+        let back = CachedRecord::parse(&json).expect("parse");
+        assert_eq!(back.searched_isbn, None);
+        assert_eq!(back.record.isbn().len(), 1);
+    }
+
+    #[test]
+    fn garbage_in_the_cache_is_an_error() {
+        assert!(CachedRecord::parse("{\"nope\": 1").is_err());
+    }
+
+    #[test]
+    fn warnings_merge_without_repeating_a_field_and_code() {
+        use crate::models::import_report::FieldWarning;
+        let w = |field: &str, code: &str| FieldWarning {
+            field: field.into(),
+            code: code.into(),
+            message: String::new(),
+            values: vec![],
+        };
+        let mut report = vec![w("isbn", "isbn_check_digit")];
+        merge_field_warnings(
+            &mut report,
+            vec![w("isbn", "isbn_check_digit"), w("title", "title_several")],
+        );
+        let codes: Vec<&str> = report.iter().map(|x| x.code.as_str()).collect();
+        assert_eq!(codes, ["isbn_check_digit", "title_several"]);
     }
 }

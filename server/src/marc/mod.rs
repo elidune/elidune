@@ -3,6 +3,7 @@
 //! This module provides functionality to parse MARC21 and UNIMARC records
 //! and translate them into the internal Item structure.
 
+pub mod review;
 pub mod translator;
 
 pub use translator::{

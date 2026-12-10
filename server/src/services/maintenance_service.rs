@@ -316,6 +316,18 @@ async fn dispatch_maintenance_action(
     }
 }
 
+/// Why a biblio is not refreshed from Z39.50, or `None` when its ISBN can be searched.
+/// An ISBN with a wrong check digit is never sent: it would match the wrong record or none.
+fn z3950_refresh_skip_reason(isbn: &str) -> Option<&'static str> {
+    if isbn.is_empty() {
+        Some("biblio has no ISBN")
+    } else if !crate::models::isbn::is_reliable(isbn) {
+        Some("biblio ISBN has a wrong check digit or format: not searched on Z39.50")
+    } else {
+        None
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn run_z3950_refresh_action(
     repo: &Repository,
@@ -392,7 +404,7 @@ async fn run_z3950_refresh_action(
             .map(|i| i.as_str().to_string())
             .unwrap_or_default();
 
-        if isbn_str.is_empty() {
+        if let Some(reason) = z3950_refresh_skip_reason(&isbn_str) {
             failed += 1;
             let prog = make_progress(CatalogZ3950RefreshProgress {
                 biblio_id: *biblio_id,
@@ -401,7 +413,7 @@ async fn run_z3950_refresh_action(
                 status: CatalogZ3950RefreshProgressStatus::Failed,
                 previous_biblio: Some(prev_snapshot),
                 updated_biblio: None,
-                error: Some("biblio has no ISBN".into()),
+                error: Some(reason.into()),
             });
             if let Ok(v) = serde_json::to_value(&prog) {
                 handle.set_progress(idx + 1, total.max(1), Some(v)).await;
@@ -502,4 +514,25 @@ async fn run_z3950_refresh_action(
     let json = serde_json::to_value(&result);
     let _ = client.close().await;
     json.map_err(|e| crate::error::AppError::Internal(format!("Z39.50 refresh result JSON: {e}")))
+}
+
+#[cfg(test)]
+mod z3950_refresh_tests {
+    use super::z3950_refresh_skip_reason;
+
+    #[test]
+    fn a_reliable_isbn_is_searched() {
+        assert_eq!(z3950_refresh_skip_reason("9782070408504"), None);
+    }
+
+    #[test]
+    fn a_missing_isbn_is_skipped() {
+        assert_eq!(z3950_refresh_skip_reason(""), Some("biblio has no ISBN"));
+    }
+
+    #[test]
+    fn an_isbn_with_a_wrong_check_digit_is_never_sent_to_z3950() {
+        let reason = z3950_refresh_skip_reason("9782070408505").expect("skipped");
+        assert!(reason.contains("check digit"), "{reason}");
+    }
 }

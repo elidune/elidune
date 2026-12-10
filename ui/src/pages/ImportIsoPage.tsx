@@ -19,7 +19,9 @@ import {
   RefreshCw,
   Clock,
   CheckCircle,
+  TriangleAlert,
 } from 'lucide-react';
+import { FieldWarningMessage } from '@/components/items/FieldWarningsPanel';
 import { Card, Button, Badge, Modal, BarcodeScanField, SectionTabBar, PageHeading } from '@/components/common';
 import MarcImportTargetSection from '@/components/marc/MarcImportTargetSection';
 import DepositMarcDuplicateDialog, {
@@ -65,6 +67,8 @@ import type {
   MarcBatchInfo,
   BackgroundTask,
   MarcBatchImportError,
+  MarcBatchImportReport,
+  MarcBatchToCheck,
 } from '@/types';
 import type { AxiosError } from 'axios';
 
@@ -833,6 +837,8 @@ export function MarcImportWorkflow({
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState({ current: 0, total: 0 });
   const [successCount, setSuccessCount] = useState(0);
+  /** Records imported with an identifier to check (server `toCheck`). */
+  const [toCheck, setToCheck] = useState<MarcBatchToCheck[]>([]);
 
   // Scan mode state
   const [scanMode, setScanMode] = useState(false);
@@ -1010,6 +1016,7 @@ export function MarcImportWorkflow({
           }
           return next;
         });
+        setToCheck((report as MarcBatchImportReport).toCheck ?? []);
         notifyDepositImport(report);
         const failedCount = getMarcBatchFailedCount(report);
         setSuccessCount((prev) => {
@@ -2094,6 +2101,34 @@ export function MarcImportWorkflow({
               </div>
 
             </div>
+
+            {toCheck.length > 0 && (
+              <section
+                role="status"
+                className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200"
+              >
+                <h3 className="flex items-center gap-2 font-semibold">
+                  <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {t('fieldWarnings.toCheck')} : {t('importMarc.toCheckRecords', { count: toCheck.length })}
+                </h3>
+                <ul className="mt-2 space-y-2">
+                  {toCheck.map((entry) => (
+                    <li key={entry.key}>
+                      <span className="font-medium">
+                        {t('importMarc.recordNumber', { number: Number(entry.key) + 1 || entry.key })}
+                      </span>
+                      <ul className="list-disc pl-5">
+                        {entry.fieldWarnings.map((w) => (
+                          <li key={`${w.field}-${w.code}`}>
+                            <FieldWarningMessage warning={w} />
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 space-y-3">
               {targetVariant.kind === 'depositBatch' ? (

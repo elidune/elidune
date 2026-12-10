@@ -17,6 +17,7 @@ pub mod fine;
 pub mod hold;
 pub mod import_report;
 pub mod inventory;
+pub mod isbn;
 pub mod item;
 pub mod loan;
 pub mod my_account;
