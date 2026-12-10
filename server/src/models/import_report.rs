@@ -27,6 +27,21 @@ pub enum ImportAction {
     ReplacedConfirmed,
 }
 
+/// A field the cataloguer should check ("à vérifier"). The record is saved anyway.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldWarning {
+    /// JSON name of the `Biblio` property concerned (`isbn`, `publicationDate`, ...).
+    pub field: String,
+    /// Stable code the UI translates (`isbn_check_digit`, `isbn_several`, ...).
+    pub code: String,
+    /// English fallback text.
+    pub message: String,
+    /// Values the message refers to (other ISBNs, parallel titles, series names).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<String>,
+}
+
 /// Report returned alongside the imported/updated biblio.
 #[serde_as]
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -39,6 +54,9 @@ pub struct ImportReport {
     pub existing_id: Option<i64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
+    /// Fields to check, with a stable code each (see [`FieldWarning`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub field_warnings: Vec<FieldWarning>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
 }
@@ -108,6 +126,7 @@ mod tests {
             action: ImportAction::Created,
             existing_id: None,
             warnings: vec!["No ISBN".to_string()],
+            field_warnings: vec![],
             message: None,
         };
         let json = serde_json::to_string(&report).unwrap();
@@ -123,6 +142,7 @@ mod tests {
             action: ImportAction::MergedBibliographic,
             existing_id: Some(42),
             warnings: vec![],
+            field_warnings: vec![],
             message: Some("Merged into 42".to_string()),
         };
         let json = serde_json::to_string(&report).unwrap();

@@ -3,14 +3,15 @@
 use std::sync::Arc;
 
 use crate::{
-    error::{AppError, AppResult},
+    error::{error_code, AppError, AppResult},
     marc::MarcRecord,
     models::{
         biblio::{
             Biblio, BiblioQuery, BiblioShort, Collection, CollectionQuery, CreateCollection,
             CreateSerie, Serie, SerieQuery, UpdateCollection, UpdateSerie,
         },
-        import_report::{ImportAction, ImportReport},
+        import_report::{FieldWarning, ImportAction, ImportReport},
+        isbn,
         item::{Item, WeedingStatus},
     },
     repository::{BibliosRepository, CatalogEntitiesRepository},
@@ -29,6 +30,37 @@ fn check_item_notes(items: &[Item]) -> AppResult<()> {
         item.validate_copy_notes().map_err(AppError::Validation)?;
     }
     Ok(())
+}
+
+/// Validate and normalise `biblio.isbn` before a write.
+///
+/// A malformed ISBN is a 422 naming the `isbn` field. A wrong check digit is kept and
+/// reported as a warning: publishers print wrong ISBNs and the cataloguer records what
+/// is on the book.
+fn normalize_isbn(biblio: &mut Biblio) -> AppResult<Option<FieldWarning>> {
+    let Some(raw) = biblio.isbn.take() else {
+        return Ok(None);
+    };
+    let Some(checked) = isbn::check(raw.as_str())? else {
+        return Ok(None);
+    };
+    let warning = (!checked.check_digit_ok).then(|| FieldWarning {
+        field: "isbn".to_owned(),
+        code: error_code::ISBN_CHECK_DIGIT.to_owned(),
+        message: "The ISBN check digit is wrong: check the ISBN on the back of the book."
+            .to_owned(),
+        values: vec![checked.isbn.as_str().to_owned()],
+    });
+    biblio.isbn = Some(checked.isbn);
+    Ok(warning)
+}
+
+/// ISBN to use for duplicate detection: absent when it is missing or unreliable.
+fn dedup_isbn(biblio: &Biblio) -> Option<&crate::models::biblio::Isbn> {
+    biblio
+        .isbn
+        .as_ref()
+        .filter(|i| isbn::is_reliable(i.as_str()))
 }
 
 #[derive(Clone)]
@@ -294,8 +326,9 @@ impl CatalogService {
         replace_existing: Option<i64>,
     ) -> AppResult<(Biblio, ImportReport)> {
         check_item_notes(&biblio.items)?;
+        let isbn_warning = normalize_isbn(&mut biblio)?;
         if !allow_duplicate_isbn {
-            if let Some(ref isbn) = biblio.isbn {
+            if let Some(isbn) = dedup_isbn(&biblio) {
                 if let Some(existing_id) = self
                     .repository
                     .biblios_find_active_by_isbn(isbn.as_str(), None)
@@ -321,6 +354,7 @@ impl CatalogService {
                             action: ImportAction::MergedBibliographic,
                             existing_id: Some(existing_id),
                             warnings: vec![],
+                            field_warnings: isbn_warning.into_iter().collect(),
                             message: Some(format!(
                                 "Merged bibliographic data into biblio id={} after confirmation.",
                                 existing_id
@@ -350,6 +384,12 @@ impl CatalogService {
                 "No ISBN — duplicate check skipped. This may create silent duplicates.".to_string(),
             );
         }
+        if isbn_warning.is_some() && !allow_duplicate_isbn {
+            warnings.push(
+                "ISBN check digit is wrong — duplicate check skipped. This may create silent duplicates."
+                    .to_string(),
+            );
+        }
 
         let pending_items = std::mem::take(&mut biblio.items);
         self.repository.biblios_create(&mut biblio).await?;
@@ -368,6 +408,7 @@ impl CatalogService {
             action: ImportAction::Created,
             existing_id: None,
             warnings,
+            field_warnings: isbn_warning.into_iter().collect(),
             message: None,
         };
         Ok((biblio, report))
@@ -382,10 +423,11 @@ impl CatalogService {
         allow_duplicate_isbn: bool,
     ) -> AppResult<Biblio> {
         check_item_notes(&biblio.items)?;
+        normalize_isbn(&mut biblio)?;
         self.repository.biblios_get_by_id(id).await?;
 
         if !allow_duplicate_isbn {
-            if let Some(ref isbn) = biblio.isbn {
+            if let Some(isbn) = dedup_isbn(&biblio) {
                 self.ensure_isbn_unique(isbn.as_str(), Some(id)).await?;
             }
         }
@@ -415,7 +457,7 @@ impl CatalogService {
         merged.id = Some(biblio_id);
         merged.items = existing.items;
         merged.created_at = existing.created_at;
-        if let Some(ref isbn) = merged.isbn {
+        if let Some(isbn) = dedup_isbn(&merged) {
             self.ensure_isbn_unique(isbn.as_str(), Some(biblio_id))
                 .await?;
         }
@@ -763,4 +805,74 @@ fn apply_circulation_readiness(item: &mut Item, existing: &Item) -> AppResult<()
         item.borrowable = false;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::error_code;
+    use crate::marc::MarcRecord;
+
+    fn biblio_with_isbn(raw: Option<&str>) -> Biblio {
+        let mut biblio = Biblio::from(MarcRecord::default());
+        biblio.isbn = raw.map(crate::models::biblio::Isbn::new);
+        biblio
+    }
+
+    #[test]
+    fn the_117_character_isbn_of_the_production_bug_is_a_422_on_the_isbn_field() {
+        let glued = [
+            "9782070408504",
+            "9780306406157",
+            "9783161484100",
+            "9781402894626",
+            "9780131103627",
+            "9780262033848",
+            "9780596520687",
+            "9781491950296",
+            "9780201633610",
+        ]
+        .concat();
+        assert_eq!(glued.len(), 117);
+        let mut biblio = biblio_with_isbn(Some(&glued));
+        let err = normalize_isbn(&mut biblio).unwrap_err();
+        assert_eq!(err.field().as_deref(), Some("isbn"));
+        let (status, code, _) = err.audit_http_fields();
+        assert_eq!((status, code), (422, error_code::ISBN_MULTIPLE));
+    }
+
+    #[test]
+    fn a_malformed_isbn_is_rejected_with_the_format_code() {
+        let mut biblio = biblio_with_isbn(Some("12345"));
+        let err = normalize_isbn(&mut biblio).unwrap_err();
+        assert_eq!(err.audit_http_fields().1, error_code::ISBN_INVALID_FORMAT);
+    }
+
+    #[test]
+    fn a_formatted_isbn_is_stored_normalised_without_warning() {
+        let mut biblio = biblio_with_isbn(Some("ISBN 2-07-040850-7"));
+        assert_eq!(normalize_isbn(&mut biblio).unwrap(), None);
+        assert_eq!(biblio.isbn.as_ref().map(|i| i.as_str()), Some("2070408507"));
+    }
+
+    #[test]
+    fn a_wrong_check_digit_is_kept_and_reported_as_a_warning() {
+        let mut biblio = biblio_with_isbn(Some("978-2-07-040850-5"));
+        let warning = normalize_isbn(&mut biblio).unwrap().expect("warning");
+        assert_eq!(
+            (warning.field.as_str(), warning.code.as_str()),
+            ("isbn", "isbn_check_digit")
+        );
+        assert_eq!(
+            biblio.isbn.as_ref().map(|i| i.as_str()),
+            Some("9782070408505")
+        );
+    }
+
+    #[test]
+    fn an_empty_isbn_is_no_isbn() {
+        let mut biblio = biblio_with_isbn(Some(" - "));
+        assert_eq!(normalize_isbn(&mut biblio).unwrap(), None);
+        assert!(biblio.isbn.is_none());
+    }
 }

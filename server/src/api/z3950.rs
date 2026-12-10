@@ -11,11 +11,15 @@ use utoipa::ToSchema;
 
 use crate::{
     error::AppResult,
-    models::{biblio::Biblio, import_report::ImportReport, item::Item},
+    models::{
+        biblio::Biblio,
+        import_report::{FieldWarning, ImportReport},
+        item::Item,
+    },
     services::audit,
 };
 
-use super::{AuthenticatedUser, ClientIp};
+use super::{ApiJson, AuthenticatedUser, ClientIp};
 
 /// Build the Z39.50 routes for this domain.
 pub fn router() -> axum::Router<crate::AppState> {
@@ -47,6 +51,9 @@ pub struct Z3950SearchResponse {
     pub biblios: Vec<Biblio>,
     /// Site server name
     pub source: String,
+    /// Fields to check ("à vérifier") per record, keyed by the record `id` of `biblios`.
+    /// Records with nothing to check are absent.
+    pub field_warnings: std::collections::BTreeMap<String, Vec<FieldWarning>>,
 }
 
 /// Z39.50 import request
@@ -148,7 +155,7 @@ pub struct Z3950ImportResponse {
         ("max_results" = Option<i32>, Query, description = "Max results (default: 50)")
     ),
     responses(
-        (status = 200, description = "Search results", body = Z3950SearchResponse),
+        (status = 200, description = "Search results. `fieldWarnings` lists, per record id, the fields to check (several ISBNs, several titles, missing or impossible date, no author, no language, series without volume number).", body = Z3950SearchResponse),
         (status = 502, description = "Z39.50 server error")
     )
 )]
@@ -159,12 +166,13 @@ pub async fn search(
 ) -> AppResult<Json<Z3950SearchResponse>> {
     claims.require_read_items()?;
 
-    let (biblios, total, source) = state.services.z3950.search(&query).await?;
+    let outcome = state.services.z3950.search(&query).await?;
 
     Ok(Json(Z3950SearchResponse {
-        total,
-        biblios,
-        source,
+        total: outcome.total,
+        biblios: outcome.biblios,
+        source: outcome.source,
+        field_warnings: outcome.field_warnings,
     }))
 }
 
@@ -177,7 +185,7 @@ pub async fn search(
     security(("bearer_auth" = [])),
     request_body = Z3950ImportRequest,
     responses(
-        (status = 201, description = "Record imported or merged", body = Z3950ImportResponse),
+        (status = 201, description = "Record imported or merged. `importReport.fieldWarnings` lists the fields to check; the record keeps a single ISBN (the searched one, else the first).", body = Z3950ImportResponse),
         (status = 404, description = "Remote item not found"),
         (status = 409, description = "Duplicate ISBN requires confirmation", body = crate::models::import_report::DuplicateConfirmationRequired)
     )
@@ -186,7 +194,7 @@ pub async fn import_record(
     State(state): State<crate::AppState>,
     AuthenticatedUser(claims): AuthenticatedUser,
     ClientIp(ip): ClientIp,
-    Json(request): Json<Z3950ImportRequest>,
+    ApiJson(request): ApiJson<Z3950ImportRequest>,
 ) -> AppResult<(StatusCode, Json<Z3950ImportResponse>)> {
     claims.require_write_items()?;
 

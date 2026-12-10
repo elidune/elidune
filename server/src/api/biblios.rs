@@ -34,7 +34,7 @@ use crate::{
     },
 };
 
-use super::{tasks::TaskAcceptedResponse, AuthenticatedUser, ClientIp, ValidatedJson};
+use super::{tasks::TaskAcceptedResponse, ApiJson, AuthenticatedUser, ClientIp, ValidatedJson};
 
 /// Build biblio routes (list/create items under a biblio live here; update/delete copy via [`crate::api::items`]).
 pub fn router() -> axum::Router<crate::AppState> {
@@ -350,7 +350,8 @@ fn deposit_duplicate_policy_from_query(
     responses(
         (status = 201, description = "Biblio created or merged. Nested copies use `publicNote` and `internalNote` (at most 4000 Unicode characters each).", body = CreateBiblioResponse),
         (status = 400, description = "Validation error. Body is `{ code, error, message }` with `code` `validation_error`. A nested item that includes `notes` is rejected and nothing is written.", body = crate::error::ErrorResponse),
-        (status = 409, description = "Duplicate ISBN requires confirmation", body = crate::models::import_report::DuplicateConfirmationRequired)
+        (status = 409, description = "Duplicate ISBN requires confirmation", body = crate::models::import_report::DuplicateConfirmationRequired),
+        (status = 422, description = "A field is rejected. Body is `{ code, error, message, field }`: `isbn_multiple`, `isbn_too_long` or `isbn_invalid_format` with `field: \"isbn\"`; `value_too_long`; `invalid_body`. A wrong ISBN check digit is not an error: the record is saved and `importReport.fieldWarnings` carries an `isbn_check_digit` warning, and the duplicate check is skipped.", body = crate::error::ErrorResponse)
     )
 )]
 pub async fn create_biblio(
@@ -358,7 +359,7 @@ pub async fn create_biblio(
     AuthenticatedUser(claims): AuthenticatedUser,
     ClientIp(ip): ClientIp,
     Query(query): Query<CreateBiblioQuery>,
-    Json(biblio): Json<Biblio>,
+    ApiJson(biblio): ApiJson<Biblio>,
 ) -> AppResult<(StatusCode, Json<CreateBiblioResponse>)> {
     claims.require_write_items()?;
     match state
@@ -672,7 +673,7 @@ pub async fn update_biblio(
     ClientIp(ip): ClientIp,
     Path(id): Path<i64>,
     Query(query): Query<UpdateBiblioQuery>,
-    Json(biblio): Json<Biblio>,
+    ApiJson(biblio): ApiJson<Biblio>,
 ) -> AppResult<Json<Biblio>> {
     claims.require_write_items()?;
     match state

@@ -343,7 +343,7 @@ async fn deposit_marc_import_isbn_match_and_barcode_report() {
             &json!({
                 "title": "Already catalogued",
                 "mediaType": "printedText",
-                "isbn": format!("979{}", fixtures::unique_token().chars().filter(|c| c.is_ascii_digit()).collect::<String>()),
+                "isbn": fixtures::valid_isbn13("979"),
                 "lang": "french",
                 "items": [{
                     "barcode": taken,
@@ -358,12 +358,8 @@ async fn deposit_marc_import_isbn_match_and_barcode_report() {
     let taken_item = fixtures::json_id(&own["biblio"]["items"][0]["id"]);
     assert!(own["biblio"]["items"][0]["deposit"].is_null());
 
-    let digits: String = fixtures::unique_token()
-        .chars()
-        .filter(|c| c.is_ascii_digit())
-        .collect();
-    let isbn_match = format!("978{digits}");
-    let isbn_new = format!("977{digits}");
+    let isbn_match = fixtures::valid_isbn13("978");
+    let isbn_new = fixtures::valid_isbn13("977");
     let keep_a = format!("LEND-A-{}", fixtures::unique_token());
     let keep_b = format!("LEND-B-{}", fixtures::unique_token());
     let keep_c = format!("LEND-C-{}", fixtures::unique_token());

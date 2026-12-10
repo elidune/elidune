@@ -8,6 +8,7 @@ use z3950_rs::marc_rs::record::{
 };
 
 use crate::{
+    marc::review::{pick_isbn, IsbnPick},
     marc::MarcImportPreview,
     models::{
         author::{Author, Function},
@@ -301,13 +302,31 @@ where
 // ── MarcRecord → Biblio ───────────────────────────────────────────────────────
 
 impl From<MarcRecord> for Biblio {
-    fn from(mut record: MarcRecord) -> Self {
+    fn from(record: MarcRecord) -> Self {
+        let pick = pick_isbn(&record, None);
+        Biblio::from_marc(record, &pick)
+    }
+}
+
+impl Biblio {
+    /// Translate a MARC record, keeping only the ISBN selected in `pick`: the other ISBNs
+    /// of the record (other volumes, other bindings) are stored neither on the biblio nor
+    /// in its MARC copy.
+    pub fn from_marc(mut record: MarcRecord, pick: &IsbnPick) -> Self {
         // --- ISBN ---
-        // Requires `record.isbn_string()` in marc-rs (see module doc).
-        let isbn = record
-            .isbn_string()
-            .map(Isbn::new)
-            .filter(|i| !i.is_empty());
+        let qualifying = record
+            .identification
+            .isbn
+            .first()
+            .and_then(|e| e.qualifying.clone());
+        let isbn = pick.chosen.as_ref().map(|c| c.isbn.clone());
+        record.identification.isbn = isbn
+            .iter()
+            .map(|i| MarcIsbn {
+                value: i.as_str().to_owned(),
+                qualifying: qualifying.clone(),
+            })
+            .collect();
 
         // --- ISSN (MARC 022 / identification.issn) ---
         let issn = record
@@ -1120,5 +1139,59 @@ mod tests {
         let round_trip = Biblio::from(record);
         assert_eq!(round_trip.genre, Some(Genre::LitteratureFiction));
         assert_eq!(round_trip.dewey.as_deref(), Some("843.914"));
+    }
+
+    fn record_with_isbn_values(values: &[&str]) -> MarcRecord {
+        let mut record = MarcRecord::default();
+        for value in values {
+            record.identification.isbn.push(MarcIsbn {
+                value: (*value).to_string(),
+                qualifying: None,
+            });
+        }
+        record
+    }
+
+    #[test]
+    fn repeated_isbn_fields_are_not_glued_into_one_value() {
+        let record = record_with_isbn_values(&["9782070408504", "9780306406157"]);
+        let biblio = Biblio::from(record);
+        assert_eq!(
+            biblio.isbn.as_ref().map(Isbn::as_str),
+            Some("9782070408504")
+        );
+    }
+
+    #[test]
+    fn a_glued_isbn_value_keeps_only_the_first_isbn() {
+        let glued = [
+            "9782070408504",
+            "9780306406157",
+            "9783161484100",
+            "9781402894626",
+            "9780131103627",
+            "9780262033848",
+            "9780596520687",
+            "9781491950296",
+            "9780201633610",
+        ]
+        .concat();
+        let biblio = Biblio::from(record_with_isbn_values(&[glued.as_str()]));
+        assert_eq!(
+            biblio.isbn.as_ref().map(Isbn::as_str),
+            Some("9782070408504")
+        );
+    }
+
+    #[test]
+    fn a_value_that_is_not_an_isbn_is_dropped_instead_of_stored() {
+        let biblio = Biblio::from(record_with_isbn_values(&["12345"]));
+        assert!(biblio.isbn.is_none());
+    }
+
+    #[test]
+    fn a_qualifier_after_the_isbn_is_ignored() {
+        let biblio = Biblio::from(record_with_isbn_values(&["2-07-040850-7 (br.)"]));
+        assert_eq!(biblio.isbn.as_ref().map(Isbn::as_str), Some("2070408507"));
     }
 }

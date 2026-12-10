@@ -48,14 +48,15 @@ use std::net::SocketAddr;
 
 use axum::{
     async_trait,
-    extract::{ConnectInfo, FromRequest, FromRequestParts, Request},
+    extract::{rejection::JsonRejection, ConnectInfo, FromRequest, FromRequestParts, Request},
     http::{header::AUTHORIZATION, request::Parts, HeaderName},
+    Json,
 };
 use serde::de::DeserializeOwned;
 use validator::Validate;
 
 use crate::{
-    error::AppError,
+    error::{error_code, AppError},
     models::user::{UserClaims, SCOPE_CHANGE_PASSWORD},
     AppState,
 };
@@ -135,6 +136,64 @@ where
             .map_err(|e| AppError::Validation(e.to_string()))?;
 
         Ok(Self(value))
+    }
+}
+
+// ============================================================================
+// ApiJson extractor
+// ============================================================================
+
+/// JSON body extractor whose rejections use the API error body (`code`, `message`, and
+/// `field` when the parser names the offending property) and are logged like any other
+/// client error. Axum's own `Json` answers 422 in plain text, which the UI cannot show
+/// next to a field and which leaves nothing in the logs.
+pub struct ApiJson<T>(pub T);
+
+#[async_trait]
+impl<T, S> FromRequest<S> for ApiJson<T>
+where
+    T: DeserializeOwned,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        Json::<T>::from_request(req, state)
+            .await
+            .map(|Json(value)| Self(value))
+            .map_err(json_rejection_error)
+    }
+}
+
+/// JSON property named at the start of a parser message (`isbn: invalid type: ...`).
+fn json_error_field(text: &str) -> Option<String> {
+    let detail = text.rsplit("target type: ").next()?;
+    let (path, _) = detail.split_once(": ")?;
+    let is_path = !path.is_empty()
+        && path
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '[' | ']'));
+    is_path.then(|| path.to_owned())
+}
+
+fn json_rejection_error(rejection: JsonRejection) -> AppError {
+    let status = rejection.status().as_u16();
+    match (&rejection, json_error_field(&rejection.body_text())) {
+        (JsonRejection::JsonDataError(_), Some(field)) => AppError::invalid_field(
+            error_code::INVALID_BODY,
+            field.clone(),
+            format!("The value of `{field}` is missing or has the wrong type."),
+        ),
+        (JsonRejection::JsonDataError(_), None) => AppError::coded(
+            status,
+            error_code::INVALID_BODY,
+            "The request body does not match the expected format.",
+        ),
+        _ => AppError::coded(
+            status,
+            error_code::INVALID_BODY,
+            "The request body is not valid JSON.",
+        ),
     }
 }
 
@@ -264,5 +323,69 @@ impl FromRequestParts<AppState> for PasswordChangeUser {
         }
 
         Ok(PasswordChangeUser(claims))
+    }
+}
+
+#[cfg(test)]
+mod api_json_tests {
+    use super::*;
+    use axum::{body::Body, http::Request as HttpRequest, routing::post, Router};
+    use tower::ServiceExt;
+
+    #[derive(serde::Deserialize)]
+    struct Probe {
+        #[allow(dead_code)]
+        isbn: String,
+    }
+
+    async fn answer(content_type: Option<&str>, body: &str) -> (u16, serde_json::Value) {
+        let app = Router::new().route("/t", post(|ApiJson(_): ApiJson<Probe>| async { "ok" }));
+        let mut req = HttpRequest::post("/t");
+        if let Some(ct) = content_type {
+            req = req.header("content-type", ct);
+        }
+        let response = app
+            .oneshot(req.body(Body::from(body.to_owned())).expect("request"))
+            .await
+            .expect("response");
+        let status = response.status().as_u16();
+        let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+            .await
+            .expect("body");
+        (status, serde_json::from_slice(&bytes).unwrap_or_default())
+    }
+
+    #[tokio::test]
+    async fn a_wrong_type_is_a_422_that_names_the_field() {
+        let (status, body) = answer(Some("application/json"), r#"{"isbn": 5}"#).await;
+        assert_eq!(status, 422);
+        assert_eq!(body["code"], "invalid_body");
+        assert_eq!(body["field"], "isbn");
+    }
+
+    #[tokio::test]
+    async fn a_missing_property_is_a_422_without_a_leaking_parser_message() {
+        let (status, body) = answer(Some("application/json"), "{}").await;
+        assert_eq!(status, 422);
+        assert_eq!(body["code"], "invalid_body");
+        assert!(!body["message"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("line 1"));
+    }
+
+    #[tokio::test]
+    async fn broken_json_is_a_400() {
+        let (status, body) = answer(Some("application/json"), "{").await;
+        assert_eq!(status, 400);
+        assert_eq!(body["code"], "invalid_body");
+        assert!(body.get("field").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_wrong_content_type_keeps_its_415() {
+        let (status, body) = answer(None, "{}").await;
+        assert_eq!(status, 415);
+        assert_eq!(body["code"], "invalid_body");
     }
 }

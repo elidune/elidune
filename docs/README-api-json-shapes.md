@@ -481,9 +481,23 @@ Each preview item is a **`BiblioShort`-shaped object** (flattened) plus **`valid
   "action": "mergedBibliographic",
   "existingId": "123456789",
   "warnings": ["No ISBN found"],
+  "fieldWarnings": [
+    { "field": "isbn", "code": "isbn_check_digit", "message": "ISBN check digit is wrong: check the ISBN on the book." }
+  ],
   "message": "Merged into existing record"
 }
 ```
+
+`fieldWarnings` (omitted when empty) lists the fields the cataloguer should check. The record is saved anyway. Each entry is `{ field, code, message, values? }`: `field` is the JSON name of the `Biblio` property, `code` is stable (the UI translates it under `fieldWarnings.codes`), `message` is an English fallback, and `values` holds the other ISBNs, parallel titles or series names the text refers to. Codes, in priority order: `isbn_check_digit`, `isbn_several`, `isbn_unusable`, `title_set_record`, `title_several`, `publication_date_missing`, `publication_date_impossible`, `authors_missing`, `lang_missing`, `series_volume_missing`, `value_truncated`.
+
+`GET /z3950/search` adds `fieldWarnings: { "<recordId>": [ ...FieldWarning... ] }` next to `biblios`. `POST /z3950/import` returns the same warnings in `importReport.fieldWarnings`.
+
+### ISBN validation (`isbn` on create, update and Z39.50 import)
+The value is cleaned (qualifiers in parentheses, `ISBN` prefix, hyphens and spaces are dropped), then must be 10 characters (digits, last may be `X`) or 13 digits.
+
+- Several ISBNs glued together, too long, or malformed: **422** `isbn_multiple` | `isbn_too_long` | `isbn_invalid_format`, with `"field": "isbn"`.
+- Well formed with a wrong check digit: accepted and stored as typed, with an `isbn_check_digit` field warning. It is never used for duplicate detection or Z39.50 searches.
+- Z39.50: the searched ISBN is kept, else the first one of the record (check digit valid first). Other ISBNs of a set record are only cited in an `isbn_several` warning.
 
 `action` values: `created` | `mergedBibliographic` | `replacedArchived` | `replacedConfirmed`
 
@@ -1609,6 +1623,12 @@ All error responses share the same envelope:
 ```json
 { "code": "not_found", "error": "Not Found", "message": "Biblio 123 not found" }
 ```
+
+When the error is about one request property, `field` names it (JSON name, e.g. `isbn`):
+```json
+{ "code": "isbn_multiple", "error": "Validation Error", "message": "Invalid ISBN: ...", "field": "isbn" }
+```
+A JSON body with a missing or mistyped property is **422** `invalid_body` (with `field` when the property is known). A body that is not JSON is **400** `invalid_body`. A value too long for its column is **422** `value_too_long`. Never a 500.
 
 Common `code` values:
 | code | HTTP status |
