@@ -36,6 +36,7 @@ import { formatTaskProgressDetail, taskProgressPercent } from '@/utils/backgroun
 import { formControlClass, formTextareaClass, formLabelClass } from '@/utils/formControl';
 import { useResetWhenInactive } from '@/hooks/common/useResetWhenInactive';
 import { deferFromEffect } from '@/utils/deferFromEffect';
+import { identifierLabelKey } from '@/utils/isbnCheck';
 import type {
   InventorySession,
   CreateInventorySession,
@@ -1325,7 +1326,7 @@ function InventoryExpandContent({
           ·
         </span>
         <span>
-          <span className="text-gray-500 dark:text-gray-500">{t('items.isbn')} </span>
+          <span className="text-gray-500 dark:text-gray-500">{t(identifierLabelKey(biblio.isbn))} </span>
           {isbn}
         </span>
       </p>

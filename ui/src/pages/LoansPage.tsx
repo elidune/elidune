@@ -114,6 +114,7 @@ import { presentRenewalRefusal, type RenewalDeskView } from '@/utils/renewalDesk
 import { deskNameSearchVisible, deskPatronIdentity, patronFromCardScan, presentCardScanError } from '@/utils/deskPatron';
 import { readerIdentifierText, type BorrowerRef } from '@/utils/readerIdentifier';
 import { checkoutRecap, deskBorrower } from '@/utils/loanListAccess';
+import { identifierLabelKey } from '@/utils/isbnCheck';
 
 type TabType = 'borrow' | 'return' | 'overdue' | 'claims';
 
@@ -1148,7 +1149,7 @@ export default function LoansPage() {
               <div className="text-sm text-gray-500 dark:text-gray-400 space-y-0.5 mt-0.5">
                 {loan.biblio.isbn && (
                   <p>
-                    {t('items.isbn')}: <span className="font-mono">{formatIsbnDisplay(loan.biblio.isbn)}</span>
+                    {t(identifierLabelKey(loan.biblio.isbn))}: <span className="font-mono">{formatIsbnDisplay(loan.biblio.isbn)}</span>
                   </p>
                 )}
                 <p>{t('items.barcode')}: <span className="font-mono">{specimenBarcode ?? '-'}</span></p>

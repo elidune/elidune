@@ -35,6 +35,7 @@ import { normalizeMediaType, renderMediaTypeIcon } from '@/utils/mediaTypeIconUt
 import { deferFromEffect } from '@/utils/deferFromEffect';
 import type { MediaType } from '@/types';
 import PublicEventsPanel from '@/components/events/PublicEventsPanel';
+import { identifierLabelKey } from '@/utils/isbnCheck';
 
 const MEDIA_FILTERS: Array<{ key: MediaType | ''; labelKey: string }> = [
   { key: '', labelKey: 'opac.filterAll' },
@@ -279,7 +280,7 @@ function BiblioDetailPane({
   const metaRows: Array<{ label: string; value: string | null | undefined }> = detail
     ? [
         { label: t('items.mediaTypeLabel'), value: detail.mediaType ? t(`items.mediaType.${detail.mediaType}`, { defaultValue: detail.mediaType as string }) : null },
-        { label: t('items.isbn'), value: detail.isbn ? formatIsbnDisplay(detail.isbn) : null },
+        { label: t(identifierLabelKey(detail.isbn)), value: detail.isbn ? formatIsbnDisplay(detail.isbn) : null },
         { label: t('items.publisher'), value: detail.edition?.publisherName },
         { label: t('items.publicationDate'), value: detail.publicationDate ?? detail.edition?.date },
         { label: t('items.publicationPlace'), value: detail.edition?.placeOfPublication },

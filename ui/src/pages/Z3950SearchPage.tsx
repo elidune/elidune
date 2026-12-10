@@ -25,8 +25,7 @@ import { useGenreShelfCodes } from '@/hooks/useGenresQuery';
 import { formatIsbnDisplay } from '@/utils/isbnDisplay';
 import { formControlClass, formLabelClass } from '@/utils/formControl';
 import type { AxiosError } from 'axios';
-
-
+import { identifierLabelKey } from '@/utils/isbnCheck';
 
 function getDuplicateConfirmationRequired(error: unknown): DuplicateConfirmationRequired | null {
   const ax = error as AxiosError<unknown>;
@@ -626,7 +625,7 @@ export default function Z3950SearchPage() {
                 </p>
                 {selectedItem.isbn && (
                   <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    ISBN: {formatIsbnDisplay(selectedItem.isbn)}
+                    {t(identifierLabelKey(selectedItem.isbn))}: {formatIsbnDisplay(selectedItem.isbn)}
                   </p>
                 )}
                 <div className="mt-3">
