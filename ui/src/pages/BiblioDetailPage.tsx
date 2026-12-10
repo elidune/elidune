@@ -67,6 +67,7 @@ import { COPY_NOTE_MAX_CHARS, copyNoteUpdate, copyNoteWithinLimit } from '@/util
 import { catalogListPath, type CatalogSavedSearch } from '@/utils/catalogSearchState';
 import { navigateBack } from '@/utils/navigateBack';
 import ItemQuickCreateForm from '@/components/items/ItemQuickCreateForm';
+import { identifierLabelKey } from '@/utils/isbnCheck';
 
 interface BibliosListCache {
   pages?: Array<{
@@ -493,7 +494,7 @@ export default function BiblioDetailPage() {
               <CardHeader title={t('items.generalInfo')} />
               {hasGeneralInfoFields && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <InfoRow icon={Hash} label={t('items.isbn')} value={formatIsbnDisplay(item.isbn)} />
+                  <InfoRow icon={Hash} label={t(identifierLabelKey(item.isbn))} value={formatIsbnDisplay(item.isbn)} />
                   <InfoRow icon={Hash} label={t('items.issn')} value={formatIsbnDisplay(item.issn)} />
                   <InfoRow icon={User} label={t('items.mainAuthor')} value={item.authors?.length ? formatAuthors([item.authors[0]]) : undefined} />
                   <InfoRow icon={User} label={t('items.secondaryAuthor')} value={item.authors && item.authors.length > 1 ? formatAuthors(item.authors.slice(1)) : undefined} />

@@ -3364,5 +3364,11 @@
       "date": "Fecha prevista",
       "notes": "Notas"
     }
+  },
+  "identifierKind": {
+    "isbn": "ISBN",
+    "ean": "EAN",
+    "upc": "UPC",
+    "list": "ISBN / EAN"
   }
 }

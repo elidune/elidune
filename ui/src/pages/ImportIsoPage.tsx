@@ -71,6 +71,7 @@ import type {
   MarcBatchToCheck,
 } from '@/types';
 import type { AxiosError } from 'axios';
+import { identifierLabelKey } from '@/utils/isbnCheck';
 
 const MARC_IMPORT_TASK_KEY = 'elidune.marcImportTask';
 
@@ -1744,7 +1745,7 @@ export function MarcImportWorkflow({
     },
     {
       key: 'isbn',
-      header: t('items.isbn'),
+      header: t('identifierKind.list'),
       render: (record: ParsedRecord) => (
         <span className="font-mono text-sm text-gray-600 dark:text-gray-400">
           {record.identification ? formatIsbnDisplay(record.identification) : '-'}
@@ -2463,7 +2464,7 @@ export function MarcImportWorkflow({
                                           </dd>
                                         </div>
                                         <div className="flex gap-2">
-                                          <dt className="w-32 whitespace-nowrap text-gray-500 dark:text-gray-400">{t('items.isbn')} :</dt>
+                                          <dt className="w-32 whitespace-nowrap text-gray-500 dark:text-gray-400">{t(identifierLabelKey(itemPayload.isbn))} :</dt>
                                           <dd className="flex-1 text-gray-900 dark:text-gray-100 font-mono">
                                             {itemPayload.isbn ? formatIsbnDisplay(itemPayload.isbn) : '-'}
                                           </dd>

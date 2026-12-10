@@ -5,6 +5,7 @@ import { Button, Badge } from '@/components/common';
 import type { LoanListItem } from '@/types';
 import { formatIsbnDisplay } from '@/utils/isbnDisplay';
 import LoanDocumentRow from '@/components/loans/LoanDocumentRow';
+import { identifierLabelKey } from '@/utils/isbnCheck';
 
 interface ActiveLoanCardProps {
   loan: LoanListItem;
@@ -51,7 +52,7 @@ export default function ActiveLoanCard({
           <div className="text-xs text-gray-500 dark:text-gray-400 space-y-0.5">
             {loan.biblio.isbn && (
               <p>
-                {t('items.isbn')}: <span className="font-mono">{formatIsbnDisplay(loan.biblio.isbn)}</span>
+                {t(identifierLabelKey(loan.biblio.isbn))}: <span className="font-mono">{formatIsbnDisplay(loan.biblio.isbn)}</span>
               </p>
             )}
             <p>

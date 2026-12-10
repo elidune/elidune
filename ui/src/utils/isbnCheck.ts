@@ -39,3 +39,22 @@ export function isbnCheckState(raw: string): IsbnCheckState {
 export function isReliableIsbn(raw: string): boolean {
   return isbnCheckState(raw) === 'ok';
 }
+
+/**
+ * Kind of the identifier stored in the `isbn` field, the same rule as the server
+ * (`models/isbn.rs`, `identifier_kind`): 12 digits is a UPC-A, 13 digits outside 978/979 is
+ * an EAN-13, everything else (978/979, ISBN-10, empty, malformed) is labelled ISBN.
+ */
+export type IdentifierKind = 'isbn' | 'ean' | 'upc';
+
+export function identifierKind(raw: string | null | undefined): IdentifierKind {
+  const s = cleanIsbn(raw ?? '');
+  if (s.length === 12 && /^\d{12}$/.test(s)) return 'upc';
+  if (/^\d{13}$/.test(s) && !s.startsWith('978') && !s.startsWith('979')) return 'ean';
+  return 'isbn';
+}
+
+/** i18n key of the label for one known value ("ISBN", "EAN" or "UPC"). */
+export function identifierLabelKey(raw: string | null | undefined): string {
+  return `identifierKind.${identifierKind(raw)}`;
+}

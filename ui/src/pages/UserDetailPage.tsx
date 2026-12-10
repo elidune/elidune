@@ -88,6 +88,7 @@ import { localizedPublicTypeById } from '@/utils/publicTypeDisplay';
 import { formControlClass, formLabelClass } from '@/utils/formControl';
 import { deferFromEffect } from '@/utils/deferFromEffect';
 import LoanDocumentRow from '@/components/loans/LoanDocumentRow';
+import { identifierLabelKey } from '@/utils/isbnCheck';
 
 const LoansAreaChart = lazy(() => import('@/components/stats/LoansAreaChart'));
 
@@ -1455,7 +1456,7 @@ export default function UserDetailPage() {
                       <p className="text-sm text-gray-600 dark:text-gray-300">{formatAuthor(loanDetails.biblio.author)}</p>
                       {loanDetails.biblio.isbn && (
                         <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                          {t('items.isbn')}: <span className="font-mono">{formatIsbnDisplay(loanDetails.biblio.isbn)}</span>
+                          {t(identifierLabelKey(loanDetails.biblio.isbn))}: <span className="font-mono">{formatIsbnDisplay(loanDetails.biblio.isbn)}</span>
                         </p>
                       )}
                     </>
