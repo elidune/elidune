@@ -7,12 +7,19 @@ function translated(t: TFunction, key: string, options?: Record<string, unknown>
   return text === key ? null : text;
 }
 
+/** Codes whose values are shown as a list (one per line) instead of inside the sentence. */
+const LISTED_VALUE_CODES = new Set(['isbn_several', 'isbn_unusable']);
+
+export function warningValuesAsList(warning: FieldWarning): boolean {
+  return LISTED_VALUE_CODES.has(warning.code);
+}
+
 /** Warning text in the UI language; the server sentence only for a code this build does not know. */
 export function fieldWarningText(warning: FieldWarning, t: TFunction): string {
   const values = warning.values ?? [];
   const text = translated(t, `fieldWarnings.codes.${warning.code}`, {
     count: values.length,
-    values: values.join(', '),
+    values: warningValuesAsList(warning) ? '' : values.join(', '),
   });
   return text ?? warning.message;
 }
@@ -24,7 +31,7 @@ export function warningsForField(
   return (warnings ?? []).filter((w) => w.field === field);
 }
 
-/** `À vérifier : …` for one field, or undefined. The label is text so colour is never the only cue. */
+/** `À vérifier : …` as plain text, for fields that are not an `Input` (select, lists). */
 export function inlineFieldWarning(
   warnings: readonly FieldWarning[] | undefined,
   field: string,

@@ -235,12 +235,7 @@ pub fn review(
     let mut out = Vec::new();
 
     if let Some(chosen) = pick.chosen.as_ref().filter(|c| !c.check_digit_ok) {
-        out.push(warning(
-            "isbn",
-            "isbn_check_digit",
-            "The ISBN check digit is wrong: check the ISBN on the back of the book.",
-            vec![chosen.isbn.as_str().to_owned()],
-        ));
+        out.push(isbn::check_digit_warning(chosen.isbn.as_str()));
     }
     if !pick.others.is_empty() {
         out.push(warning(
@@ -485,6 +480,27 @@ mod tests {
         assert!(pick.chosen.is_none());
         assert_eq!(pick.unusable, ["12345"]);
         assert_eq!(codes(&warnings_for(record, None)), ["isbn_unusable"]);
+    }
+
+    #[test]
+    fn z3950_import_with_a_malformed_isbn_keeps_the_record_and_quotes_the_value() {
+        let (biblio, warnings) = import_view(complete_record(&["12345"]), None, YEAR);
+        assert!(biblio.isbn.is_none());
+        assert!(biblio.title.as_deref().is_some_and(|t| !t.is_empty()));
+        let unusable = warnings
+            .iter()
+            .find(|w| w.code == "isbn_unusable")
+            .expect("isbn_unusable warning");
+        assert_eq!(unusable.values, ["12345"]);
+    }
+
+    #[test]
+    fn z3950_import_keeps_a_dvd_ean13_and_a_upc_a() {
+        for code in ["3012345678902", "036000291452"] {
+            let (biblio, warnings) = import_view(complete_record(&[code]), None, YEAR);
+            assert_eq!(biblio.isbn.as_ref().map(Isbn::as_str), Some(code));
+            assert!(!warnings.iter().any(|w| w.field == "isbn"), "{warnings:?}");
+        }
     }
 
     #[test]

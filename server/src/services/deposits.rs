@@ -591,7 +591,8 @@ impl DepositsService {
         }
 
         let existing_id = match biblio.isbn.as_ref() {
-            Some(isbn) if !isbn.as_str().is_empty() => {
+            // An ISBN with a wrong check digit or format is never used to match records.
+            Some(isbn) if crate::models::isbn::is_reliable(isbn.as_str()) => {
                 self.repository
                     .biblios_find_active_by_isbn(isbn.as_str(), None)
                     .await?

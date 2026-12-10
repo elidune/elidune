@@ -10,6 +10,7 @@ import {
   apiFieldError,
   createdWithWarningsMessage,
   inlineFieldWarning,
+  warningValuesAsList,
   warningsForField,
   fieldWarningText,
 } from './fieldWarnings.ts';
@@ -72,7 +73,10 @@ describe('field warning texts', () => {
     const eight = Array.from({ length: 8 }, (_, i) => `97800000000${i}0`);
     const text = fieldWarningText(warning('isbn_several', 'isbn', eight), t);
     assert.match(text, /Notice d'ensemble reçue : 8 autres ISBN, probablement d'autres tomes de la série/);
-    assert.ok(text.includes(eight[0]) && text.includes(eight[7]));
+    // The other ISBNs are rendered as a list under the sentence, not glued into it.
+    assert.ok(!text.includes(eight[0]));
+    assert.equal(warningValuesAsList(warning('isbn_several', 'isbn', eight)), true);
+    assert.equal(warningValuesAsList(warning('title_several', 'title', ['a'])), false);
   });
 
   it('uses the singular for one other ISBN', async () => {
@@ -166,5 +170,15 @@ describe('apiFieldError', () => {
       null,
     );
     assert.equal(apiFieldError(new Error('boom'), t), null);
+  });
+});
+
+describe('commercial code warnings', () => {
+  it('has an EAN/UPC check-digit text in every locale', async () => {
+    for (const lang of LANGS) {
+      const t = await tFor(lang);
+      const text = fieldWarningText(warning('ean_check_digit'), t);
+      assert.notEqual(text, 'english fallback for ean_check_digit', lang);
+    }
   });
 });

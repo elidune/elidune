@@ -32,11 +32,15 @@ import { useGenreSelectOptions } from '@/hooks/useGenresQuery';
 import { formatIsbnDisplay, stripIsbnForZ3950Query } from '@/utils/isbnDisplay';
 import { isbnCheckState, isReliableIsbn } from '@/utils/isbnCheck';
 import { getApiErrorMessage } from '@/utils/apiError';
+import { apiFieldError, inlineFieldWarning, warningsForField } from '@/utils/fieldWarnings';
 import {
-  apiFieldError,
-  inlineFieldWarning,
-} from '@/utils/fieldWarnings';
-import { FieldWarningsPanel, PickWarningsLine } from './FieldWarningsPanel';
+  ErrorSummary,
+  FieldWarningNote,
+  FieldWarningsPanel,
+  PickWarningsLine,
+} from './FieldWarningsPanel';
+import { FieldWarningInline } from './FieldWarningInline';
+import { fieldAnchorId } from '@/utils/fieldAnchors';
 import { EntityLinker, type LinkedEntry } from './EntityLinker';
 
 export type CreateBiblioPayload = Omit<Partial<Biblio>, 'items'> & { items?: CreateBiblioItemInput[] };
@@ -172,6 +176,7 @@ export default function BiblioEditorForm({
   const { t } = useTranslation();
   const genreOptions = useGenreSelectOptions();
   const formTopRef = useRef<HTMLFormElement>(null);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   const toAuthorForm = (a: Author): AuthorFormRow => ({
     id: a.id,
@@ -371,15 +376,18 @@ export default function BiblioEditorForm({
     const arr = [...formData.authors];
     arr[index] = { ...arr[index], [field]: value };
     setFormData({ ...formData, authors: arr });
+    settleWarnings('authors');
   };
   const addAuthor = () => {
     setFormData({
       ...formData,
       authors: [...formData.authors, { id: '', lastname: '', firstname: '', function: '' }],
     });
+    settleWarnings('authors');
   };
   const removeAuthor = (index: number) => {
     setFormData({ ...formData, authors: formData.authors.filter((_, i) => i !== index) });
+    settleWarnings('authors');
   };
 
   const buildLinkedPayload = () => {
@@ -553,12 +561,10 @@ export default function BiblioEditorForm({
     } else {
       setSubmitError(getApiErrorMessage(error, t));
     }
+    // The error summary at the top takes focus, with links to the refused fields.
     requestAnimationFrame(() => {
-      const target =
-        formTopRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
-        formTopRef.current?.querySelector<HTMLElement>('[data-submit-error]');
-      target?.focus?.();
-      target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      errorSummaryRef.current?.focus();
+      errorSummaryRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
     });
   };
 
@@ -621,27 +627,27 @@ export default function BiblioEditorForm({
 
   return (
     <form id={formId} ref={formTopRef} onSubmit={handleSubmit} className="space-y-3">
-      {submitError && (
-        <div
-          role="alert"
-          tabIndex={-1}
-          data-submit-error
-          className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
-          <span>{submitError}</span>
-        </div>
-      )}
+      <ErrorSummary
+        errors={fieldErrors}
+        general={submitError}
+        formId={formId}
+        summaryRef={errorSummaryRef}
+      />
+      <FieldWarningsPanel warnings={z3950Warnings} formId={formId} />
       <section className={BIBLIO_FORM_SECTION}>
         <h3 className={BIBLIO_SECTION_TITLE}>{t('items.identification')}</h3>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)] gap-2.5">
           <Input
             label={t('items.isbn')}
             value={formData.isbn}
+            id={fieldAnchorId(formId, 'isbn')}
             error={fieldErrors.isbn}
             warning={
-              inlineFieldWarning(z3950Warnings, 'isbn', t) ??
-              (isbnCheckState(formData.isbn) === 'badCheckDigit' ? t('items.isbnCheckDigitHint') : undefined)
+              warningsForField(z3950Warnings, 'isbn').length > 0 ? (
+                <FieldWarningInline warnings={z3950Warnings} field="isbn" />
+              ) : isbnCheckState(formData.isbn) === 'badCheckDigit' ? (
+                `${t('fieldWarnings.toCheck')} : ${t('items.isbnCheckDigitHint')}`
+              ) : undefined
             }
             onChange={(e) => {
               setFormData({ ...formData, isbn: e.target.value });
@@ -678,9 +684,10 @@ export default function BiblioEditorForm({
           />
           <Input
             label={t('items.titleField')}
+            id={fieldAnchorId(formId, 'title')}
             value={formData.title}
             error={fieldErrors.title}
-            warning={inlineFieldWarning(z3950Warnings, 'title', t)}
+            warning={<FieldWarningInline warnings={z3950Warnings} field="title" />}
             onChange={(e) => {
               setFormData({ ...formData, title: e.target.value });
               setZ3950Message(null);
@@ -859,12 +866,15 @@ export default function BiblioEditorForm({
             <span>{z3950Message.text}</span>
           </div>
         )}
-        <FieldWarningsPanel warnings={z3950Warnings} />
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
         <div className="space-y-3 min-w-0">
-          <section className={BIBLIO_FORM_SECTION}>
+          <section
+            className={BIBLIO_FORM_SECTION}
+            id={fieldAnchorId(formId, 'authors')}
+            tabIndex={-1}
+          >
             <div className="flex items-center justify-between gap-2">
               <h3 className={BIBLIO_SECTION_TITLE}>{t('items.authors')}</h3>
               <Button
@@ -919,6 +929,10 @@ export default function BiblioEditorForm({
                 </div>
               ))
             )}
+            <FieldWarningNote
+              id={`${fieldAnchorId(formId, 'authors')}-warning`}
+              text={inlineFieldWarning(z3950Warnings, 'authors', t)}
+            />
           </section>
 
           <section className={BIBLIO_FORM_SECTION}>
@@ -965,9 +979,10 @@ export default function BiblioEditorForm({
               </div>
               <Input
                 label={t('items.publicationDate')}
+                id={fieldAnchorId(formId, 'publicationDate')}
                 value={formData.publicationDate}
                 error={fieldErrors.publicationDate}
-                warning={inlineFieldWarning(z3950Warnings, 'publicationDate', t)}
+                warning={<FieldWarningInline warnings={z3950Warnings} field="publicationDate" />}
                 onChange={(e) => {
                   setFormData({ ...formData, publicationDate: e.target.value });
                   clearFieldError('publicationDate');
@@ -976,10 +991,21 @@ export default function BiblioEditorForm({
                 placeholder="YYYY"
               />
               <div>
-                <label className={formLabelClass()}>{t('items.language')}</label>
+                <label className={formLabelClass()} htmlFor={fieldAnchorId(formId, 'lang')}>
+                  {t('items.language')}
+                </label>
                 <select
+                  id={fieldAnchorId(formId, 'lang')}
+                  aria-describedby={
+                    warningsForField(z3950Warnings, 'lang').length > 0
+                      ? `${fieldAnchorId(formId, 'lang')}-warning`
+                      : undefined
+                  }
                   value={formData.lang}
-                  onChange={(e) => setFormData({ ...formData, lang: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, lang: e.target.value });
+                    settleWarnings('lang');
+                  }}
                   className={BIBLIO_FORM_SELECT}
                 >
                   <option value="">{t('items.notSpecified')}</option>
@@ -989,6 +1015,10 @@ export default function BiblioEditorForm({
                     </option>
                   ))}
                 </select>
+                <FieldWarningNote
+                  id={`${fieldAnchorId(formId, 'lang')}-warning`}
+                  text={inlineFieldWarning(z3950Warnings, 'lang', t)}
+                />
               </div>
               <div>
                 <label className={formLabelClass()}>{t('items.publicType')}</label>
@@ -1059,28 +1089,50 @@ export default function BiblioEditorForm({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-        <section className={BIBLIO_FORM_SECTION}>
+        <section
+          className={BIBLIO_FORM_SECTION}
+          id={fieldAnchorId(formId, 'collection')}
+          tabIndex={-1}
+        >
           <h3 className={BIBLIO_SECTION_TITLE}>{t('items.collection')}</h3>
           <EntityLinker
             label={t('items.collection')}
             addLabel={t('catalog.searchOrCreateCollection')}
             entries={linkedCollections}
-            onChange={setLinkedCollections}
+            onChange={(entries) => {
+              setLinkedCollections(entries);
+              settleWarnings('collections');
+            }}
             onSearch={searchCollections}
             volumeLabel={t('catalog.volumeNumber')}
             hideLabel
           />
+          <FieldWarningNote
+            id={`${fieldAnchorId(formId, 'collections')}-warning`}
+            text={inlineFieldWarning(z3950Warnings, 'collections', t)}
+          />
         </section>
-        <section className={BIBLIO_FORM_SECTION}>
+        <section
+          className={BIBLIO_FORM_SECTION}
+          id={fieldAnchorId(formId, 'series')}
+          tabIndex={-1}
+        >
           <h3 className={BIBLIO_SECTION_TITLE}>{t('items.series')}</h3>
           <EntityLinker
             label={t('items.series')}
             addLabel={t('catalog.searchOrCreateSerie')}
             entries={linkedSeries}
-            onChange={setLinkedSeries}
+            onChange={(entries) => {
+              setLinkedSeries(entries);
+              settleWarnings('series');
+            }}
             onSearch={searchSeries}
             volumeLabel={t('catalog.volumeNumber')}
             hideLabel
+          />
+          <FieldWarningNote
+            id={`${fieldAnchorId(formId, 'series')}-warning`}
+            text={inlineFieldWarning(z3950Warnings, 'series', t)}
           />
         </section>
       </div>

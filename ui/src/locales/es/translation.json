@@ -1348,6 +1348,8 @@
     "deleteSerieConfirm": "¿Eliminar la serie «{{name}}»? Esta acción no se puede deshacer."
   },
   "importMarc": {
+    "toCheckRecords": "Registros importados con campos por comprobar: {{count}}",
+    "recordNumber": "Registro n.º {{number}}",
     "default": "por defecto",
     "depositDuplicate": {
       "title": "Ejemplar de depósito ya conocido",
@@ -2472,6 +2474,9 @@
   "fieldWarnings": {
     "toCheck": "A comprobar",
     "panelTitle": "Campos por comprobar",
+    "summaryTitle_one": "1 campo por comprobar",
+    "summaryTitle_other": "{{count}} campos por comprobar",
+    "errorSummaryTitle": "No se ha guardado el registro",
     "panelIntro": "El registro se importa con el máximo de campos rellenados. Revíselos antes de guardar.",
     "fields": {
       "isbn": "ISBN",
@@ -2485,17 +2490,18 @@
     },
     "codes": {
       "isbn_check_digit": "Dígito de control incorrecto: compruebe el ISBN en la contraportada del libro.",
-      "isbn_several_one": "Registro de conjunto recibido: 1 ISBN más, probablemente otro volumen de la serie ({{values}}). Solo se conserva un ISBN en este registro.",
-      "isbn_several_other": "Registro de conjunto recibido: {{count}} ISBN más, probablemente otros volúmenes de la serie ({{values}}). Solo se conserva un ISBN en este registro.",
-      "isbn_unusable": "El ISBN recibido no es válido (longitud o caracteres incorrectos) y no se importó ({{values}}).",
+      "ean_check_digit": "Dígito de control incorrecto: compruebe el código EAN o UPC del documento.",
+      "isbn_several_one": "Registro de conjunto recibido: 1 ISBN más, probablemente otro volumen de la serie. Solo se conserva un ISBN en este registro.",
+      "isbn_several_other": "Registro de conjunto recibido: {{count}} ISBN más, probablemente otros volúmenes de la serie. Solo se conserva un ISBN en este registro.",
+      "isbn_unusable": "ISBN mal formado recibido: el campo ISBN queda vacío. Valor recibido:",
       "title_set_record": "El registro parece describir toda la serie: revise el título y el número de volumen.",
-      "title_several": "El registro contiene varios títulos ({{values}}): compruebe cuál es el título de este documento.",
-      "publication_date_missing": "Sin fecha de publicación.",
-      "publication_date_impossible": "Fecha de publicación imposible ({{values}}): compruébela.",
-      "authors_missing": "Ningún autor en el registro recibido.",
-      "lang_missing": "Ningún idioma en el registro recibido.",
-      "series_volume_missing": "Serie o colección sin número de volumen ({{values}}).",
-      "value_truncated": "Valor demasiado largo, recortado al tamaño máximo del campo."
+      "title_several": "Se recibieron varios títulos: conserve el de este volumen ({{values}}).",
+      "publication_date_missing": "Sin fecha de publicación: complétela.",
+      "publication_date_impossible": "Fecha de publicación imposible ({{values}}): corríjala.",
+      "authors_missing": "Ningún autor en el registro recibido: añádalo si aparece en el documento.",
+      "lang_missing": "Ningún idioma en el registro recibido: indíquelo.",
+      "series_volume_missing": "Serie o colección sin número de volumen ({{values}}): indique el número.",
+      "value_truncated": "Valor demasiado largo: se ha acortado al tamaño del campo. Compruébelo."
     }
   },
   "errors": {
@@ -2550,8 +2556,8 @@
     },
     "apiCode": {
       "isbn_multiple": "ISBN no válido o demasiado largo: se han detectado varios ISBN en este campo. Introduzca un solo ISBN.",
-      "isbn_too_long": "ISBN no válido: demasiado largo. Un ISBN tiene 10 o 13 caracteres.",
-      "isbn_invalid_format": "ISBN no válido: debe tener 10 caracteres (cifras, la última puede ser X) o 13 cifras.",
+      "isbn_too_long": "ISBN no válido: demasiado largo. Un ISBN tiene 10 o 13 caracteres, un UPC 12 cifras.",
+      "isbn_invalid_format": "ISBN, EAN o UPC no válido: introduzca un ISBN de 10 caracteres (el último puede ser X) o de 13 cifras, un EAN-13 o un UPC de 12 cifras.",
       "value_too_long": "Un valor es demasiado largo para su campo.",
       "invalid_body": "Los datos enviados están incompletos o son incorrectos.",
       "authentication_failed": "Autenticación fallida. Compruebe sus credenciales.",

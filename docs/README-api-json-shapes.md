@@ -492,12 +492,24 @@ Each preview item is a **`BiblioShort`-shaped object** (flattened) plus **`valid
 
 `GET /z3950/search` adds `fieldWarnings: { "<recordId>": [ ...FieldWarning... ] }` next to `biblios`. `POST /z3950/import` returns the same warnings in `importReport.fieldWarnings`.
 
-### ISBN validation (`isbn` on create, update and Z39.50 import)
-The value is cleaned (qualifiers in parentheses, `ISBN` prefix, hyphens and spaces are dropped), then must be 10 characters (digits, last may be `X`) or 13 digits.
+### Identifier validation (`isbn` field: ISBN, EAN-13, UPC-A)
+The value is cleaned (qualifiers in parentheses, `ISBN` prefix, hyphens and spaces are dropped), then must be one of:
 
-- Several ISBNs glued together, too long, or malformed: **422** `isbn_multiple` | `isbn_too_long` | `isbn_invalid_format`, with `"field": "isbn"`.
-- Well formed with a wrong check digit: accepted and stored as typed, with an `isbn_check_digit` field warning. It is never used for duplicate detection or Z39.50 searches.
+| Length | Kind |
+|--------|------|
+| 10 characters (digits, last may be `X`) | ISBN-10 |
+| 13 digits starting with 978 or 979 | ISBN-13 |
+| 13 digits with any other prefix | EAN-13 (DVD, CD, ...) |
+| 12 digits | UPC-A |
+
+EAN-8 and any other length are rejected. The check digit uses the ISBN-13 algorithm for 13 digits, the same algorithm on a leading `0` for UPC-A, and the ISBN-10 algorithm for 10 characters.
+
+- **Manual entry** (`POST /biblios`, `PUT /biblios/{id}`): several identifiers glued together, too long, or malformed → **422** `isbn_multiple` | `isbn_too_long` | `isbn_invalid_format`, with `"field": "isbn"`.
+- **Imports** (Z39.50 search and import, Z39.50 refresh, MARC file import, deposit import): never rejected for the identifier. A malformed value is left out (the field stays empty) and quoted in an `isbn_unusable` field warning.
+- Well formed with a wrong check digit: accepted and stored as typed, with a field warning: `isbn_check_digit` for an ISBN, `ean_check_digit` for another EAN-13 or a UPC-A. It is never used for duplicate detection or Z39.50 searches (nor for matching records in a deposit import).
 - Z39.50: the searched ISBN is kept, else the first one of the record (check digit valid first). Other ISBNs of a set record are only cited in an `isbn_several` warning.
+
+MARC batch import (`POST /biblios/import-marc-batch`, plain or deposit mode) adds `toCheck: [{ "key": "<record key>", "fieldWarnings": [ ...FieldWarning... ] }]` to its report for imported records whose identifier needs a check. Only identifier warnings are listed there.
 
 `action` values: `created` | `mergedBibliographic` | `replacedArchived` | `replacedConfirmed`
 

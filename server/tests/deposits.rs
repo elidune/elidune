@@ -457,3 +457,103 @@ async fn deposit_marc_import_isbn_match_and_barcode_report() {
     assert_eq!(status, StatusCode::OK, "{own_again}");
     assert!(own_again["items"][0]["deposit"].is_null());
 }
+
+/// Run a MARC batch import (plain or deposit mode) and return the task result.
+async fn run_marc_import(app: &TestApp, token: &str, query: &str) -> Value {
+    let (status, accepted) = app
+        .post_json(
+            &format!("/api/v1/biblios/import-marc-batch?{query}"),
+            &json!({}),
+            Some(token),
+        )
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{accepted}");
+    let task_id = accepted["taskId"].as_str().expect("task id");
+    poll_task(app, token, task_id).await["result"].clone()
+}
+
+#[tokio::test]
+async fn marc_file_import_reports_an_unusable_isbn_and_imports_the_rest() {
+    let Some(app) = TestApp::spawn().await else {
+        return;
+    };
+    let token = fixtures::ensure_first_setup(&app).await;
+    let site_id = site(&app, &token, "MarcCheck").await;
+    let batch_key = app
+        .state
+        .services
+        .marc
+        .cache_parsed_records(vec![
+            marc_record_with_copies("12345", "Record with an unusable ISBN", &[]),
+            marc_record_with_copies(&fixtures::valid_isbn13("978"), "Clean record", &[]),
+        ])
+        .await
+        .expect("cache marc records");
+
+    let report = run_marc_import(
+        &app,
+        &token,
+        &format!("batchId={batch_key}&siteId={site_id}"),
+    )
+    .await;
+    assert_eq!(report["imported"].as_array().unwrap().len(), 2, "{report}");
+    assert_eq!(report["failed"].as_array().unwrap().len(), 0, "{report}");
+    let to_check = report["toCheck"].as_array().expect("toCheck");
+    assert_eq!(to_check.len(), 1, "{report}");
+    assert_eq!(to_check[0]["key"], "0");
+    assert!(
+        to_check[0]["fieldWarnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|w| w["field"] == "isbn"),
+        "{report}"
+    );
+    let warnings = to_check[0]["fieldWarnings"].as_array().unwrap();
+    let unusable = warnings
+        .iter()
+        .find(|w| w["code"] == "isbn_unusable")
+        .unwrap_or_else(|| panic!("isbn_unusable missing: {report}"));
+    assert_eq!(unusable["field"], "isbn");
+    assert_eq!(unusable["values"][0], "12345");
+}
+
+#[tokio::test]
+async fn deposit_import_reports_an_unusable_isbn_and_imports_the_rest() {
+    let Some(app) = TestApp::spawn().await else {
+        return;
+    };
+    let token = fixtures::ensure_first_setup(&app).await;
+    let site_id = site(&app, &token, "DepositCheck").await;
+    let (lender_id, _) = lender(&app, &token).await;
+    let batch_id = batch(&app, &token, lender_id, site_id).await;
+    let batch_key = app
+        .state
+        .services
+        .marc
+        .cache_parsed_records(vec![marc_record_with_copies(
+            "not-an-isbn",
+            "Deposit record with an unusable ISBN",
+            &[&format!("LEND-U-{}", fixtures::unique_token())],
+        )])
+        .await
+        .expect("cache marc records");
+
+    let report = run_marc_import(
+        &app,
+        &token,
+        &format!("batchId={batch_key}&deposit_batch_id={batch_id}&siteId={site_id}"),
+    )
+    .await;
+    assert_eq!(report["created"].as_array().unwrap().len(), 1, "{report}");
+    let to_check = report["toCheck"].as_array().expect("toCheck");
+    assert_eq!(to_check.len(), 1, "{report}");
+    assert!(
+        to_check[0]["fieldWarnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["code"] == "isbn_unusable" && w["values"][0] == "not-an-isbn"),
+        "{report}"
+    );
+}

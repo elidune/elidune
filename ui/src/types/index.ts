@@ -1877,6 +1877,13 @@ export interface MarcBatchImportReport {
   copiesRelabeled?: MarcDepositCopyLine[];
   copiesOverwritten?: MarcDepositCopyLine[];
   copiesRefused?: Array<{ recordKey: string; lenderBarcode: string; code: string; itemId?: string | null }>;
+  /** Imported records with identifier fields to check (e.g. an unusable ISBN left empty). */
+  toCheck?: MarcBatchToCheck[];
+}
+
+export interface MarcBatchToCheck {
+  key: string;
+  fieldWarnings: FieldWarning[];
 }
 
 export interface MarcBatchInfo {

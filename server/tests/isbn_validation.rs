@@ -164,3 +164,75 @@ async fn a_hyphenated_isbn10_is_stored_normalised() {
     assert_eq!(status, StatusCode::CREATED, "{created}");
     assert_eq!(created["biblio"]["isbn"], isbn10, "{created}");
 }
+
+/// EAN-13 check digit of the 12 first digits (also the ISBN-13 algorithm).
+fn ean13_with_check(body12: &str) -> String {
+    let sum: u32 = body12
+        .chars()
+        .filter_map(|c| c.to_digit(10))
+        .enumerate()
+        .map(|(i, d)| if i % 2 == 0 { d } else { d * 3 })
+        .sum();
+    format!("{body12}{}", (10 - sum % 10) % 10)
+}
+
+/// Commercial EAN-13 of a DVD / CD: prefix 3, unique per run, correct key.
+fn unique_dvd_ean13() -> String {
+    ean13_with_check(&format!(
+        "3{:011}",
+        fixtures::unique_suffix() % 100_000_000_000
+    ))
+}
+
+/// UPC-A: 12 digits, key computed as EAN-13 on a leading 0.
+fn unique_upc_a() -> String {
+    let body11 = format!("{:011}", fixtures::unique_suffix() % 100_000_000_000);
+    let ean = ean13_with_check(&format!("0{body11}"));
+    ean[1..].to_owned()
+}
+
+#[tokio::test]
+async fn a_dvd_ean13_with_prefix_3_is_accepted_on_manual_entry() {
+    let Some(app) = TestApp::spawn().await else {
+        return;
+    };
+    let token = fixtures::ensure_first_setup(&app).await;
+    let ean = unique_dvd_ean13();
+    let (status, body) = post_biblio(&app, &token, json!(ean)).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(body["biblio"]["isbn"], ean);
+    assert!(body["importReport"]["fieldWarnings"].is_null(), "{body}");
+}
+
+#[tokio::test]
+async fn a_upc_a_is_accepted_and_a_wrong_key_is_only_a_warning() {
+    let Some(app) = TestApp::spawn().await else {
+        return;
+    };
+    let token = fixtures::ensure_first_setup(&app).await;
+    let upc = unique_upc_a();
+    let (status, body) = post_biblio(&app, &token, json!(upc)).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(body["biblio"]["isbn"], upc);
+
+    let last = upc.chars().last().and_then(|c| c.to_digit(10)).unwrap_or(0);
+    let bad = format!("{}{}", &upc[..11], (last + 1) % 10);
+    let (status, body) = post_biblio(&app, &token, json!(bad)).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(
+        body["importReport"]["fieldWarnings"][0]["code"], "ean_check_digit",
+        "{body}"
+    );
+}
+
+#[tokio::test]
+async fn an_ean8_is_still_rejected_on_manual_entry() {
+    let Some(app) = TestApp::spawn().await else {
+        return;
+    };
+    let token = fixtures::ensure_first_setup(&app).await;
+    let (status, body) = post_biblio(&app, &token, json!("96385074")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["code"], "isbn_invalid_format");
+    assert_eq!(body["field"], "isbn");
+}

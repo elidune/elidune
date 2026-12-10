@@ -1,6 +1,7 @@
 /**
  * ISBN format and check-digit rules, the same as the server (`models/isbn.rs`):
- * 10 characters (digits, trailing `X`) or 13 digits after stripping separators.
+ * 10 characters (digits, trailing `X`), 13 digits (ISBN-13 or any other EAN-13, e.g. a DVD
+ * or CD barcode) or 12 digits (UPC-A) after stripping separators. EAN-8 is rejected.
  * A wrong check digit is a warning, never an error.
  */
 
@@ -30,6 +31,7 @@ export function isbnCheckState(raw: string): IsbnCheckState {
   if (s === '') return 'empty';
   if (/^\d{13}$/.test(s)) return isbn13CheckOk(s) ? 'ok' : 'badCheckDigit';
   if (/^\d{9}[\dX]$/.test(s)) return isbn10CheckOk(s) ? 'ok' : 'badCheckDigit';
+  if (/^\d{12}$/.test(s)) return isbn13CheckOk(`0${s}`) ? 'ok' : 'badCheckDigit';
   return 'badFormat';
 }
 

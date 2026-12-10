@@ -1348,6 +1348,8 @@
     "deleteSerieConfirm": "Supprimer la série « {{name}} » ? Cette action est irréversible."
   },
   "importMarc": {
+    "toCheckRecords": "Notices importées avec des champs à vérifier : {{count}}",
+    "recordNumber": "Notice n° {{number}}",
     "default": "par défaut",
     "depositDuplicate": {
       "title": "Exemplaire dépôt déjà connu",
@@ -2472,6 +2474,9 @@
   "fieldWarnings": {
     "toCheck": "À vérifier",
     "panelTitle": "Champs à vérifier",
+    "summaryTitle_one": "1 champ à vérifier",
+    "summaryTitle_other": "{{count}} champs à vérifier",
+    "errorSummaryTitle": "L'enregistrement a été refusé",
     "panelIntro": "La notice est importée avec le maximum de champs remplis. Contrôlez ceux-ci avant d'enregistrer.",
     "fields": {
       "isbn": "ISBN",
@@ -2485,17 +2490,18 @@
     },
     "codes": {
       "isbn_check_digit": "Clé de contrôle incorrecte : vérifiez l'ISBN au dos du livre.",
-      "isbn_several_one": "Notice d'ensemble reçue : 1 autre ISBN, probablement un autre tome de la série ({{values}}). Un seul ISBN est conservé sur cette notice.",
-      "isbn_several_other": "Notice d'ensemble reçue : {{count}} autres ISBN, probablement d'autres tomes de la série ({{values}}). Un seul ISBN est conservé sur cette notice.",
-      "isbn_unusable": "ISBN reçu invalide (longueur ou caractères incorrects), non importé ({{values}}).",
+      "ean_check_digit": "Clé de contrôle incorrecte : vérifiez le code EAN ou UPC sur le document.",
+      "isbn_several_one": "Notice d'ensemble reçue : 1 autre ISBN, probablement un autre tome de la série. Un seul ISBN est conservé sur cette notice.",
+      "isbn_several_other": "Notice d'ensemble reçue : {{count}} autres ISBN, probablement d'autres tomes de la série. Un seul ISBN est conservé sur cette notice.",
+      "isbn_unusable": "ISBN reçu mal formé : le champ ISBN est laissé vide. Valeur reçue :",
       "title_set_record": "La notice reçue semble décrire l'ensemble de la série : reprenez le titre et le numéro de tome.",
-      "title_several": "La notice contient plusieurs titres ({{values}}) : vérifiez lequel est le titre de ce document.",
-      "publication_date_missing": "Date de publication absente.",
-      "publication_date_impossible": "Date de publication impossible ({{values}}) : vérifiez-la.",
-      "authors_missing": "Aucun auteur dans la notice reçue.",
-      "lang_missing": "Langue absente de la notice reçue.",
-      "series_volume_missing": "Série ou collection sans numéro de tome ({{values}}).",
-      "value_truncated": "Valeur trop longue, tronquée à la taille maximale du champ."
+      "title_several": "Plusieurs titres reçus : gardez celui du tome ({{values}}).",
+      "publication_date_missing": "Date de publication absente : complétez-la.",
+      "publication_date_impossible": "Date de publication impossible ({{values}}) : corrigez-la.",
+      "authors_missing": "Aucun auteur dans la notice reçue : ajoutez-le s'il figure sur le document.",
+      "lang_missing": "Langue absente de la notice reçue : indiquez-la.",
+      "series_volume_missing": "Série ou collection sans numéro de tome ({{values}}) : indiquez le numéro.",
+      "value_truncated": "Valeur trop longue : elle a été raccourcie à la taille du champ. Vérifiez-la."
     }
   },
   "errors": {
@@ -2550,8 +2556,8 @@
     },
     "apiCode": {
       "isbn_multiple": "ISBN invalide ou trop long : plusieurs ISBN détectés dans ce champ. Saisissez un seul ISBN.",
-      "isbn_too_long": "ISBN invalide : trop long. Un ISBN comporte 10 ou 13 caractères.",
-      "isbn_invalid_format": "ISBN invalide : il doit comporter 10 caractères (chiffres, le dernier peut être X) ou 13 chiffres.",
+      "isbn_too_long": "ISBN invalide : trop long. Un ISBN comporte 10 ou 13 caractères, un UPC 12 chiffres.",
+      "isbn_invalid_format": "ISBN, EAN ou UPC invalide : saisissez un ISBN à 10 caractères (le dernier peut être X) ou 13 chiffres, un EAN-13 ou un UPC à 12 chiffres.",
       "value_too_long": "Une valeur saisie est trop longue pour son champ.",
       "invalid_body": "Les données envoyées sont incomplètes ou incorrectes.",
       "authentication_failed": "Authentification échouée. Vérifiez vos identifiants.",

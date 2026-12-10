@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::{
-    error::{error_code, AppError, AppResult},
+    error::{AppError, AppResult},
     marc::MarcRecord,
     models::{
         biblio::{
@@ -44,13 +44,8 @@ fn normalize_isbn(biblio: &mut Biblio) -> AppResult<Option<FieldWarning>> {
     let Some(checked) = isbn::check(raw.as_str())? else {
         return Ok(None);
     };
-    let warning = (!checked.check_digit_ok).then(|| FieldWarning {
-        field: "isbn".to_owned(),
-        code: error_code::ISBN_CHECK_DIGIT.to_owned(),
-        message: "The ISBN check digit is wrong: check the ISBN on the back of the book."
-            .to_owned(),
-        values: vec![checked.isbn.as_str().to_owned()],
-    });
+    let warning =
+        (!checked.check_digit_ok).then(|| isbn::check_digit_warning(checked.isbn.as_str()));
     biblio.isbn = Some(checked.isbn);
     Ok(warning)
 }

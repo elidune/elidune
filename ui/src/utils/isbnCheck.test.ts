@@ -40,3 +40,20 @@ describe('isReliableIsbn', () => {
     assert.equal(isReliableIsbn(''), false);
   });
 });
+
+describe('commercial codes (DVD, CD)', () => {
+  it('accepts an EAN-13 that is not an ISBN, such as a DVD code starting with 3', () => {
+    assert.equal(isbnCheckState('3012345678902'), 'ok');
+    assert.equal(isbnCheckState('3012345678903'), 'badCheckDigit');
+  });
+
+  it('accepts a 12-digit UPC-A and checks its key', () => {
+    assert.equal(isbnCheckState('0 36000 29145 2'), 'ok');
+    assert.equal(isbnCheckState('036000291453'), 'badCheckDigit');
+    assert.equal(isReliableIsbn('036000291452'), true);
+  });
+
+  it('still rejects EAN-8', () => {
+    assert.equal(isbnCheckState('96385074'), 'badFormat');
+  });
+});

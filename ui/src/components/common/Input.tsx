@@ -7,7 +7,7 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
   hint?: string;
   /** Non-blocking "to check" remark; shown with an icon and text (never colour alone). */
-  warning?: string;
+  warning?: ReactNode;
   leftIcon?: ReactNode;
   /** Renders inside the field on the right (e.g. password visibility toggle). */
   rightIcon?: ReactNode;

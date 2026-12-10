@@ -209,6 +209,7 @@ pub mod error_code {
     pub const INVALID_BODY: &str = "invalid_body";
     /// Non-blocking warning on a record: the ISBN check digit is wrong.
     pub const ISBN_CHECK_DIGIT: &str = "isbn_check_digit";
+    pub const EAN_CHECK_DIGIT: &str = "ean_check_digit";
 }
 
 /// Main application error type

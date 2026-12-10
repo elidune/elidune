@@ -2,8 +2,12 @@
 //!
 //! Policy (library practice, UNIMARC `010$z` / MARC 21 `020$z`):
 //! - the format is a hard rule: after stripping hyphens, spaces, an `ISBN` prefix and
-//!   parenthesised qualifiers, a value is 10 characters (digits, optional trailing `X`)
-//!   or 13 digits; anything else is rejected;
+//!   parenthesised qualifiers, a value is 10 characters (digits, optional trailing `X`),
+//!   13 digits (ISBN-13, or any other EAN-13 such as the barcode of a DVD or CD) or
+//!   12 digits (UPC-A); anything else, EAN-8 included, is rejected;
+//! - only a 13-digit value starting with 978 or 979, or a 10-character ISBN-10, is an
+//!   ISBN. The other EAN-13 and UPC-A values are commercial codes: they follow the same
+//!   rules (a wrong check digit is a warning), only the wording differs;
 //! - a wrong check digit is only a warning: publishers print wrong ISBNs and the
 //!   cataloguer must be able to record what is on the book. Such an ISBN is never used
 //!   for duplicate detection or Z39.50 searches.
@@ -97,7 +101,32 @@ pub fn isbn10_check_ok(s: &str) -> bool {
     sum.is_multiple_of(11)
 }
 
-/// Valid ISBN-13 or ISBN-10 (format and check digit).
+/// UPC-A check digit: the EAN-13 algorithm applied to the value prefixed with `0`.
+#[must_use]
+pub fn upc_a_check_ok(s: &str) -> bool {
+    s.len() == 12 && isbn13_check_ok(&format!("0{s}"))
+}
+
+/// What a well-formed identifier in the `isbn` field is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IdentifierKind {
+    Isbn,
+    /// EAN-13 that is not an ISBN (DVD, CD, ...).
+    Ean13,
+    UpcA,
+}
+
+/// Kind of a cleaned, well-formed value. Only 978/979 prefixes and ISBN-10 are ISBNs.
+#[must_use]
+pub fn identifier_kind(s: &str) -> IdentifierKind {
+    match s.len() {
+        12 => IdentifierKind::UpcA,
+        13 if !(s.starts_with("978") || s.starts_with("979")) => IdentifierKind::Ean13,
+        _ => IdentifierKind::Isbn,
+    }
+}
+
+/// Valid ISBN-13 / EAN-13 or ISBN-10 (format and check digit).
 fn run_is_valid(s: &str) -> bool {
     isbn13_check_ok(s) || isbn10_check_ok(s)
 }
@@ -174,10 +203,15 @@ pub fn check(raw: &str) -> Result<Option<CheckedIsbn>, IsbnRejection> {
                     .last()
                     .is_some_and(|b| b.is_ascii_digit() || b == b'X')
         }
+        12 => s.bytes().all(|b| b.is_ascii_digit()),
         _ => false,
     };
     if well_formed {
-        let check_digit_ok = run_is_valid(&s);
+        let check_digit_ok = if s.len() == 12 {
+            upc_a_check_ok(&s)
+        } else {
+            run_is_valid(&s)
+        };
         return Ok(Some(CheckedIsbn {
             isbn: Isbn::new(s),
             check_digit_ok,
@@ -211,6 +245,29 @@ pub fn extract(raw: &str) -> Vec<CheckedIsbn> {
     }
 }
 
+/// Field warning for a stored identifier whose check digit is wrong.
+/// The code tells an ISBN (`isbn_check_digit`) from another EAN-13 or a UPC-A
+/// (`ean_check_digit`), so the UI can word the message for the support.
+#[must_use]
+pub fn check_digit_warning(value: &str) -> crate::models::import_report::FieldWarning {
+    let (code, message) = match identifier_kind(&clean(value)) {
+        IdentifierKind::Isbn => (
+            error_code::ISBN_CHECK_DIGIT,
+            "The ISBN check digit is wrong: check the ISBN on the back of the book.",
+        ),
+        IdentifierKind::Ean13 | IdentifierKind::UpcA => (
+            error_code::EAN_CHECK_DIGIT,
+            "The EAN/UPC check digit is wrong: check the code on the item.",
+        ),
+    };
+    crate::models::import_report::FieldWarning {
+        field: "isbn".to_owned(),
+        code: code.to_owned(),
+        message: message.to_owned(),
+        values: vec![value.to_owned()],
+    }
+}
+
 /// True for an ISBN that can be trusted to look up duplicates or query Z39.50:
 /// well formed with a correct check digit.
 #[must_use]
@@ -230,11 +287,11 @@ impl From<IsbnRejection> for AppError {
             ),
             IsbnRejection::TooLong => (
                 error_code::ISBN_TOO_LONG,
-                "Invalid ISBN: too long. An ISBN has 10 or 13 characters.".to_owned(),
+                "Invalid ISBN: too long. An ISBN has 10 or 13 characters; a UPC-A has 12.".to_owned(),
             ),
             IsbnRejection::InvalidFormat => (
                 error_code::ISBN_INVALID_FORMAT,
-                "Invalid ISBN: it must have 10 characters (digits, the last one may be X) or 13 digits."
+                "Invalid ISBN or EAN: it must have 10 characters (digits, the last one may be X), 12 digits (UPC-A) or 13 digits (EAN-13)."
                     .to_owned(),
             ),
         };
@@ -317,7 +374,8 @@ mod tests {
         for bad in [
             "123",
             "97820704085",
-            "978207040850",
+            "97820704085",
+            "12345678901",
             "20704085",
             "ABCDEFGHIJ",
         ] {
@@ -417,5 +475,56 @@ mod tests {
         let found = extract("9782070408505");
         assert_eq!(found.len(), 1);
         assert!(!found[0].check_digit_ok);
+    }
+}
+
+#[cfg(test)]
+mod commercial_code_tests {
+    use super::*;
+
+    // Synthetic values with a correct check digit.
+    const DVD_EAN13: &str = "3012345678902";
+    const UPC_A: &str = "036000291452";
+
+    #[test]
+    fn a_dvd_ean13_with_prefix_3_is_accepted() {
+        let c = check(DVD_EAN13).unwrap().unwrap();
+        assert_eq!(c.isbn.as_str(), DVD_EAN13);
+        assert!(c.check_digit_ok);
+        assert_eq!(identifier_kind(DVD_EAN13), IdentifierKind::Ean13);
+        assert!(is_reliable(DVD_EAN13));
+    }
+
+    #[test]
+    fn a_12_digit_upc_a_is_accepted_and_its_key_is_checked() {
+        let c = check("0 36000 29145 2").unwrap().unwrap();
+        assert_eq!(c.isbn.as_str(), UPC_A);
+        assert!(c.check_digit_ok);
+        let bad = check("036000291453").unwrap().unwrap();
+        assert!(!bad.check_digit_ok);
+        assert_eq!(identifier_kind(UPC_A), IdentifierKind::UpcA);
+    }
+
+    #[test]
+    fn ean8_and_other_lengths_stay_rejected() {
+        assert_eq!(check("96385074"), Err(IsbnRejection::InvalidFormat));
+        assert_eq!(check("12345678901"), Err(IsbnRejection::InvalidFormat));
+    }
+
+    #[test]
+    fn only_978_979_and_isbn10_are_isbns() {
+        assert_eq!(identifier_kind("9782070408504"), IdentifierKind::Isbn);
+        assert_eq!(identifier_kind("9791234567896"), IdentifierKind::Isbn);
+        assert_eq!(identifier_kind("2070408507"), IdentifierKind::Isbn);
+    }
+
+    #[test]
+    fn a_wrong_key_on_a_commercial_code_is_a_warning_with_its_own_code() {
+        let w = check_digit_warning("3012345678903");
+        assert_eq!(w.code, "ean_check_digit");
+        assert_eq!(
+            check_digit_warning("9782070408505").code,
+            "isbn_check_digit"
+        );
     }
 }
