@@ -3,17 +3,16 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useMyLoansQuery } from '@/hooks/loans/useMyLoansQuery';
-import { BookOpen, Users, BookMarked, TrendingUp, ArrowRight, AlertTriangle, Lightbulb } from 'lucide-react';
+import { BookMarked, ArrowRight, AlertTriangle, Lightbulb } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLibrary } from '@/contexts/LibraryContext';
-import { Card, CardHeader, Badge, LibraryInfoSection, ListSkeleton, QueryErrorBanner, StatTileBody } from '@/components/common';
+import { Card, CardHeader, Badge, LibraryInfoSection, ListSkeleton, QueryErrorBanner } from '@/components/common';
 import { useLibrarySchedule } from '@/hooks/common/useLibrarySchedule';
 import api from '@/services/api';
 import { effectiveStaffAccess, isFeatureEnabled } from '@/utils/featureAccess';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { sortLoansByStartDateAsc } from '@/utils/sortLoans';
 import { LoanMediaTypeBadge } from '@/utils/mediaTypeIcon';
-import { useMatchMedia } from '@/hooks/common/useMatchMedia';
 import StaffDashboard from '@/components/home/StaffDashboard';
 import { canManageUsers } from '@/types';
 
@@ -34,11 +33,12 @@ export default function HomePage() {
     staleTime: 60 * 1000,
   });
 
-  const loansQuery = useMyLoansQuery(user?.id, { page: 1, perPage: 20 });
+  // Staff get the dashboard, which does not list their own loans.
+  const loansQuery = useMyLoansQuery(user?.id, { page: 1, perPage: 20 }, { enabled: !staff });
 
   const stats = statsQuery.data ?? null;
   const myLoans = useMemo(() => loansQuery.data?.items ?? [], [loansQuery.data?.items]);
-  const isLoading = loansQuery.isLoading || (staff && statsQuery.isLoading);
+  const isLoading = loansQuery.isLoading;
 
   const myLoansSorted = useMemo(() => sortLoansByStartDateAsc(myLoans), [myLoans]);
   const overdueLoans = myLoans.filter((loan) => loan.isOverdue);
@@ -46,9 +46,8 @@ export default function HomePage() {
   const greetingName =
     [user?.firstname, user?.lastname].filter(Boolean).join(' ').trim() || user?.username?.trim() || '';
 
-  // Desktop staff get a task-oriented dashboard; phones and patrons keep the page below.
-  const isDesktop = useMatchMedia('(min-width: 1024px)');
-  if (staff && isDesktop) {
+  // Staff get a task-oriented dashboard; patrons keep the page below.
+  if (staff) {
     return (
       <StaffDashboard
         greetingName={greetingName}
@@ -123,51 +122,6 @@ export default function HomePage() {
               {t('loans.overdueCount', { count: overdueLoans.length })}
             </p>
           </div>
-        </div>
-      )}
-
-      {staff && statsQuery.isError && (
-        <QueryErrorBanner
-          message={getApiErrorMessage(statsQuery.error, t) || t('home.statsLoadError')}
-          onRetry={() => void statsQuery.refetch()}
-        />
-      )}
-
-      {/* Stats cards (for librarians) */}
-      {staff && stats && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <StatCard
-            icon={BookOpen}
-            label={t('stats.documents')}
-            value={stats.biblios?.total ?? 0}
-            color="gray"
-            to={access.internalCatalog ? '/biblios' : undefined}
-            ariaLabel={t('home.openSection', { section: t('nav.catalog') })}
-          />
-          <StatCard
-            icon={Users}
-            label={t('stats.activeUsers')}
-            value={stats.users?.active ?? 0}
-            color="emerald"
-            to={access.usersRead ? '/users' : undefined}
-            ariaLabel={t('home.openSection', { section: t('nav.users') })}
-          />
-          <StatCard
-            icon={BookMarked}
-            label={t('stats.activeLoans')}
-            value={stats.loans?.active ?? 0}
-            color="amber"
-            to={access.loansRead ? '/loans' : undefined}
-            ariaLabel={t('home.openSection', { section: t('nav.loans') })}
-          />
-          <StatCard
-            icon={TrendingUp}
-            label={t('stats.overdue')}
-            value={stats.loans?.overdue ?? 0}
-            color="red"
-            to={access.loansRead ? '/loans?tab=overdue' : undefined}
-            ariaLabel={t('home.openSection', { section: t('stats.overdue') })}
-          />
         </div>
       )}
 
@@ -257,38 +211,6 @@ export default function HomePage() {
         />
       </div>
     </div>
-  );
-}
-
-interface StatCardProps {
-  icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: number;
-  color: 'gray' | 'emerald' | 'amber' | 'red';
-  to?: string;
-  ariaLabel?: string;
-}
-
-function StatCard({ icon: Icon, label, value, color, to, ariaLabel }: StatCardProps) {
-  const colors = {
-    gray: 'bg-gray-100 text-gray-700 dark:bg-gray-800/50 dark:text-gray-300',
-    emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
-    amber: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
-    red: 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400',
-  };
-
-  const body = (
-    <StatTileBody icon={Icon} iconTileClassName={colors[color]} value={value} label={label} />
-  );
-
-  if (!to) {
-    return <Card>{body}</Card>;
-  }
-
-  return (
-    <HomeLinkCard to={to} ariaLabel={ariaLabel ?? label}>
-      {body}
-    </HomeLinkCard>
   );
 }
 

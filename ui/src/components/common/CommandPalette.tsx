@@ -42,7 +42,7 @@ const fold = (s: string) =>
 
 /**
  * Global search (Ctrl/⌘ K): pages of the menu, readers and catalogue records.
- * Desktop entry point in the top bar; results open with Enter or a click.
+ * Opened from the desktop top bar or the mobile header (search icon); results open with Enter or a tap.
  */
 export default function CommandPalette({
   open,
@@ -62,7 +62,7 @@ export default function CommandPalette({
 
   useFocusTrap({ enabled: open, containerRef: panelRef, onEscape: onClose });
 
-  // Mounted only while open (see DesktopTopBar), so state starts empty each time.
+  // Mounted only while open (see Layout), so state starts empty each time.
   useEffect(() => {
     if (open) requestAnimationFrame(() => inputRef.current?.focus());
   }, [open]);
@@ -142,7 +142,7 @@ export default function CommandPalette({
   ];
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/30 px-4 pt-[12vh]" onClick={onClose}>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/30 px-4 pt-[12vh] max-lg:px-3 max-lg:pt-[max(0.75rem,env(safe-area-inset-top))]" onClick={onClose}>
       <div
         ref={panelRef}
         role="dialog"
@@ -181,9 +181,16 @@ export default function CommandPalette({
             className="h-14 min-w-0 flex-1 bg-transparent text-base text-gray-900 outline-none placeholder:text-gray-400 dark:text-white"
           />
           {loading ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-gray-400" aria-hidden /> : null}
-          <kbd className="rounded border border-gray-200 px-1.5 py-0.5 text-[11px] text-gray-500 dark:border-gray-700">Esc</kbd>
+          <kbd className="rounded border border-gray-200 px-1.5 py-0.5 text-[11px] text-gray-500 dark:border-gray-700 max-lg:hidden">Esc</kbd>
+          <button
+            type="button"
+            onClick={onClose}
+            className="-mr-2 shrink-0 rounded-lg px-2 py-2.5 text-sm font-medium text-amber-700 lg:hidden dark:text-amber-400"
+          >
+            {t('common.cancel')}
+          </button>
         </div>
-        <ul id="command-palette-results" role="listbox" className="max-h-[60vh] overflow-y-auto p-2">
+        <ul id="command-palette-results" role="listbox" className="max-h-[60vh] overflow-y-auto p-2 max-lg:max-h-[min(60vh,calc(100svh-9rem))]">
           {results.length === 0 ? (
             <li className="px-3 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
               {loading ? t('common.loading') : t('commandPalette.empty')}
@@ -210,7 +217,7 @@ export default function CommandPalette({
                           aria-selected={selected}
                           onMouseMove={() => setActive(index)}
                           onClick={() => go(r)}
-                          className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm ${
+                          className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm max-lg:min-h-11 ${
                             selected ? 'bg-amber-50 text-amber-900 dark:bg-amber-900/30 dark:text-amber-100' : 'text-gray-700 dark:text-gray-200'
                           }`}
                         >

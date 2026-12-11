@@ -19,6 +19,7 @@ import {
   ListPageLayout,
   ListResultCountBar,
   MobileFilterDisclosure,
+  MobileSortControl,
 } from '@/components/common';
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError';
 import { getListScrollRoot } from '@/utils/listScrollRoot';
@@ -56,7 +57,19 @@ const USERS_SORT_FIRST_DIRECTION: Record<UserSort, ListDirection> = {
   createdAt: 'desc',
 };
 
-const emptyUsersListFilters = (): UsersListFilters => ({
+/** Phones: the columns the desktop table sorts on, offered in `MobileSortControl`. */
+const USERS_MOBILE_SORT_COLUMNS = ['name', 'barcode', 'publicType', 'loans', 'lateLoans', 'expiryAt'] as const;
+
+const USERS_SORT_LABEL_KEYS: Record<(typeof USERS_MOBILE_SORT_COLUMNS)[number], string> = {
+  name: 'users.reader',
+  barcode: 'users.columnCard',
+  publicType: 'users.publicType',
+  loans: 'users.loans',
+  lateLoans: 'loans.overdue',
+  expiryAt: 'users.subscriptionExpiry',
+};
+
+const emptyUsersListFilters =(): UsersListFilters => ({
   accountType: '',
   publicType: '',
   circulation: [],
@@ -308,7 +321,20 @@ export default function UsersPage() {
             </Button>
           </div>
         )}
-        <ListResultCountBar>{t('users.count', { count: totalUsers })}</ListResultCountBar>
+        <ListResultCountBar className="max-lg:items-center">
+          <MobileSortControl
+            id="users-mobile-sort"
+            className="mr-auto"
+            options={USERS_MOBILE_SORT_COLUMNS.map((column) => ({
+              value: column,
+              label: t(USERS_SORT_LABEL_KEYS[column]),
+            }))}
+            sort={sort}
+            onChange={setSort}
+            firstDirection={USERS_SORT_FIRST_DIRECTION}
+          />
+          {t('users.count', { count: totalUsers })}
+        </ListResultCountBar>
         <ScrollableListRegion fill aria-label={t('users.title')}>
           {isLoading && !users.length ? (
             <ListSkeleton rows={10} />

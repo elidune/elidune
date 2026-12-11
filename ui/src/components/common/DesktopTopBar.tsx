@@ -1,17 +1,16 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, ChevronRight, CircleHelp, Info, Loader2, Search, Shield } from 'lucide-react';
 import { useBackgroundTasks } from '@/contexts/BackgroundTasksContext';
 import { findNavMatch } from '@/utils/navMatch';
-import CommandPalette, { type CommandPaletteNavItem } from './CommandPalette';
 import DropdownMenu from './DropdownMenu';
 import type { SidebarNavSection } from './SidebarNavSections';
 
 type DesktopTopBarProps = {
   sections: SidebarNavSection[];
-  canSearchUsers: boolean;
-  internalCatalog: boolean;
+  /** Opens the global search (`CommandPalette`, owned by `Layout` so phones share it). */
+  onOpenSearch: () => void;
   showTasks: boolean;
   uiVersion: string;
   serverVersion: string | null;
@@ -26,8 +25,7 @@ const iconButton =
  */
 export default function DesktopTopBar({
   sections,
-  canSearchUsers,
-  internalCatalog,
+  onOpenSearch,
   showTasks,
   uiVersion,
   serverVersion,
@@ -35,19 +33,7 @@ export default function DesktopTopBar({
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const { activeCount, unreadCount, drawerOpen, toggleDrawer } = useBackgroundTasks();
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setPaletteOpen((v) => !v);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   const match = findNavMatch(sections, location.pathname, location.search);
   const isDetail = Boolean(match && location.pathname !== match.item.href.split('?')[0]);
@@ -58,14 +44,6 @@ export default function DesktopTopBar({
         ...(isDetail ? [{ label: t('nav.breadcrumbDetail') }] : []),
       ]
     : [{ label: t('nav.home') }];
-
-  const navItems = useMemo<CommandPaletteNavItem[]>(
-    () =>
-      sections.flatMap((s) =>
-        s.items.map((i) => ({ name: i.name, href: i.href, icon: i.icon, section: s.label ?? s.collapseLabel })),
-      ),
-    [sections],
-  );
 
   const openLegal = (modal: 'about' | 'privacy') =>
     navigate({ pathname: location.pathname, search: location.search }, { state: { legalModal: modal } });
@@ -98,7 +76,7 @@ export default function DesktopTopBar({
 
       <button
         type="button"
-        onClick={() => setPaletteOpen(true)}
+        onClick={onOpenSearch}
         aria-keyshortcuts="Control+K Meta+K"
         className="flex h-9 w-[26rem] max-w-[40vw] items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 text-left text-sm text-gray-500 transition-colors hover:border-gray-300 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-400"
       >
@@ -147,16 +125,6 @@ export default function DesktopTopBar({
           }
         />
       </div>
-
-      {paletteOpen ? (
-        <CommandPalette
-        open
-        onClose={() => setPaletteOpen(false)}
-        navItems={navItems}
-        canSearchUsers={canSearchUsers}
-        internalCatalog={internalCatalog}
-        />
-      ) : null}
     </header>
   );
 }

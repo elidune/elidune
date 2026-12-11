@@ -66,7 +66,7 @@ function TodoTile({
             </span>
             {label}
           </div>
-          <p className="text-3xl font-bold tracking-tight text-gray-900 tabular-nums dark:text-white">
+          <p className="text-3xl font-bold tracking-tight text-gray-900 tabular-nums max-lg:text-2xl dark:text-white">
             {value ?? <span className="text-gray-300 dark:text-gray-600">—</span>}
           </p>
           <span className="flex items-center gap-1 text-[0.8125rem] font-medium text-amber-700 dark:text-amber-400">
@@ -81,7 +81,7 @@ function TodoTile({
 function Panel({ title, link, children }: { title: string; link?: { to: string; label: string }; children: ReactNode }) {
   return (
     <Card padding="none" className="overflow-hidden">
-      <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-3.5 dark:border-gray-800">
+      <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-3.5 max-lg:px-4 dark:border-gray-800">
         <h2 className="text-[0.9375rem] font-semibold text-gray-900 dark:text-white">{title}</h2>
         {link ? (
           <Link to={link.to} className="ml-auto text-[0.8125rem] font-medium text-amber-700 hover:underline dark:text-amber-400">
@@ -95,7 +95,7 @@ function Panel({ title, link, children }: { title: string; link?: { to: string; 
 }
 
 /**
- * Desktop home for staff: what needs doing today (overdue, to pick, holds, transits),
+ * Home for staff (every screen size): what needs doing today (overdue, to pick, holds, transits),
  * quick actions, the oldest overdue loans, collection figures and upcoming events.
  */
 export default function StaffDashboard({
@@ -147,6 +147,12 @@ export default function StaffDashboard({
   const daysLate = (iso: string | null) =>
     iso ? Math.max(0, Math.floor((now - new Date(iso).getTime()) / 86_400_000)) : 0;
 
+  const lateBadge = (iso: string | null) => (
+    <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 tabular-nums dark:bg-red-900/30 dark:text-red-300">
+      {t('home.daysShort', { count: daysLate(iso) })}
+    </span>
+  );
+
   const overdue = overdueQuery.data?.loans ?? [];
   const nextEvents = [...(eventsQuery.data?.events ?? [])]
     .sort((a, b) => `${a.eventDate}${a.startTime ?? ''}`.localeCompare(`${b.eventDate}${b.startTime ?? ''}`))
@@ -154,29 +160,30 @@ export default function StaffDashboard({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-end gap-4">
+      <div className="flex items-end gap-4 max-lg:flex-col max-lg:items-stretch max-lg:gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 max-lg:text-xl dark:text-white">
             {greetingName ? t('home.dashboardGreeting', { name: greetingName.split(' ')[0] }) : t('home.greetingAnonymous')}
           </h1>
           <p className="mt-0.5 text-sm text-gray-500 first-letter:uppercase dark:text-gray-400">
             {[longDate, libraryName].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        {/* Phones: circulation full width on top, the secondary actions share the row below. */}
+        <div className="ml-auto flex items-center gap-2 max-lg:ml-0 max-lg:flex-wrap">
           {canCreateUser ? (
-            <Link to="/users/new">
-              <Button variant="secondary" leftIcon={<UserPlus className="h-4 w-4" />}>{t('users.newUser')}</Button>
+            <Link to="/users/new" className="max-lg:flex-1">
+              <Button variant="secondary" className="max-lg:w-full" leftIcon={<UserPlus className="h-4 w-4" />}>{t('users.newUser')}</Button>
             </Link>
           ) : null}
           {access.internalCatalog && access.itemsWrite ? (
-            <Link to="/biblios/new">
-              <Button variant="secondary" leftIcon={<FilePlus className="h-4 w-4" />}>{t('items.add')}</Button>
+            <Link to="/biblios/new" className="max-lg:flex-1">
+              <Button variant="secondary" className="max-lg:w-full" leftIcon={<FilePlus className="h-4 w-4" />}>{t('items.add')}</Button>
             </Link>
           ) : null}
           {access.loansRead ? (
-            <Link to="/loans">
-              <Button leftIcon={<ArrowLeftRight className="h-4 w-4" />}>{t('home.quickCirculation')}</Button>
+            <Link to="/loans" className="max-lg:order-first max-lg:basis-full">
+              <Button className="max-lg:w-full" leftIcon={<ArrowLeftRight className="h-4 w-4" />}>{t('home.quickCirculation')}</Button>
             </Link>
           ) : null}
         </div>
@@ -190,7 +197,7 @@ export default function StaffDashboard({
         <h2 id="dashboard-todo" className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
           {t('home.todoTitle')}
         </h2>
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-4 gap-4 max-lg:grid-cols-2 max-lg:gap-3">
           {access.loansRead ? (
             <TodoTile icon={TriangleAlert} tone="red" label={t('stats.overdue')} value={stats?.loans?.overdue ?? overdueQuery.data?.total ?? null} linkLabel={t('home.todoOverdueLink')} to="/loans?tab=overdue" />
           ) : null}
@@ -204,8 +211,8 @@ export default function StaffDashboard({
         </div>
       </section>
 
-      <div className="grid grid-cols-3 gap-4">
-        <div className="col-span-2">
+      <div className="grid grid-cols-3 gap-4 max-lg:grid-cols-1">
+        <div className="col-span-2 max-lg:col-span-1 max-lg:empty:hidden">
           {access.loansRead ? (
             <Panel title={t('home.oldestOverdue')} link={{ to: '/loans?tab=overdue', label: t('home.allOverdue', { count: overdueQuery.data?.total ?? 0 }) }}>
               {overdue.length === 0 ? (
@@ -213,7 +220,34 @@ export default function StaffDashboard({
                   {overdueQuery.isLoading ? t('common.loading') : t('home.noOverdue')}
                 </p>
               ) : (
-                <table className="w-full table-fixed text-sm">
+                <>
+                <ul className="divide-y divide-gray-100 lg:hidden dark:divide-gray-800">
+                  {overdue.map((l) => {
+                    const row = (
+                      <>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-gray-900 dark:text-white">{borrowerDisplayName(l.user) ?? '—'}</p>
+                          <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                            {l.title ?? '—'} · {shortDate(l.expiryAt)}
+                          </p>
+                        </div>
+                        {lateBadge(l.expiryAt)}
+                      </>
+                    );
+                    return (
+                      <li key={l.loanId}>
+                        {access.usersRead ? (
+                          <Link to={`/users/${l.user.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-gray-50 dark:active:bg-gray-800/50">
+                            {row}
+                          </Link>
+                        ) : (
+                          <div className="flex items-center gap-3 px-4 py-3">{row}</div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <table className="w-full table-fixed text-sm max-lg:hidden">
                   <thead>
                     <tr className="bg-gray-50 text-left text-[0.8125rem] text-gray-500 dark:bg-gray-900 dark:text-gray-400">
                       <th className="w-[30%] px-5 py-2 font-medium">{t('users.reader')}</th>
@@ -234,15 +268,12 @@ export default function StaffDashboard({
                         </td>
                         <td className="truncate px-3 py-2.5 text-gray-700 dark:text-gray-300" title={l.title}>{l.title ?? '—'}</td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-gray-500 dark:text-gray-400">{shortDate(l.expiryAt)}</td>
-                        <td className="px-5 py-2.5 text-right">
-                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 tabular-nums dark:bg-red-900/30 dark:text-red-300">
-                            {t('home.daysShort', { count: daysLate(l.expiryAt) })}
-                          </span>
-                        </td>
+                        <td className="px-5 py-2.5 text-right">{lateBadge(l.expiryAt)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                </>
               )}
             </Panel>
           ) : null}

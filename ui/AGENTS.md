@@ -79,7 +79,8 @@ These rules apply to **new pages and refactors**. Prefer aligning existing scree
 - **Subtitle is required** — one line explaining what the page is for (hidden below `lg`).
 - **Icon**: pass a lucide icon; default tile is `rounded-xl`, `w-14`, stretches to the title + subtitle block height, glyph `h-8 w-8`, `bg-amber-100 dark:bg-amber-900/40` and amber colors (overridable via `iconTileClassName` / `iconClassName`).
 - **Actions** (create, help, export…): `actions` prop; row on `sm+` to the right of the title block. Prefer `pageActions` (`PageAction[]`): one list drives both `PageActionBar` (desktop) and `MobileActionSheet` (mobile). No icon tile next to the title (icons live in the sidebar).
-- **Mobile app header** (`Layout`): menu + **logo only** (link to `/home`). Do **not** duplicate the page title in the sticky header; the title lives in `PageHeading` below.
+- **Mobile app header** (`Layout`): menu + **logo** (link to `/home`) + **search icon** (opens the same `CommandPalette` as Ctrl/⌘K). Do **not** duplicate the page title in the sticky header; the title lives in `PageHeading` below.
+- **Sidebar / drawer brand**: one compact 56px row (32px logo + library name) at every size.
 
 ### Tabs & section navigation (`SectionTabBar`)
 
@@ -141,11 +142,11 @@ Desktop (`lg+`) must stay pixel-identical when you touch mobile behaviour: scope
 - **Chrome**: compact brand row (56px) + `DesktopTopBar` (breadcrumb from `findNavMatch`, global search `CommandPalette` on Ctrl/⌘K, tasks, help menu with About/Privacy/versions). No footer on desktop. Keep the sidebar order unchanged.
 - **Content width**: list/table routes in `utils/contentWidth.ts` (`isWideContentRoute`) use the full width; every other page is centred at `max-w-7xl`. Add a route there when it is a data list.
 - **Page actions** (`PageActionBar`): at most 2 secondary buttons, then the primary; everything else and every `danger` action goes in the « ⋯ » `DropdownMenu` (danger last, after a separator). Never a row of 5+ buttons.
-- **Tables**: sentence-case headers, row padding `py-2.5`; row actions use `LIST_ROW_HOVER_ACTIONS` (visible on hover/focus) and destructive ones go in a row ⋯ menu, not as red icons on every line. Readers list = `UsersDesktopList` table (card no., loans, overdue, subscription end, status badge). Server-sorted columns use `SortableHeader` + `ariaSortFor` / `nextSort` (`utils/listSort.ts`) and send `sort` + `direction` to the API; never sort a paginated list client-side.
+- **Tables**: sentence-case headers, row padding `py-2.5`; row actions use `LIST_ROW_HOVER_ACTIONS` (visible on hover/focus) and destructive ones go in a row ⋯ menu, not as red icons on every line. Readers list = `UsersDesktopList` table (card no., loans, overdue, subscription end, status badge). Server-sorted columns use `SortableHeader` + `ariaSortFor` / `nextSort` (`utils/listSort.ts`) and send `sort` + `direction` to the API; never sort a paginated list client-side. Phones get the same sort through `MobileSortControl` in the `ListResultCountBar` row.
 - **Filters**: one toolbar row when possible; rarely used fields go behind `DesktopMoreFiltersButton` + `DesktopMoreFiltersGroup` (always visible on mobile), with an active-filter count.
 - **Settings-like pages with many sections**: `VerticalTabNav` on the left (sticky), `SectionTabBar` kept for mobile only.
 - **Cards**: a `Card` inside a `Card` is flattened at every size (no double frame).
-- **Home for staff**: `StaffDashboard` (quick actions, today's to-dos, oldest overdue loans, figures, upcoming events); patrons keep the existing home.
+- **Home for staff**: `StaffDashboard` at every size (quick actions, today's to-dos, oldest overdue loans, figures, upcoming events); on phones the to-dos are 2×2, circulation is a full-width button and the overdue table becomes tappable rows. Patrons keep the existing home.
 - **Links**: `text-amber-700 hover:underline` (`dark:text-amber-400`); focus rings amber.
 
 ### Reference implementations

@@ -25,6 +25,7 @@ export { default as LibraryInfoSection } from './LibraryInfoSection';
 export { default as ScrollableListRegion, APP_LIST_SCROLL_ROOT_CLASS } from './ScrollableListRegion';
 export { default as ResponsiveRecordList } from './ResponsiveRecordList';
 export { default as MobileFilterDisclosure } from './MobileFilterDisclosure';
+export { default as MobileSortControl } from './MobileSortControl';
 export { default as MobileTabBar } from './MobileTabBar';
 export { default as MobileActionSheet } from './MobileActionSheet';
 export { default as MobileBottomBar } from './MobileBottomBar';

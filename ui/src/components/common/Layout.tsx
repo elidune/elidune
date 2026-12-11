@@ -25,6 +25,7 @@ import {
   ShoppingCart,
   Lightbulb,
   Newspaper,
+  Search,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import Button from './Button';
@@ -46,6 +47,7 @@ import { MobilePageTitleProvider } from '@/contexts/MobilePageTitleContext';
 import { MobileBottomBarProvider, useMobileBottomBar } from '@/contexts/MobileBottomBarContext';
 import MobileTabBar from './MobileTabBar';
 import DesktopTopBar from './DesktopTopBar';
+import CommandPalette, { type CommandPaletteNavItem } from './CommandPalette';
 import { isWideContentRoute } from '@/utils/contentWidth';
 import { pickMobileTabItems } from '@/utils/mobileTabItems';
 
@@ -212,6 +214,26 @@ function LayoutShell({ children }: LayoutProps) {
     };
   });
 
+  const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const searchNavItems: CommandPaletteNavItem[] = navSectionsWithPatronHeader.flatMap((section) =>
+    section.items.map((item) => ({
+      name: item.name,
+      href: item.href,
+      icon: item.icon,
+      section: section.label ?? section.collapseLabel,
+    })),
+  );
+
   const bottomBar = useMobileBottomBar();
   const mobileTabItems = pickMobileTabItems(navSections.flatMap((section) => section.items), {
     '/my-loans': t('nav.tabMyLoans'),
@@ -291,20 +313,19 @@ function LayoutShell({ children }: LayoutProps) {
         }`}
       >
         <div className="flex flex-col h-full">
-          {/* Logo / title */}
-          {/* Desktop: one compact 56px row (logo + name) aligned with the top bar. */}
-          <div className="relative flex flex-col items-center justify-center py-4 px-4 border-b border-gray-200 dark:border-gray-800 lg:h-14 lg:shrink-0 lg:flex-row lg:justify-start lg:py-0">
+          {/* Logo / title: one compact 56px row (logo + name), aligned with the top bar / mobile header. */}
+          <div className="flex h-14 shrink-0 items-center gap-2 px-4 border-b border-gray-200 dark:border-gray-800 max-lg:h-[calc(3.5rem+env(safe-area-inset-top))] max-lg:pt-[env(safe-area-inset-top)]">
             <Link
               to="/home"
-              className="flex flex-col items-center gap-1.5 text-center w-full lg:flex-row lg:gap-2.5 lg:text-left"
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
               onClick={() => setSidebarOpen(false)}
             >
               <img
                 src="/elidune_logo.png"
                 alt="Elidune"
-                className="h-25 w-25 object-contain shrink-0 lg:h-8 lg:w-8"
+                className="h-8 w-8 object-contain shrink-0"
               />
-              <span className="text-sm font-semibold text-gray-900 dark:text-white leading-tight lg:line-clamp-2">
+              <span className="text-sm font-semibold text-gray-900 dark:text-white leading-tight line-clamp-2">
                 {libraryName ?? 'Elidune'}
               </span>
             </Link>
@@ -312,7 +333,7 @@ function LayoutShell({ children }: LayoutProps) {
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label={t('common.close')}
-              className="lg:hidden absolute right-3 top-3 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
+              className="lg:hidden -mr-2 shrink-0 p-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"
             >
               <X className="h-5 w-5" />
             </button>
@@ -417,16 +438,33 @@ function LayoutShell({ children }: LayoutProps) {
             <img src="/elidune_logo.png" alt="" className="h-8 w-8 object-contain" aria-hidden />
           </Link>
           <span className="min-w-0 flex-1" aria-hidden />
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label={t('commandPalette.title')}
+            className="-mr-2 p-2.5 rounded-lg text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+          >
+            <Search className="h-5 w-5" />
+          </button>
         </header>
 
         <DesktopTopBar
           sections={navSectionsWithPatronHeader}
-          canSearchUsers={access.usersRead}
-          internalCatalog={access.internalCatalog}
+          onOpenSearch={() => setSearchOpen(true)}
           showTasks={access.backgroundTasks}
           uiVersion={uiVersion}
           serverVersion={serverVersion}
         />
+
+        {searchOpen ? (
+          <CommandPalette
+            open
+            onClose={() => setSearchOpen(false)}
+            navItems={searchNavItems}
+            canSearchUsers={access.usersRead}
+            internalCatalog={access.internalCatalog}
+          />
+        ) : null}
 
         <div className="print:hidden">
           <BackgroundTasksDrawer />
