@@ -90,32 +90,19 @@ pub struct MigrationOverrides {
     pub force_canonical_biblio_id: HashMap<String, i64>,
 }
 
-pub fn build_plan(
-    biblios: Vec<PeriodicBiblioRow>,
-    items_by_biblio: HashMap<i64, Vec<ItemRow>>,
-    overrides: &MigrationOverrides,
-) -> MigrationPlan {
-    let mut grouped: HashMap<String, Vec<(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)>> =
-        HashMap::new();
+pub fn build_plan(biblios: Vec<PeriodicBiblioRow>, items_by_biblio: HashMap<i64, Vec<ItemRow>>, overrides: &MigrationOverrides) -> MigrationPlan {
+    let mut grouped: HashMap<String, Vec<(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)>> = HashMap::new();
 
     for biblio in biblios {
-        let parsed = parse_periodic_title(
-            &biblio.title,
-            biblio.publication_date.as_deref(),
-            &overrides.aliases,
-        );
+        let parsed = parse_periodic_title(&biblio.title, biblio.publication_date.as_deref(), &overrides.aliases);
         let items = items_by_biblio.get(&biblio.id).cloned().unwrap_or_default();
         let key = resolve_cluster_key(&parsed.cluster_key, &overrides.cluster_merges);
-        grouped
-            .entry(key)
-            .or_default()
-            .push((biblio, parsed, items));
+        grouped.entry(key).or_default().push((biblio, parsed, items));
     }
 
     let mut applied_merges = overrides.cluster_merges.clone();
     if overrides.auto_merge_typo_clusters {
-        let (merged, fuzzy) =
-            merge_grouped_by_fuzzy_similarity(grouped, overrides.auto_merge_min_similarity);
+        let (merged, fuzzy) = merge_grouped_by_fuzzy_similarity(grouped, overrides.auto_merge_min_similarity);
         grouped = merged;
         applied_merges.extend(fuzzy);
     }
@@ -181,20 +168,13 @@ pub fn build_plan(
     }
 }
 
-fn pick_canonical(
-    members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)],
-    overrides: &MigrationOverrides,
-    cluster_key: &str,
-) -> (i64, String) {
+fn pick_canonical(members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)], overrides: &MigrationOverrides, cluster_key: &str) -> (i64, String) {
     if let Some(id) = overrides.force_canonical_biblio_id.get(cluster_key) {
         if let Some((biblio, _, _)) = members.iter().find(|(b, _, _)| b.id == *id) {
             return (biblio.id, biblio.title.clone());
         }
     }
-    let (biblio, _, _) = members
-        .iter()
-        .min_by_key(|(b, _, _)| (title_len(&b.title), b.id))
-        .expect("non-empty cluster");
+    let (biblio, _, _) = members.iter().min_by_key(|(b, _, _)| (title_len(&b.title), b.id)).expect("non-empty cluster");
     (biblio.id, biblio.title.clone())
 }
 
@@ -202,19 +182,14 @@ fn title_len(title: &str) -> usize {
     title.chars().filter(|c| !c.is_whitespace()).count()
 }
 
-fn infer_site_id(
-    members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)],
-) -> Option<i64> {
+fn infer_site_id(members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)]) -> Option<i64> {
     let mut counts: HashMap<i64, u32> = HashMap::new();
     for (_, _, items) in members {
         for item in items {
             *counts.entry(item.site_id).or_default() += 1;
         }
     }
-    counts
-        .into_iter()
-        .max_by_key(|(_, count)| *count)
-        .map(|(site, _)| site)
+    counts.into_iter().max_by_key(|(_, count)| *count).map(|(site, _)| site)
 }
 
 fn issue_collisions(members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)]) -> bool {
@@ -232,13 +207,10 @@ fn issue_collisions(members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<Item
     false
 }
 
-fn cluster_confidence(
-    members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)],
-    _hard_collisions: bool,
-) -> ParseConfidence {
-    let needs_review = members.iter().any(|(_, parsed, items)| {
-        !items.is_empty() && parsed.issue_number.is_none() && parsed.planned_date.is_none()
-    });
+fn cluster_confidence(members: &[(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)], _hard_collisions: bool) -> ParseConfidence {
+    let needs_review = members
+        .iter()
+        .any(|(_, parsed, items)| !items.is_empty() && parsed.issue_number.is_none() && parsed.planned_date.is_none());
     if needs_review {
         ParseConfidence::Review
     } else {
@@ -246,11 +218,7 @@ fn cluster_confidence(
     }
 }
 
-fn member_confidence(
-    parsed: &ParsedPeriodicTitle,
-    _hard_collisions: bool,
-    has_items: bool,
-) -> ParseConfidence {
+fn member_confidence(parsed: &ParsedPeriodicTitle, _hard_collisions: bool, has_items: bool) -> ParseConfidence {
     if !has_items {
         return ParseConfidence::Review;
     }
@@ -262,10 +230,7 @@ fn member_confidence(
 }
 
 fn infer_first_issue_date(members: &[PlannedMember]) -> Option<NaiveDate> {
-    let mut dates: Vec<NaiveDate> = members
-        .iter()
-        .filter_map(|m| m.parsed.planned_date)
-        .collect();
+    let mut dates: Vec<NaiveDate> = members.iter().filter_map(|m| m.parsed.planned_date).collect();
     for member in members {
         for item in &member.items {
             if let Some(created) = item.created_at {
@@ -279,10 +244,7 @@ fn infer_first_issue_date(members: &[PlannedMember]) -> Option<NaiveDate> {
 /// Biblio rows grouped by cluster key.
 type GroupedBiblios = HashMap<String, Vec<(PeriodicBiblioRow, ParsedPeriodicTitle, Vec<ItemRow>)>>;
 
-fn merge_grouped_by_fuzzy_similarity(
-    grouped: GroupedBiblios,
-    min_similarity: f64,
-) -> (GroupedBiblios, HashMap<String, String>) {
+fn merge_grouped_by_fuzzy_similarity(grouped: GroupedBiblios, min_similarity: f64) -> (GroupedBiblios, HashMap<String, String>) {
     let sizes: HashMap<String, usize> = grouped.iter().map(|(k, v)| (k.clone(), v.len())).collect();
     let merges = suggest_cluster_merges(&sizes, min_similarity);
     if merges.is_empty() {
@@ -296,15 +258,10 @@ fn merge_grouped_by_fuzzy_similarity(
     (out, merges)
 }
 
-pub fn clusters_for_apply(
-    plan: &MigrationPlan,
-    include_review: bool,
-) -> impl Iterator<Item = &PlannedCluster> {
-    plan.clusters
-        .iter()
-        .filter(move |cluster| match cluster.confidence {
-            ParseConfidence::High => true,
-            ParseConfidence::Review => include_review,
-            ParseConfidence::Blocked => false,
-        })
+pub fn clusters_for_apply(plan: &MigrationPlan, include_review: bool) -> impl Iterator<Item = &PlannedCluster> {
+    plan.clusters.iter().filter(move |cluster| match cluster.confidence {
+        ParseConfidence::High => true,
+        ParseConfidence::Review => include_review,
+        ParseConfidence::Blocked => false,
+    })
 }

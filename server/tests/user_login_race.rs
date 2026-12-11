@@ -37,22 +37,15 @@ async fn concurrent_duplicate_login_is_a_conflict() {
     }
     let results = attempts.join_all().await;
 
-    let created = results
-        .iter()
-        .filter(|(status, _)| *status == StatusCode::CREATED)
-        .count();
+    let created = results.iter().filter(|(status, _)| *status == StatusCode::CREATED).count();
     for (status, body) in &results {
-        assert!(
-            *status == StatusCode::CREATED || *status == StatusCode::CONFLICT,
-            "unexpected {status}: {body}"
-        );
+        assert!(*status == StatusCode::CREATED || *status == StatusCode::CONFLICT, "unexpected {status}: {body}");
     }
     assert_eq!(created, 1, "{results:?}");
 }
 
 #[test]
 fn unique_suffix_never_repeats() {
-    let suffixes: std::collections::HashSet<u128> =
-        (0..10_000).map(|_| fixtures::unique_suffix()).collect();
+    let suffixes: std::collections::HashSet<u128> = (0..10_000).map(|_| fixtures::unique_suffix()).collect();
     assert_eq!(suffixes.len(), 10_000);
 }

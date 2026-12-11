@@ -18,11 +18,7 @@ use serde_json::json;
 
 /// Parse a snowflake ID from JSON (string or number).
 pub fn json_id(value: &serde_json::Value) -> i64 {
-    value
-        .as_str()
-        .and_then(|s| s.parse().ok())
-        .or_else(|| value.as_i64())
-        .expect("expected numeric id in JSON")
+    value.as_str().and_then(|s| s.parse().ok()).or_else(|| value.as_i64()).expect("expected numeric id in JSON")
 }
 
 /// `POST /api/v1/first_setup` payload for a fresh database.
@@ -58,14 +54,9 @@ pub fn first_setup_payload() -> serde_json::Value {
 pub async fn ensure_first_setup(app: &super::TestApp) -> String {
     let (_, health) = app.get_json("/api/v1/health").await;
     if health["setup"]["needFirstSetup"].as_bool() == Some(true) {
-        let (status, body) = app
-            .post_json("/api/v1/first_setup", &first_setup_payload(), None)
-            .await;
+        let (status, body) = app.post_json("/api/v1/first_setup", &first_setup_payload(), None).await;
         if status == axum::http::StatusCode::CREATED {
-            return body["token"]
-                .as_str()
-                .expect("token in first_setup response")
-                .to_string();
+            return body["token"].as_str().expect("token in first_setup response").to_string();
         }
     }
 
@@ -75,18 +66,9 @@ pub async fn ensure_first_setup(app: &super::TestApp) -> String {
 
     wait_until_admin_can_authenticate(app).await;
 
-    let (status, body) = app
-        .post_json(
-            "/api/v1/auth/login",
-            &json!({ "username": "testadmin", "password": "testadmin1234" }),
-            None,
-        )
-        .await;
+    let (status, body) = app.post_json("/api/v1/auth/login", &json!({ "username": "testadmin", "password": "testadmin1234" }), None).await;
     assert_eq!(status, axum::http::StatusCode::OK, "login failed: {body}");
-    body["token"]
-        .as_str()
-        .expect("token in login response")
-        .to_string()
+    body["token"].as_str().expect("token in login response").to_string()
 }
 
 async fn admin_password_flag(app: &super::TestApp) -> Option<bool> {
@@ -101,11 +83,7 @@ async fn bootstrap_testadmin(app: &super::TestApp) {
     let repo = &app.state.services.repository;
     let public_type = match repo.public_types_find_id_by_name("adult").await {
         Ok(Some(id)) => id,
-        Ok(None) => repo
-            .public_types_first_id()
-            .await
-            .expect("public types")
-            .expect("seeded public type"),
+        Ok(None) => repo.public_types_first_id().await.expect("public types").expect("seeded public type"),
         Err(error) => panic!("public types: {error}"),
     };
 
@@ -124,31 +102,13 @@ async fn bootstrap_testadmin(app: &super::TestApp) {
         ..Default::default()
     };
 
-    match app
-        .state
-        .services
-        .users
-        .create_user(payload, EventsConsentSource::Desk)
-        .await
-    {
-        Ok(user) => app
-            .state
-            .services
-            .users
-            .set_must_change_password(user.id, false)
-            .await
-            .expect("clear must_change_password"),
+    match app.state.services.users.create_user(payload, EventsConsentSource::Desk).await {
+        Ok(user) => app.state.services.users.set_must_change_password(user.id, false).await.expect("clear must_change_password"),
         Err(AppError::Conflict(_)) => {}
         Err(error) => panic!("bootstrap testadmin: {error}"),
     }
 
-    let library = app
-        .state
-        .services
-        .library_info
-        .get()
-        .await
-        .expect("library info");
+    let library = app.state.services.library_info.get().await.expect("library info");
     if library.name.as_deref().unwrap_or("").trim().is_empty() {
         app.state
             .services
@@ -186,19 +146,10 @@ async fn first_public_type_id(app: &super::TestApp, admin_token: &str) -> i64 {
 
 /// Resolve a seeded public type id by `name` (`child`, `adult`, `school`, …).
 pub async fn public_type_id_by_name(app: &super::TestApp, admin_token: &str, name: &str) -> i64 {
-    let (status, body) = app
-        .get_json_with_auth("/api/v1/public-types", admin_token)
-        .await;
-    assert_eq!(
-        status,
-        axum::http::StatusCode::OK,
-        "list public types: {body}"
-    );
+    let (status, body) = app.get_json_with_auth("/api/v1/public-types", admin_token).await;
+    assert_eq!(status, axum::http::StatusCode::OK, "list public types: {body}");
     let types = body.as_array().expect("public types array");
-    let chosen = types
-        .iter()
-        .find(|t| t["name"] == name)
-        .unwrap_or_else(|| panic!("expected public type {name}"));
+    let chosen = types.iter().find(|t| t["name"] == name).unwrap_or_else(|| panic!("expected public type {name}"));
     json_id(&chosen["id"])
 }
 
@@ -207,10 +158,7 @@ pub async fn public_type_id_by_name(app: &super::TestApp, admin_token: &str, nam
 pub fn unique_suffix() -> u128 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("clock")
-        .as_nanos();
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").as_nanos();
     // Low 16 bits: a per-process counter, so two calls in the same clock tick still differ.
     (nanos << 16) | u128::from(COUNTER.fetch_add(1, Ordering::Relaxed) & 0xFFFF)
 }
@@ -222,10 +170,7 @@ pub fn unique_suffix() -> u128 {
 pub fn unique_token() -> String {
     static N: AtomicU64 = AtomicU64::new(0);
     let n = N.fetch_add(1, Ordering::Relaxed);
-    let millis = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("clock")
-        .as_millis();
+    let millis = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").as_millis();
     format!("p{}t{millis}n{n}", std::process::id())
 }
 
@@ -244,12 +189,7 @@ pub async fn create_reader(app: &super::TestApp, admin_token: &str, login: &str)
 }
 
 /// Create a reader assigned to `public_type_id` (or the seeded adult type when `None`).
-pub async fn create_reader_with_public_type(
-    app: &super::TestApp,
-    admin_token: &str,
-    login: &str,
-    public_type_id: Option<i64>,
-) -> (i64, String) {
+pub async fn create_reader_with_public_type(app: &super::TestApp, admin_token: &str, login: &str, public_type_id: Option<i64>) -> (i64, String) {
     let login = format!("{login}_{}", unique_suffix());
     let public_type_id = match public_type_id {
         Some(id) => id,
@@ -268,38 +208,17 @@ pub async fn create_reader_with_public_type(
         "addrCity": "Paris"
     });
 
-    let (status, body) = app
-        .post_json("/api/v1/users", &payload, Some(admin_token))
-        .await;
-    assert_eq!(
-        status,
-        axum::http::StatusCode::CREATED,
-        "create user: {body}"
-    );
+    let (status, body) = app.post_json("/api/v1/users", &payload, Some(admin_token)).await;
+    assert_eq!(status, axum::http::StatusCode::CREATED, "create user: {body}");
 
     let user_id = json_id(&body["id"]);
     // The API ignores `publicType` for readers and derives it from the birth date.
     // Circulation tests still need a chosen audience, so the harness writes it after create.
     assign_public_type(app, user_id, public_type_id).await;
-    app.state
-        .services
-        .users
-        .set_must_change_password(user_id, false)
-        .await
-        .expect("clear must_change_password for tests");
+    app.state.services.users.set_must_change_password(user_id, false).await.expect("clear must_change_password for tests");
 
-    let (login_status, login_body) = app
-        .post_json(
-            "/api/v1/auth/login",
-            &json!({ "username": login, "password": "readerpass1234" }),
-            None,
-        )
-        .await;
-    assert_eq!(
-        login_status,
-        axum::http::StatusCode::OK,
-        "reader login: {login_body}"
-    );
+    let (login_status, login_body) = app.post_json("/api/v1/auth/login", &json!({ "username": login, "password": "readerpass1234" }), None).await;
+    assert_eq!(login_status, axum::http::StatusCode::OK, "reader login: {login_body}");
 
     let token = login_body["token"].as_str().unwrap().to_string();
     (user_id, token)
@@ -321,21 +240,11 @@ pub fn valid_isbn13(prefix: &str) -> String {
 
     static SEQ: AtomicU64 = AtomicU64::new(0);
     assert_eq!(prefix.len(), 3, "prefix must be 3 digits");
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("clock")
-        .as_nanos();
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).expect("clock").as_nanos();
     let seq = u128::from(SEQ.fetch_add(1, Ordering::Relaxed));
     let pid = u128::from(std::process::id());
-    let mixed = nanos
-        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        .wrapping_add(pid << 17)
-        .wrapping_add(seq);
+    let mixed = nanos.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(pid << 17).wrapping_add(seq);
     let twelve = format!("{prefix}{:09}", mixed % 1_000_000_000);
-    let sum: u32 = twelve
-        .bytes()
-        .enumerate()
-        .map(|(i, b)| u32::from(b - b'0') * if i % 2 == 0 { 1 } else { 3 })
-        .sum();
+    let sum: u32 = twelve.bytes().enumerate().map(|(i, b)| u32::from(b - b'0') * if i % 2 == 0 { 1 } else { 3 }).sum();
     format!("{twelve}{}", (10 - sum % 10) % 10)
 }

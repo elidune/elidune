@@ -29,73 +29,31 @@ const EVENT_COLUMNS: &str = r#"
 pub trait EventsRepository: Send + Sync {
     async fn events_list(&self, query: &EventQuery) -> AppResult<(Vec<Event>, i64)>;
     async fn events_get_by_id(&self, id: i64) -> AppResult<Event>;
-    async fn events_create(
-        &self,
-        data: &CreateEvent,
-        audiences: &AudienceSelection,
-        attachment: Option<ValidatedAttachment>,
-    ) -> AppResult<Event>;
-    async fn events_update(
-        &self,
-        id: i64,
-        data: &UpdateEvent,
-        audiences: Option<AudienceSelection>,
-    ) -> AppResult<Event>;
+    async fn events_create(&self, data: &CreateEvent, audiences: &AudienceSelection, attachment: Option<ValidatedAttachment>) -> AppResult<Event>;
+    async fn events_update(&self, id: i64, data: &UpdateEvent, audiences: Option<AudienceSelection>) -> AppResult<Event>;
     async fn events_set_announcement_sent_at(&self, id: i64) -> AppResult<()>;
     async fn events_delete(&self, id: i64) -> AppResult<()>;
-    async fn events_put_attachment(
-        &self,
-        id: i64,
-        attachment: &ValidatedAttachment,
-    ) -> AppResult<Event>;
+    async fn events_put_attachment(&self, id: i64, attachment: &ValidatedAttachment) -> AppResult<Event>;
     async fn events_delete_attachment(&self, id: i64) -> AppResult<Event>;
     /// Set or clear the alt text of the stored attachment, files untouched.
-    async fn events_set_attachment_alt_text(
-        &self,
-        id: i64,
-        alt_text: Option<String>,
-    ) -> AppResult<Event>;
-    async fn events_get_attachment_blob(
-        &self,
-        id: i64,
-    ) -> AppResult<Option<(Vec<u8>, String, String)>>;
+    async fn events_set_attachment_alt_text(&self, id: i64, alt_text: Option<String>) -> AppResult<Event>;
+    async fn events_get_attachment_blob(&self, id: i64) -> AppResult<Option<(Vec<u8>, String, String)>>;
     /// Original PDF (bytes, file name) when one is kept.
     async fn events_get_attachment_pdf(&self, id: i64) -> AppResult<Option<(Vec<u8>, String)>>;
     async fn events_annual_stats(&self, year: i32) -> AppResult<EventAnnualStats>;
 }
 
 /// Combined repository trait used by [`crate::services::events::EventsService`].
-pub trait EventsServiceRepository:
-    EventsRepository
-    + crate::repository::UsersRepository
-    + crate::repository::PublicTypesRepository
-    + Send
-    + Sync
-{
-}
+pub trait EventsServiceRepository: EventsRepository + crate::repository::UsersRepository + crate::repository::PublicTypesRepository + Send + Sync {}
 
-impl<
-        T: EventsRepository
-            + crate::repository::UsersRepository
-            + crate::repository::PublicTypesRepository
-            + Send
-            + Sync,
-    > EventsServiceRepository for T
-{
-}
+impl<T: EventsRepository + crate::repository::UsersRepository + crate::repository::PublicTypesRepository + Send + Sync> EventsServiceRepository for T {}
 
 #[async_trait::async_trait]
 impl EventsRepository for super::Repository {
-    async fn events_list(
-        &self,
-        query: &crate::models::event::EventQuery,
-    ) -> crate::error::AppResult<(Vec<crate::models::event::Event>, i64)> {
+    async fn events_list(&self, query: &crate::models::event::EventQuery) -> crate::error::AppResult<(Vec<crate::models::event::Event>, i64)> {
         super::Repository::events_list(self, query).await
     }
-    async fn events_get_by_id(
-        &self,
-        id: i64,
-    ) -> crate::error::AppResult<crate::models::event::Event> {
+    async fn events_get_by_id(&self, id: i64) -> crate::error::AppResult<crate::models::event::Event> {
         super::Repository::events_get_by_id(self, id).await
     }
     async fn events_create(
@@ -120,36 +78,19 @@ impl EventsRepository for super::Repository {
     async fn events_delete(&self, id: i64) -> crate::error::AppResult<()> {
         super::Repository::events_delete(self, id).await
     }
-    async fn events_put_attachment(
-        &self,
-        id: i64,
-        attachment: &ValidatedAttachment,
-    ) -> crate::error::AppResult<crate::models::event::Event> {
+    async fn events_put_attachment(&self, id: i64, attachment: &ValidatedAttachment) -> crate::error::AppResult<crate::models::event::Event> {
         super::Repository::events_put_attachment(self, id, attachment).await
     }
-    async fn events_delete_attachment(
-        &self,
-        id: i64,
-    ) -> crate::error::AppResult<crate::models::event::Event> {
+    async fn events_delete_attachment(&self, id: i64) -> crate::error::AppResult<crate::models::event::Event> {
         super::Repository::events_delete_attachment(self, id).await
     }
-    async fn events_set_attachment_alt_text(
-        &self,
-        id: i64,
-        alt_text: Option<String>,
-    ) -> crate::error::AppResult<crate::models::event::Event> {
+    async fn events_set_attachment_alt_text(&self, id: i64, alt_text: Option<String>) -> crate::error::AppResult<crate::models::event::Event> {
         super::Repository::events_set_attachment_alt_text(self, id, alt_text.as_deref()).await
     }
-    async fn events_get_attachment_blob(
-        &self,
-        id: i64,
-    ) -> crate::error::AppResult<Option<(Vec<u8>, String, String)>> {
+    async fn events_get_attachment_blob(&self, id: i64) -> crate::error::AppResult<Option<(Vec<u8>, String, String)>> {
         super::Repository::events_get_attachment_blob(self, id).await
     }
-    async fn events_get_attachment_pdf(
-        &self,
-        id: i64,
-    ) -> crate::error::AppResult<Option<(Vec<u8>, String)>> {
+    async fn events_get_attachment_pdf(&self, id: i64) -> crate::error::AppResult<Option<(Vec<u8>, String)>> {
         super::Repository::events_get_attachment_pdf(self, id).await
     }
     async fn events_annual_stats(&self, year: i32) -> crate::error::AppResult<EventAnnualStats> {
@@ -157,20 +98,13 @@ impl EventsRepository for super::Repository {
     }
 }
 
-async fn replace_audiences_tx(
-    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    event_id: i64,
-    audiences: &AudienceSelection,
-) -> AppResult<()> {
+async fn replace_audiences_tx(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, event_id: i64, audiences: &AudienceSelection) -> AppResult<()> {
     sqlx::query("UPDATE events SET all_audiences = $1 WHERE id = $2")
         .bind(audiences.all_audiences)
         .bind(event_id)
         .execute(&mut **tx)
         .await?;
-    sqlx::query("DELETE FROM event_audiences WHERE event_id = $1")
-        .bind(event_id)
-        .execute(&mut **tx)
-        .await?;
+    sqlx::query("DELETE FROM event_audiences WHERE event_id = $1").bind(event_id).execute(&mut **tx).await?;
     if audiences.all_audiences {
         return Ok(());
     }
@@ -186,12 +120,9 @@ async fn replace_audiences_tx(
 }
 
 fn map_audience_fk(err: sqlx::Error, name: &str) -> AppError {
-    let unknown_audience = err.as_database_error().and_then(|db| db.constraint())
-        == Some("event_audiences_audience_fkey");
+    let unknown_audience = err.as_database_error().and_then(|db| db.constraint()) == Some("event_audiences_audience_fkey");
     if unknown_audience {
-        AppError::Validation(format!(
-            "Unknown public_type name {name:?} (must match public_types.name)"
-        ))
+        AppError::Validation(format!("Unknown public_type name {name:?} (must match public_types.name)"))
     } else {
         AppError::from(err)
     }
@@ -216,8 +147,7 @@ impl Repository {
         .fetch_all(&self.pool)
         .await?;
 
-        let mut by_event: std::collections::HashMap<i64, Vec<String>> =
-            std::collections::HashMap::new();
+        let mut by_event: std::collections::HashMap<i64, Vec<String>> = std::collections::HashMap::new();
         for (event_id, audience) in rows {
             by_event.entry(event_id).or_default().push(audience);
         }
@@ -249,21 +179,11 @@ impl Repository {
             conditions.push(format!("event_type = ${}", idx));
         }
 
-        let where_clause = if conditions.is_empty() {
-            String::new()
-        } else {
-            format!("WHERE {}", conditions.join(" AND "))
-        };
+        let where_clause = if conditions.is_empty() { String::new() } else { format!("WHERE {}", conditions.join(" AND ")) };
 
         // Parse dates once
-        let start = query
-            .start_date
-            .as_ref()
-            .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
-        let end = query
-            .end_date
-            .as_ref()
-            .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
+        let start = query.start_date.as_ref().and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
+        let end = query.end_date.as_ref().and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
 
         // Count total
         let count_q = format!("SELECT COUNT(*) FROM events {}", where_clause);
@@ -280,10 +200,7 @@ impl Repository {
         let total = count_builder.fetch_one(&self.pool).await?;
 
         // Fetch rows
-        let select_q = format!(
-            "SELECT {} FROM events {} ORDER BY event_date DESC LIMIT {} OFFSET {}",
-            EVENT_COLUMNS, where_clause, per_page, offset
-        );
+        let select_q = format!("SELECT {} FROM events {} ORDER BY event_date DESC LIMIT {} OFFSET {}", EVENT_COLUMNS, where_clause, per_page, offset);
         let mut builder = sqlx::query_as::<_, Event>(&select_q);
         if let Some(sd) = start {
             builder = builder.bind(sd);
@@ -309,29 +226,16 @@ impl Repository {
             .fetch_optional(&self.pool)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
-        self.attach_public_types(std::slice::from_mut(&mut event))
-            .await?;
+        self.attach_public_types(std::slice::from_mut(&mut event)).await?;
         Ok(event)
     }
 
     /// Create an event
     #[tracing::instrument(skip(self), err)]
-    pub async fn events_create(
-        &self,
-        data: &CreateEvent,
-        audiences: &AudienceSelection,
-        attachment: Option<ValidatedAttachment>,
-    ) -> AppResult<Event> {
-        let event_date = NaiveDate::parse_from_str(&data.event_date, "%Y-%m-%d")
-            .map_err(|_| AppError::Validation("Invalid event_date".to_string()))?;
-        let start_time = data
-            .start_time
-            .as_ref()
-            .and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
-        let end_time = data
-            .end_time
-            .as_ref()
-            .and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
+    pub async fn events_create(&self, data: &CreateEvent, audiences: &AudienceSelection, attachment: Option<ValidatedAttachment>) -> AppResult<Event> {
+        let event_date = NaiveDate::parse_from_str(&data.event_date, "%Y-%m-%d").map_err(|_| AppError::Validation("Invalid event_date".to_string()))?;
+        let start_time = data.start_time.as_ref().and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
+        let end_time = data.end_time.as_ref().and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
 
         let (image, pdf, alt_text) = match attachment {
             Some(a) => (Some(a.image), a.pdf, a.alt_text),
@@ -384,12 +288,7 @@ impl Repository {
 
     /// Update an event
     #[tracing::instrument(skip(self), err)]
-    pub async fn events_update(
-        &self,
-        id: i64,
-        data: &UpdateEvent,
-        audiences: Option<AudienceSelection>,
-    ) -> AppResult<Event> {
+    pub async fn events_update(&self, id: i64, data: &UpdateEvent, audiences: Option<AudienceSelection>) -> AppResult<Event> {
         let now = Utc::now();
         let mut sets = vec!["update_at = $1".to_string()];
         let mut idx = 2;
@@ -417,26 +316,12 @@ impl Repository {
         add_f!(data.notes, "notes");
         let _ = idx;
 
-        let query = format!(
-            "UPDATE events SET {} WHERE id = {} RETURNING {}",
-            sets.join(", "),
-            id,
-            EVENT_COLUMNS
-        );
+        let query = format!("UPDATE events SET {} WHERE id = {} RETURNING {}", sets.join(", "), id, EVENT_COLUMNS);
 
         // Parse special types
-        let event_date = data
-            .event_date
-            .as_ref()
-            .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
-        let start_time = data
-            .start_time
-            .as_ref()
-            .and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
-        let end_time = data
-            .end_time
-            .as_ref()
-            .and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
+        let event_date = data.event_date.as_ref().and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok());
+        let start_time = data.start_time.as_ref().and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
+        let end_time = data.end_time.as_ref().and_then(|s| NaiveTime::parse_from_str(s, "%H:%M").ok());
 
         let mut builder = sqlx::query_as::<_, Event>(&query).bind(now);
 
@@ -468,10 +353,7 @@ impl Repository {
         bind_f!(data.notes);
 
         let mut tx = self.pool.begin().await?;
-        let updated = builder
-            .fetch_optional(&mut *tx)
-            .await?
-            .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
+        let updated = builder.fetch_optional(&mut *tx).await?.ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
         if let Some(selection) = audiences.as_ref() {
             replace_audiences_tx(&mut tx, updated.id, selection).await?;
         }
@@ -482,20 +364,14 @@ impl Repository {
     /// Set the announcement_sent_at timestamp on an event
     #[tracing::instrument(skip(self), err)]
     pub async fn events_set_announcement_sent_at(&self, id: i64) -> AppResult<()> {
-        sqlx::query("UPDATE events SET announcement_sent_at = NOW() WHERE id = $1")
-            .bind(id)
-            .execute(&self.pool)
-            .await?;
+        sqlx::query("UPDATE events SET announcement_sent_at = NOW() WHERE id = $1").bind(id).execute(&self.pool).await?;
         Ok(())
     }
 
     /// Delete an event
     #[tracing::instrument(skip(self), err)]
     pub async fn events_delete(&self, id: i64) -> AppResult<()> {
-        let result = sqlx::query("DELETE FROM events WHERE id = $1")
-            .bind(id)
-            .execute(&self.pool)
-            .await?;
+        let result = sqlx::query("DELETE FROM events WHERE id = $1").bind(id).execute(&self.pool).await?;
         if result.rows_affected() == 0 {
             return Err(AppError::NotFound(format!("Event {} not found", id)));
         }
@@ -504,11 +380,7 @@ impl Repository {
 
     /// Replace the event attachment: image, original PDF (or none) and alt text, in one statement.
     #[tracing::instrument(skip(self, attachment), err)]
-    pub async fn events_put_attachment(
-        &self,
-        id: i64,
-        attachment: &ValidatedAttachment,
-    ) -> AppResult<Event> {
+    pub async fn events_put_attachment(&self, id: i64, attachment: &ValidatedAttachment) -> AppResult<Event> {
         let sql = format!(
             r#"
             UPDATE events SET
@@ -536,30 +408,21 @@ impl Repository {
             .fetch_optional(&self.pool)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
-        self.attach_public_types(std::slice::from_mut(&mut event))
-            .await?;
+        self.attach_public_types(std::slice::from_mut(&mut event)).await?;
         Ok(event)
     }
 
     /// Set or clear the alt text of the stored attachment, files untouched.
     #[tracing::instrument(skip(self), err)]
-    pub async fn events_set_attachment_alt_text(
-        &self,
-        id: i64,
-        alt_text: Option<&str>,
-    ) -> AppResult<Event> {
-        let sql = format!(
-            "UPDATE events SET attachment_alt_text = $2, update_at = NOW() WHERE id = $1 RETURNING {}",
-            EVENT_COLUMNS
-        );
+    pub async fn events_set_attachment_alt_text(&self, id: i64, alt_text: Option<&str>) -> AppResult<Event> {
+        let sql = format!("UPDATE events SET attachment_alt_text = $2, update_at = NOW() WHERE id = $1 RETURNING {}", EVENT_COLUMNS);
         let mut event = sqlx::query_as::<_, Event>(&sql)
             .bind(id)
             .bind(alt_text)
             .fetch_optional(&self.pool)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
-        self.attach_public_types(std::slice::from_mut(&mut event))
-            .await?;
+        self.attach_public_types(std::slice::from_mut(&mut event)).await?;
         Ok(event)
     }
 
@@ -586,17 +449,13 @@ impl Repository {
             .fetch_optional(&self.pool)
             .await?
             .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
-        self.attach_public_types(std::slice::from_mut(&mut event))
-            .await?;
+        self.attach_public_types(std::slice::from_mut(&mut event)).await?;
         Ok(event)
     }
 
     /// Load raw attachment bytes and metadata when present.
     #[tracing::instrument(skip(self), err)]
-    pub async fn events_get_attachment_blob(
-        &self,
-        id: i64,
-    ) -> AppResult<Option<(Vec<u8>, String, String)>> {
+    pub async fn events_get_attachment_blob(&self, id: i64) -> AppResult<Option<(Vec<u8>, String, String)>> {
         let row = sqlx::query(
             r#"
             SELECT attachment_data, attachment_filename, attachment_mime_type
@@ -624,13 +483,11 @@ impl Repository {
     /// Load the original PDF (bytes, file name) when one is kept.
     #[tracing::instrument(skip(self), err)]
     pub async fn events_get_attachment_pdf(&self, id: i64) -> AppResult<Option<(Vec<u8>, String)>> {
-        let row = sqlx::query(
-            "SELECT attachment_pdf_data, attachment_pdf_filename FROM events WHERE id = $1",
-        )
-        .bind(id)
-        .fetch_optional(&self.pool)
-        .await?
-        .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
+        let row = sqlx::query("SELECT attachment_pdf_data, attachment_pdf_filename FROM events WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await?
+            .ok_or_else(|| AppError::NotFound(format!("Event {} not found", id)))?;
 
         let data: Option<Vec<u8>> = row.try_get("attachment_pdf_data")?;
         let filename: Option<String> = row.try_get("attachment_pdf_filename")?;

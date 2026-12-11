@@ -15,13 +15,7 @@ async fn desk_password_change_is_redacted_in_audit_log() {
     let admin = fixtures::ensure_first_setup(&app).await;
     let (reader_id, _) = fixtures::create_reader(&app, &admin, "audit_mask").await;
     let secret = format!("audit-mask-{}", fixtures::unique_suffix());
-    let (status, body) = app
-        .put_json(
-            &format!("/api/v1/users/{reader_id}"),
-            &json!({ "password": secret }),
-            Some(&admin),
-        )
-        .await;
+    let (status, body) = app.put_json(&format!("/api/v1/users/{reader_id}"), &json!({ "password": secret }), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
 
     let pool = app.state.services.repository.pool();

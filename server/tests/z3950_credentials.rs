@@ -34,39 +34,22 @@ async fn z3950_password_is_never_returned_and_kept_when_omitted() {
         "id": "0", "name": name, "address": "z3950.test.local", "port": 2200,
         "login": "zlogin", "password": secret, "encoding": "utf-8", "isActive": false
     });
-    let (status, rows) = app
-        .put_json(
-            "/api/v1/z3950/servers",
-            &json!({ "z3950Servers": [server] }),
-            Some(&admin),
-        )
-        .await;
+    let (status, rows) = app.put_json("/api/v1/z3950/servers", &json!({ "z3950Servers": [server] }), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{rows}");
     assert!(!rows.to_string().contains(&secret), "{rows}");
     let row = find(&rows, &name).clone();
     assert_eq!(row["hasPassword"], true, "{row}");
 
-    let (status, rows) = app
-        .get_json_with_auth("/api/v1/z3950/servers", &admin)
-        .await;
+    let (status, rows) = app.get_json_with_auth("/api/v1/z3950/servers", &admin).await;
     assert_eq!(status, StatusCode::OK);
     assert!(!rows.to_string().contains(&secret), "{rows}");
 
     // Saving the row again without a password keeps the stored one.
     let mut resend = row.clone();
     resend["password"] = Value::Null;
-    let (status, _) = app
-        .put_json(
-            "/api/v1/z3950/servers",
-            &json!({ "z3950Servers": [resend] }),
-            Some(&admin),
-        )
-        .await;
+    let (status, _) = app.put_json("/api/v1/z3950/servers", &json!({ "z3950Servers": [resend] }), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(
-        stored_password(&app, &name).await.as_deref(),
-        Some(secret.as_str())
-    );
+    assert_eq!(stored_password(&app, &name).await.as_deref(), Some(secret.as_str()));
 }
 
 #[tokio::test]
@@ -80,19 +63,11 @@ async fn z3950_login_is_hidden_from_readers() {
         "id": "0", "name": name, "address": "z3950.test.local", "port": 2200,
         "login": "zlogin-reader", "password": "zpass", "encoding": "utf-8", "isActive": false
     });
-    let (status, body) = app
-        .put_json(
-            "/api/v1/z3950/servers",
-            &json!({ "z3950Servers": [server] }),
-            Some(&admin),
-        )
-        .await;
+    let (status, body) = app.put_json("/api/v1/z3950/servers", &json!({ "z3950Servers": [server] }), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{body}");
 
     let (_, reader) = fixtures::create_reader(&app, &admin, "zreader").await;
-    let (status, rows) = app
-        .get_json_with_auth("/api/v1/z3950/servers", &reader)
-        .await;
+    let (status, rows) = app.get_json_with_auth("/api/v1/z3950/servers", &reader).await;
     if status == StatusCode::FORBIDDEN {
         return;
     }

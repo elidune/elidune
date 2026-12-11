@@ -52,14 +52,7 @@ fn map_gift(row: GiftRow) -> SerialGift {
 }
 
 impl Repository {
-    pub async fn gifts_insert(
-        &self,
-        item_id: i64,
-        biblio_id: i64,
-        site_id: i64,
-        volume_label: &str,
-        cover_date: Option<chrono::NaiveDate>,
-    ) -> AppResult<i64> {
+    pub async fn gifts_insert(&self, item_id: i64, biblio_id: i64, site_id: i64, volume_label: &str, cover_date: Option<chrono::NaiveDate>) -> AppResult<i64> {
         let id = next_id();
         sqlx::query(
             "INSERT INTO serial_gifts (id, item_id, biblio_id, site_id, volume_label, cover_date) \
@@ -82,19 +75,12 @@ impl Repository {
             .bind(id)
             .fetch_optional(&self.pool)
             .await?
-            .ok_or_else(|| {
-                crate::error::AppError::NotFound(format!("Serial gift {id} not found"))
-            })?;
+            .ok_or_else(|| crate::error::AppError::NotFound(format!("Serial gift {id} not found")))?;
         Ok(map_gift(row))
     }
 
     pub async fn gifts_list(&self, query: &SerialGiftQuery) -> AppResult<(Vec<SerialGift>, i64)> {
-        let q = query
-            .q
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(|s| format!("%{s}%"));
+        let q = query.q.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(|s| format!("%{s}%"));
         let site_id = query.site_id;
 
         let total: i64 = sqlx::query_scalar(&format!(
@@ -116,13 +102,7 @@ impl Repository {
              ORDER BY g.created_at DESC, g.id DESC \
              LIMIT $3 OFFSET $4"
         );
-        let rows: Vec<GiftRow> = sqlx::query_as(&sql)
-            .bind(&q)
-            .bind(site_id)
-            .bind(query.per_page())
-            .bind(query.offset())
-            .fetch_all(&self.pool)
-            .await?;
+        let rows: Vec<GiftRow> = sqlx::query_as(&sql).bind(&q).bind(site_id).bind(query.per_page()).bind(query.offset()).fetch_all(&self.pool).await?;
         Ok((rows.into_iter().map(map_gift).collect(), total))
     }
 }

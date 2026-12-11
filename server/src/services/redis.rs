@@ -12,8 +12,7 @@ pub struct RedisService {
 impl RedisService {
     /// Create a new Redis service
     pub async fn new(url: &str) -> AppResult<Self> {
-        let client = Client::open(url)
-            .map_err(|e| AppError::Internal(format!("Failed to create Redis client: {}", e)))?;
+        let client = Client::open(url).map_err(|e| AppError::Internal(format!("Failed to create Redis client: {}", e)))?;
 
         // Test connection
         let mut conn = client
@@ -30,12 +29,7 @@ impl RedisService {
     }
 
     /// Store a 2FA code for a user with expiration (in seconds)
-    pub async fn store_2fa_code(
-        &self,
-        user_id: i64,
-        code: &str,
-        expiration_seconds: u64,
-    ) -> AppResult<()> {
+    pub async fn store_2fa_code(&self, user_id: i64, code: &str, expiration_seconds: u64) -> AppResult<()> {
         let mut conn = self
             .client
             .get_multiplexed_async_connection()
@@ -61,17 +55,12 @@ impl RedisService {
         let key = format!("2fa:email:{}", user_id);
 
         // Get the stored code
-        let stored_code: Option<String> = conn
-            .get(&key)
-            .await
-            .map_err(|e| AppError::Internal(format!("Failed to get 2FA code from Redis: {}", e)))?;
+        let stored_code: Option<String> = conn.get(&key).await.map_err(|e| AppError::Internal(format!("Failed to get 2FA code from Redis: {}", e)))?;
 
         match stored_code {
             Some(stored) if stored == code => {
                 // Code matches, delete it (one-time use)
-                let _: () = conn.del(&key).await.map_err(|e| {
-                    AppError::Internal(format!("Failed to delete 2FA code from Redis: {}", e))
-                })?;
+                let _: () = conn.del(&key).await.map_err(|e| AppError::Internal(format!("Failed to delete 2FA code from Redis: {}", e)))?;
                 Ok(true)
             }
             Some(_) => Ok(false), // Code doesn't match
@@ -88,10 +77,7 @@ impl RedisService {
             .map_err(|e| AppError::Internal(format!("Failed to get Redis connection: {}", e)))?;
 
         let key = format!("2fa:email:{}", user_id);
-        let exists: bool = conn
-            .exists(&key)
-            .await
-            .map_err(|e| AppError::Internal(format!("Failed to check 2FA code in Redis: {}", e)))?;
+        let exists: bool = conn.exists(&key).await.map_err(|e| AppError::Internal(format!("Failed to check 2FA code in Redis: {}", e)))?;
 
         Ok(exists)
     }
@@ -109,9 +95,7 @@ impl RedisService {
         let key = format!("trust_device:{}:{}", user_id, device_id);
         conn.set_ex::<_, _, ()>(&key, "1", expiration_seconds)
             .await
-            .map_err(|e| {
-                AppError::Internal(format!("Failed to store trusted device in Redis: {}", e))
-            })?;
+            .map_err(|e| AppError::Internal(format!("Failed to store trusted device in Redis: {}", e)))?;
 
         Ok(())
     }
@@ -125,20 +109,13 @@ impl RedisService {
             .map_err(|e| AppError::Internal(format!("Failed to get Redis connection: {}", e)))?;
 
         let key = format!("trust_device:{}:{}", user_id, device_id);
-        let exists: bool = conn.exists(&key).await.map_err(|e| {
-            AppError::Internal(format!("Failed to check trusted device in Redis: {}", e))
-        })?;
+        let exists: bool = conn.exists(&key).await.map_err(|e| AppError::Internal(format!("Failed to check trusted device in Redis: {}", e)))?;
 
         Ok(exists)
     }
 
     /// Store a pending second-factor challenge (`key_id` is a hash of the client token).
-    pub async fn store_2fa_challenge(
-        &self,
-        key_id: &str,
-        user_id: i64,
-        expiration_seconds: u64,
-    ) -> AppResult<()> {
+    pub async fn store_2fa_challenge(&self, key_id: &str, user_id: i64, expiration_seconds: u64) -> AppResult<()> {
         let mut conn = self.get_connection().await?;
         let key = challenge_key(key_id);
         redis::pipe()
@@ -161,11 +138,7 @@ impl RedisService {
     }
 
     /// Count a failed code against a challenge; drop it after `max_attempts` failures.
-    pub async fn record_2fa_challenge_failure(
-        &self,
-        key_id: &str,
-        max_attempts: u64,
-    ) -> AppResult<()> {
+    pub async fn record_2fa_challenge_failure(&self, key_id: &str, max_attempts: u64) -> AppResult<()> {
         let mut conn = self.get_connection().await?;
         let key = challenge_key(key_id);
         let attempts: u64 = conn
@@ -173,9 +146,7 @@ impl RedisService {
             .await
             .map_err(|e| AppError::Internal(format!("Failed to update 2FA challenge: {}", e)))?;
         if attempts >= max_attempts {
-            conn.del::<_, ()>(&key)
-                .await
-                .map_err(|e| AppError::Internal(format!("Failed to drop 2FA challenge: {}", e)))?;
+            conn.del::<_, ()>(&key).await.map_err(|e| AppError::Internal(format!("Failed to drop 2FA challenge: {}", e)))?;
         }
         Ok(())
     }
@@ -192,17 +163,10 @@ impl RedisService {
     }
 
     /// Count a failed second-factor code for an account within `window_seconds`.
-    pub async fn record_2fa_account_failure(
-        &self,
-        user_id: i64,
-        window_seconds: u64,
-    ) -> AppResult<()> {
+    pub async fn record_2fa_account_failure(&self, user_id: i64, window_seconds: u64) -> AppResult<()> {
         let mut conn = self.get_connection().await?;
         let key = account_failures_key(user_id);
-        let failures: u64 = conn
-            .incr(&key, 1)
-            .await
-            .map_err(|e| AppError::Internal(format!("Failed to count 2FA failure: {}", e)))?;
+        let failures: u64 = conn.incr(&key, 1).await.map_err(|e| AppError::Internal(format!("Failed to count 2FA failure: {}", e)))?;
         if failures == 1 {
             conn.expire::<_, ()>(&key, window_seconds as i64)
                 .await
@@ -212,24 +176,14 @@ impl RedisService {
     }
 
     /// Seconds until the account may retry, when it reached `max_failures`.
-    pub async fn second_factor_lock(
-        &self,
-        user_id: i64,
-        max_failures: u64,
-    ) -> AppResult<Option<u64>> {
+    pub async fn second_factor_lock(&self, user_id: i64, max_failures: u64) -> AppResult<Option<u64>> {
         let mut conn = self.get_connection().await?;
         let key = account_failures_key(user_id);
-        let failures: Option<u64> = conn
-            .get(&key)
-            .await
-            .map_err(|e| AppError::Internal(format!("Failed to read 2FA failures: {}", e)))?;
+        let failures: Option<u64> = conn.get(&key).await.map_err(|e| AppError::Internal(format!("Failed to read 2FA failures: {}", e)))?;
         if failures.unwrap_or(0) < max_failures {
             return Ok(None);
         }
-        let ttl: i64 = conn
-            .ttl(&key)
-            .await
-            .map_err(|e| AppError::Internal(format!("Failed to read 2FA failures: {}", e)))?;
+        let ttl: i64 = conn.ttl(&key).await.map_err(|e| AppError::Internal(format!("Failed to read 2FA failures: {}", e)))?;
         Ok(Some(u64::try_from(ttl).unwrap_or(1).max(1)))
     }
 

@@ -76,11 +76,7 @@ where
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
         const NAME: HeaderName = HeaderName::from_static("idempotency-key");
-        let value = parts
-            .headers
-            .get(&NAME)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_owned);
+        let value = parts.headers.get(&NAME).and_then(|v| v.to_str().ok()).map(str::to_owned);
         Ok(Self(value))
     }
 }
@@ -96,14 +92,8 @@ where
     type Rejection = std::convert::Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        let peer = parts
-            .extensions
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|c| c.0);
-        Ok(ClientIp(crate::services::audit::resolve_client_ip(
-            &parts.headers,
-            peer,
-        )))
+        let peer = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0);
+        Ok(ClientIp(crate::services::audit::resolve_client_ip(&parts.headers, peer)))
     }
 }
 
@@ -124,16 +114,11 @@ where
     type Rejection = AppError;
 
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
-        let bytes = axum::body::Bytes::from_request(req, state)
-            .await
-            .map_err(|e| AppError::BadRequest(e.to_string()))?;
+        let bytes = axum::body::Bytes::from_request(req, state).await.map_err(|e| AppError::BadRequest(e.to_string()))?;
 
-        let value: T = serde_json::from_slice(&bytes)
-            .map_err(|e| AppError::Validation(format!("Invalid JSON body: {e}")))?;
+        let value: T = serde_json::from_slice(&bytes).map_err(|e| AppError::Validation(format!("Invalid JSON body: {e}")))?;
 
-        value
-            .validate()
-            .map_err(|e| AppError::Validation(e.to_string()))?;
+        value.validate().map_err(|e| AppError::Validation(e.to_string()))?;
 
         Ok(Self(value))
     }
@@ -158,10 +143,7 @@ where
     type Rejection = AppError;
 
     async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
-        Json::<T>::from_request(req, state)
-            .await
-            .map(|Json(value)| Self(value))
-            .map_err(json_rejection_error)
+        Json::<T>::from_request(req, state).await.map(|Json(value)| Self(value)).map_err(json_rejection_error)
     }
 }
 
@@ -169,31 +151,16 @@ where
 fn json_error_field(text: &str) -> Option<String> {
     let detail = text.rsplit("target type: ").next()?;
     let (path, _) = detail.split_once(": ")?;
-    let is_path = !path.is_empty()
-        && path
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '[' | ']'));
+    let is_path = !path.is_empty() && path.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '[' | ']'));
     is_path.then(|| path.to_owned())
 }
 
 fn json_rejection_error(rejection: JsonRejection) -> AppError {
     let status = rejection.status().as_u16();
     match (&rejection, json_error_field(&rejection.body_text())) {
-        (JsonRejection::JsonDataError(_), Some(field)) => AppError::invalid_field(
-            error_code::INVALID_BODY,
-            field.clone(),
-            format!("The value of `{field}` is missing or has the wrong type."),
-        ),
-        (JsonRejection::JsonDataError(_), None) => AppError::coded(
-            status,
-            error_code::INVALID_BODY,
-            "The request body does not match the expected format.",
-        ),
-        _ => AppError::coded(
-            status,
-            error_code::INVALID_BODY,
-            "The request body is not valid JSON.",
-        ),
+        (JsonRejection::JsonDataError(_), Some(field)) => AppError::invalid_field(error_code::INVALID_BODY, field.clone(), format!("The value of `{field}` is missing or has the wrong type.")),
+        (JsonRejection::JsonDataError(_), None) => AppError::coded(status, error_code::INVALID_BODY, "The request body does not match the expected format."),
+        _ => AppError::coded(status, error_code::INVALID_BODY, "The request body is not valid JSON."),
     }
 }
 
@@ -209,10 +176,7 @@ pub struct AdminUser(pub UserClaims);
 impl FromRequestParts<AppState> for AdminUser {
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let AuthenticatedUser(claims) = AuthenticatedUser::from_request_parts(parts, state).await?;
         if !claims.is_admin() {
             return Err(AppError::Authorization("Admin access required".to_string()));
@@ -229,10 +193,7 @@ pub struct StaffUser(pub UserClaims);
 impl FromRequestParts<AppState> for StaffUser {
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let AuthenticatedUser(claims) = AuthenticatedUser::from_request_parts(parts, state).await?;
         if !claims.is_admin() && !claims.is_librarian() {
             return Err(AppError::Authorization("Staff access required".to_string()));
@@ -254,23 +215,16 @@ fn parse_bearer_token(parts: &Parts, secret: &str) -> Result<UserClaims, AppErro
         .ok_or_else(|| AppError::Authentication("Missing authorization header".to_string()))?;
 
     if !auth_header.starts_with("Bearer ") {
-        return Err(AppError::Authentication(
-            "Invalid authorization header format".to_string(),
-        ));
+        return Err(AppError::Authentication("Invalid authorization header format".to_string()));
     }
 
-    UserClaims::from_token(&auth_header[7..], secret)
-        .map_err(|e| AppError::Authentication(e.to_string()))
+    UserClaims::from_token(&auth_header[7..], secret).map_err(|e| AppError::Authentication(e.to_string()))
 }
 
 /// Parse JWT and ensure `token_version` matches the database (revoked sessions rejected).
 async fn extract_claims(parts: &Parts, state: &AppState) -> Result<UserClaims, AppError> {
     let claims = parse_bearer_token(parts, &state.config.users.jwt_secret)?;
-    let stored_version = state
-        .services
-        .users
-        .get_token_version(claims.user_id)
-        .await?;
+    let stored_version = state.services.users.get_token_version(claims.user_id).await?;
     claims.check_token_version(stored_version)?;
     Ok(claims)
 }
@@ -285,16 +239,11 @@ pub struct AuthenticatedUser(pub UserClaims);
 impl FromRequestParts<AppState> for AuthenticatedUser {
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let claims = extract_claims(parts, state).await?;
 
         if claims.is_password_change_scope() {
-            return Err(AppError::Authorization(
-                "Password change required before accessing this endpoint".to_string(),
-            ));
+            return Err(AppError::Authorization("Password change required before accessing this endpoint".to_string()));
         }
 
         Ok(AuthenticatedUser(claims))
@@ -310,16 +259,11 @@ pub struct PasswordChangeUser(pub UserClaims);
 impl FromRequestParts<AppState> for PasswordChangeUser {
     type Rejection = AppError;
 
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &AppState,
-    ) -> Result<Self, Self::Rejection> {
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let claims = extract_claims(parts, state).await?;
 
         if claims.scope.as_deref() != Some(SCOPE_CHANGE_PASSWORD) {
-            return Err(AppError::Authorization(
-                "This endpoint requires a password-change token".to_string(),
-            ));
+            return Err(AppError::Authorization("This endpoint requires a password-change token".to_string()));
         }
 
         Ok(PasswordChangeUser(claims))
@@ -344,14 +288,9 @@ mod api_json_tests {
         if let Some(ct) = content_type {
             req = req.header("content-type", ct);
         }
-        let response = app
-            .oneshot(req.body(Body::from(body.to_owned())).expect("request"))
-            .await
-            .expect("response");
+        let response = app.oneshot(req.body(Body::from(body.to_owned())).expect("request")).await.expect("response");
         let status = response.status().as_u16();
-        let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
-            .await
-            .expect("body");
+        let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024).await.expect("body");
         (status, serde_json::from_slice(&bytes).unwrap_or_default())
     }
 
@@ -368,10 +307,7 @@ mod api_json_tests {
         let (status, body) = answer(Some("application/json"), "{}").await;
         assert_eq!(status, 422);
         assert_eq!(body["code"], "invalid_body");
-        assert!(!body["message"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("line 1"));
+        assert!(!body["message"].as_str().unwrap_or_default().contains("line 1"));
     }
 
     #[tokio::test]

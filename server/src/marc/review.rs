@@ -40,10 +40,7 @@ pub fn searched_isbn(cql: &str) -> Option<String> {
         Some(quoted) => quoted.split('"').next()?,
         None => rest.split_whitespace().next()?,
     };
-    isbn::check(value)
-        .ok()
-        .flatten()
-        .map(|c| c.isbn.as_str().to_owned())
+    isbn::check(value).ok().flatten().map(|c| c.isbn.as_str().to_owned())
 }
 
 /// Pick the ISBN to keep: the searched one when the record carries it, otherwise the
@@ -64,11 +61,7 @@ pub fn pick_isbn(record: &MarcRecord, searched: Option<&str>) -> IsbnPick {
         }
     }
     let index = searched
-        .and_then(|s| {
-            found
-                .iter()
-                .position(|f| isbn::same_isbn(f.isbn.as_str(), s))
-        })
+        .and_then(|s| found.iter().position(|f| isbn::same_isbn(f.isbn.as_str(), s)))
         .or_else(|| found.iter().position(|f| f.check_digit_ok))
         .unwrap_or(0);
     if index < found.len() {
@@ -82,12 +75,7 @@ fn truncated(s: &str) -> String {
     s.chars().take(MAX_ECHOED_CHARS).collect()
 }
 
-fn warning(
-    field: &str,
-    code: &str,
-    message: impl Into<String>,
-    values: Vec<String>,
-) -> FieldWarning {
+fn warning(field: &str, code: &str, message: impl Into<String>, values: Vec<String>) -> FieldWarning {
     FieldWarning {
         field: field.to_owned(),
         code: code.to_owned(),
@@ -110,49 +98,24 @@ fn century_only(date: &str) -> Option<i32> {
     let t = date.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '?');
     let (century, rest) = t.split_at_checked(2)?;
     let unknown = matches!(rest, "--" | "uu" | "UU" | "??");
-    unknown
-        .then(|| century.parse::<i32>().ok())
-        .flatten()
-        .map(|c| c * 100)
+    unknown.then(|| century.parse::<i32>().ok()).flatten().map(|c| c * 100)
 }
 
 fn date_warning(date: Option<&str>, current_year: i32) -> Option<FieldWarning> {
     let field = "publicationDate";
     let Some(date) = date.map(str::trim).filter(|d| !d.is_empty()) else {
-        return Some(warning(
-            field,
-            "publication_date_missing",
-            "The record has no publication date.",
-            vec![],
-        ));
+        return Some(warning(field, "publication_date_missing", "The record has no publication date.", vec![]));
     };
     let year = first_year(date).or_else(|| century_only(date));
     match year {
         Some(y) if (EARLIEST_YEAR..=current_year + 1).contains(&y) => None,
-        _ => Some(warning(
-            field,
-            "publication_date_impossible",
-            "The publication date is not a plausible year.",
-            vec![truncated(date)],
-        )),
+        _ => Some(warning(field, "publication_date_impossible", "The publication date is not a plausible year.", vec![truncated(date)])),
     }
 }
 
 fn series_volume_warnings(biblio: &Biblio) -> Option<FieldWarning> {
-    let names: Vec<String> = biblio
-        .series
-        .iter()
-        .filter(|s| s.volume_number.is_none())
-        .filter_map(|s| s.name.as_deref().map(truncated))
-        .collect();
-    (!names.is_empty()).then(|| {
-        warning(
-            "series",
-            "series_volume_missing",
-            "The series has no volume number.",
-            names,
-        )
-    })
+    let names: Vec<String> = biblio.series.iter().filter(|s| s.volume_number.is_none()).filter_map(|s| s.name.as_deref().map(truncated)).collect();
+    (!names.is_empty()).then(|| warning("series", "series_volume_missing", "The series has no volume number.", names))
 }
 
 fn collection_volume_warnings(biblio: &Biblio) -> Option<FieldWarning> {
@@ -162,14 +125,7 @@ fn collection_volume_warnings(biblio: &Biblio) -> Option<FieldWarning> {
         .filter(|c| c.volume_number.is_none())
         .filter_map(|c| c.name.as_deref().map(truncated))
         .collect();
-    (!names.is_empty()).then(|| {
-        warning(
-            "collections",
-            "series_volume_missing",
-            "The collection has no volume number.",
-            names,
-        )
-    })
+    (!names.is_empty()).then(|| warning("collections", "series_volume_missing", "The collection has no volume number.", names))
 }
 
 /// Longest text the `biblios` table accepts per column (characters).
@@ -183,23 +139,14 @@ fn cut(value: &mut Option<String>, max: usize, field: &str) -> Option<FieldWarni
         return None;
     }
     *text = text.chars().take(max).collect();
-    Some(warning(
-        field,
-        "value_truncated",
-        format!("The value was too long and was cut to {max} characters."),
-        vec![],
-    ))
+    Some(warning(field, "value_truncated", format!("The value was too long and was cut to {max} characters."), vec![]))
 }
 
 /// Cut the values longer than their column so the import does not fail; one warning each.
 fn fit_columns(biblio: &mut Biblio) -> Vec<FieldWarning> {
     [
         cut(&mut biblio.title, TITLE_MAX_CHARS, "title"),
-        cut(
-            &mut biblio.publication_date,
-            PUBLICATION_DATE_MAX_CHARS,
-            "publicationDate",
-        ),
+        cut(&mut biblio.publication_date, PUBLICATION_DATE_MAX_CHARS, "publicationDate"),
         cut(&mut biblio.dewey, DEWEY_MAX_CHARS, "dewey"),
     ]
     .into_iter()
@@ -210,11 +157,7 @@ fn fit_columns(biblio: &mut Biblio) -> Vec<FieldWarning> {
 /// Biblio built from a Z39.50 record, with the fields to check.
 /// `searched` is the ISBN the librarian searched for, when the search was by ISBN.
 #[must_use]
-pub fn import_view(
-    record: MarcRecord,
-    searched: Option<&str>,
-    current_year: i32,
-) -> (Biblio, Vec<FieldWarning>) {
+pub fn import_view(record: MarcRecord, searched: Option<&str>, current_year: i32) -> (Biblio, Vec<FieldWarning>) {
     let pick = pick_isbn(&record, searched);
     let mut biblio = Biblio::from_marc(record.clone(), &pick);
     let truncated = fit_columns(&mut biblio);
@@ -226,12 +169,7 @@ pub fn import_view(
 /// Warnings for a record imported with `pick` as its ISBN, in priority order:
 /// ISBN, several titles, publication date, authors, language, series volume.
 #[must_use]
-pub fn review(
-    record: &MarcRecord,
-    biblio: &Biblio,
-    pick: &IsbnPick,
-    current_year: i32,
-) -> Vec<FieldWarning> {
+pub fn review(record: &MarcRecord, biblio: &Biblio, pick: &IsbnPick, current_year: i32) -> Vec<FieldWarning> {
     let mut out = Vec::new();
 
     if let Some(chosen) = pick.chosen.as_ref().filter(|c| !c.check_digit_ok) {
@@ -257,10 +195,7 @@ pub fn review(
             pick.unusable.iter().map(|v| truncated(v)).collect(),
         ));
     }
-    let whole_series = matches!(
-        record.leader.bibliographic_level,
-        BibliographicLevel::Collection
-    ) || pick.others.len() >= 2;
+    let whole_series = matches!(record.leader.bibliographic_level, BibliographicLevel::Collection) || pick.others.len() >= 2;
     if whole_series {
         out.push(warning(
             "title",
@@ -269,17 +204,8 @@ pub fn review(
             vec![],
         ));
     }
-    if let Some(title) = record
-        .description
-        .title
-        .as_ref()
-        .filter(|t| !t.parallel.is_empty())
-    {
-        let mut titles: Vec<String> = std::iter::once(&title.main)
-            .chain(&title.parallel)
-            .take(MAX_LISTED_TITLES)
-            .map(|t| truncated(t))
-            .collect();
+    if let Some(title) = record.description.title.as_ref().filter(|t| !t.parallel.is_empty()) {
+        let mut titles: Vec<String> = std::iter::once(&title.main).chain(&title.parallel).take(MAX_LISTED_TITLES).map(|t| truncated(t)).collect();
         titles.dedup();
         out.push(warning(
             "title",
@@ -288,28 +214,12 @@ pub fn review(
             titles,
         ));
     }
-    out.extend(date_warning(
-        biblio.publication_date.as_deref(),
-        current_year,
-    ));
+    out.extend(date_warning(biblio.publication_date.as_deref(), current_year));
     if biblio.authors.is_empty() {
-        out.push(warning(
-            "authors",
-            "authors_missing",
-            "The record has no author.",
-            vec![],
-        ));
+        out.push(warning("authors", "authors_missing", "The record has no author.", vec![]));
     }
-    if biblio
-        .lang
-        .is_none_or(|l| l == crate::models::Language::Unknown)
-    {
-        out.push(warning(
-            "lang",
-            "lang_missing",
-            "The record has no language.",
-            vec![],
-        ));
+    if biblio.lang.is_none_or(|l| l == crate::models::Language::Unknown) {
+        out.push(warning("lang", "lang_missing", "The record has no language.", vec![]));
     }
     out.extend(series_volume_warnings(biblio));
     out.extend(collection_volume_warnings(biblio));
@@ -319,10 +229,7 @@ pub fn review(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use z3950_rs::marc_rs::record::{
-        Agent, BibliographicLevel, Isbn as MarcIsbn, Language as MarcLanguage, Person, Publication,
-        SeriesStatement, Title,
-    };
+    use z3950_rs::marc_rs::record::{Agent, BibliographicLevel, Isbn as MarcIsbn, Language as MarcLanguage, Person, Publication, SeriesStatement, Title};
 
     const ISBNS: [&str; 9] = [
         "9782070408504",
@@ -379,14 +286,8 @@ mod tests {
 
     #[test]
     fn searched_isbn_is_read_from_the_cql_query() {
-        assert_eq!(
-            searched_isbn(r#"isbn="978-2-07-040850-4""#).as_deref(),
-            Some("9782070408504")
-        );
-        assert_eq!(
-            searched_isbn(r#"title = "x" AND ISBN = "2070408507""#).as_deref(),
-            Some("2070408507")
-        );
+        assert_eq!(searched_isbn(r#"isbn="978-2-07-040850-4""#).as_deref(), Some("9782070408504"));
+        assert_eq!(searched_isbn(r#"title = "x" AND ISBN = "2070408507""#).as_deref(), Some("2070408507"));
         assert_eq!(searched_isbn(r#"title = "isbn guide""#), None);
         assert_eq!(searched_isbn(r#"isbn="not an isbn""#), None);
         assert_eq!(searched_isbn(""), None);
@@ -395,20 +296,14 @@ mod tests {
     #[test]
     fn a_single_isbn_is_picked_as_is() {
         let pick = pick_isbn(&complete_record(&[ISBNS[0]]), None);
-        assert_eq!(
-            pick.chosen.map(|c| c.isbn.to_string()).as_deref(),
-            Some(ISBNS[0])
-        );
+        assert_eq!(pick.chosen.map(|c| c.isbn.to_string()).as_deref(), Some(ISBNS[0]));
         assert!(pick.others.is_empty() && pick.unusable.is_empty());
     }
 
     #[test]
     fn repeated_fields_keep_the_first_isbn_and_list_the_others() {
         let pick = pick_isbn(&complete_record(&ISBNS), None);
-        assert_eq!(
-            pick.chosen.as_ref().map(|c| c.isbn.as_str()),
-            Some(ISBNS[0])
-        );
+        assert_eq!(pick.chosen.as_ref().map(|c| c.isbn.as_str()), Some(ISBNS[0]));
         let others: Vec<&str> = pick.others.iter().map(Isbn::as_str).collect();
         assert_eq!(others, ISBNS[1..]);
     }
@@ -417,10 +312,7 @@ mod tests {
     fn the_117_character_field_is_split_not_stored_whole() {
         let glued = ISBNS.concat();
         let pick = pick_isbn(&complete_record(&[glued.as_str()]), None);
-        assert_eq!(
-            pick.chosen.as_ref().map(|c| c.isbn.as_str()),
-            Some(ISBNS[0])
-        );
+        assert_eq!(pick.chosen.as_ref().map(|c| c.isbn.as_str()), Some(ISBNS[0]));
         assert_eq!(pick.others.len(), 8);
     }
 
@@ -434,29 +326,20 @@ mod tests {
     #[test]
     fn the_searched_isbn_wins_even_when_it_is_not_first() {
         let pick = pick_isbn(&complete_record(&ISBNS), Some(ISBNS[4]));
-        assert_eq!(
-            pick.chosen.as_ref().map(|c| c.isbn.as_str()),
-            Some(ISBNS[4])
-        );
+        assert_eq!(pick.chosen.as_ref().map(|c| c.isbn.as_str()), Some(ISBNS[4]));
         assert_eq!(pick.others.len(), 8);
     }
 
     #[test]
     fn a_searched_isbn10_matches_the_isbn13_of_the_record() {
         let pick = pick_isbn(&complete_record(&[ISBNS[1], ISBNS[0]]), Some("2070408507"));
-        assert_eq!(
-            pick.chosen.as_ref().map(|c| c.isbn.as_str()),
-            Some(ISBNS[0])
-        );
+        assert_eq!(pick.chosen.as_ref().map(|c| c.isbn.as_str()), Some(ISBNS[0]));
     }
 
     #[test]
     fn a_valid_check_digit_is_preferred_over_a_wrong_first_one() {
         let pick = pick_isbn(&complete_record(&["9782070408505", ISBNS[0]]), None);
-        assert_eq!(
-            pick.chosen.as_ref().map(|c| c.isbn.as_str()),
-            Some(ISBNS[0])
-        );
+        assert_eq!(pick.chosen.as_ref().map(|c| c.isbn.as_str()), Some(ISBNS[0]));
         assert_eq!(pick.others.len(), 1);
     }
 
@@ -487,10 +370,7 @@ mod tests {
         let (biblio, warnings) = import_view(complete_record(&["12345"]), None, YEAR);
         assert!(biblio.isbn.is_none());
         assert!(biblio.title.as_deref().is_some_and(|t| !t.is_empty()));
-        let unusable = warnings
-            .iter()
-            .find(|w| w.code == "isbn_unusable")
-            .expect("isbn_unusable warning");
+        let unusable = warnings.iter().find(|w| w.code == "isbn_unusable").expect("isbn_unusable warning");
         assert_eq!(unusable.values, ["12345"]);
     }
 
@@ -541,10 +421,7 @@ mod tests {
     fn a_missing_date_is_flagged() {
         let mut record = complete_record(&[ISBNS[0]]);
         record.description.publication.clear();
-        assert_eq!(
-            codes(&warnings_for(record, None)),
-            ["publication_date_missing"]
-        );
+        assert_eq!(codes(&warnings_for(record, None)), ["publication_date_missing"]);
     }
 
     #[test]
@@ -564,15 +441,7 @@ mod tests {
             let mut record = complete_record(&[ISBNS[0]]);
             record.description.publication[0].date = Some(date.into());
             let w = warnings_for(record, None);
-            assert_eq!(
-                codes(&w),
-                if bad {
-                    vec!["publication_date_impossible"]
-                } else {
-                    vec![]
-                },
-                "{date}"
-            );
+            assert_eq!(codes(&w), if bad { vec!["publication_date_impossible"] } else { vec![] }, "{date}");
         }
     }
 
@@ -635,19 +504,9 @@ mod tests {
         });
         record.description.publication[0].date = Some("2019 ".repeat(10));
         let (biblio, warnings) = import_view(record, None, YEAR);
-        assert_eq!(
-            biblio.title.as_deref().map(|t| t.chars().count()),
-            Some(500)
-        );
-        assert!(biblio
-            .publication_date
-            .as_deref()
-            .is_some_and(|d| d.chars().count() <= 20));
-        let truncated: Vec<&str> = warnings
-            .iter()
-            .filter(|w| w.code == "value_truncated")
-            .map(|w| w.field.as_str())
-            .collect();
+        assert_eq!(biblio.title.as_deref().map(|t| t.chars().count()), Some(500));
+        assert!(biblio.publication_date.as_deref().is_some_and(|d| d.chars().count() <= 20));
+        let truncated: Vec<&str> = warnings.iter().filter(|w| w.code == "value_truncated").map(|w| w.field.as_str()).collect();
         assert_eq!(truncated, ["title", "publicationDate"]);
     }
 
@@ -681,14 +540,7 @@ mod tests {
         });
         assert_eq!(
             codes(&warnings_for(record, None)),
-            [
-                "isbn_several",
-                "title_several",
-                "publication_date_missing",
-                "authors_missing",
-                "lang_missing",
-                "series_volume_missing",
-            ]
+            ["isbn_several", "title_several", "publication_date_missing", "authors_missing", "lang_missing", "series_volume_missing",]
         );
     }
 }

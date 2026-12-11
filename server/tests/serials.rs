@@ -24,17 +24,13 @@ async fn seeded_frequencies_and_serials_rights() {
     let admin_token = fixtures::ensure_first_setup(&app).await;
     let (_, reader_token) = fixtures::create_reader(&app, &admin_token, "serialsreader").await;
 
-    let (status, _) = app
-        .get_json_with_auth("/api/v1/serials/frequencies", &reader_token)
-        .await;
+    let (status, _) = app.get_json_with_auth("/api/v1/serials/frequencies", &reader_token).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     let (status, _) = app.get_json("/api/v1/serials/frequencies").await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
-    let (status, body) = app
-        .get_json_with_auth("/api/v1/serials/frequencies?perPage=50", &admin_token)
-        .await;
+    let (status, body) = app.get_json_with_auth("/api/v1/serials/frequencies?perPage=50", &admin_token).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let monthly = frequency_by_description(&body, "1/month");
     assert_eq!(monthly["unit"], "month");
@@ -43,43 +39,24 @@ async fn seeded_frequencies_and_serials_rights() {
     let irregular = frequency_by_description(&body, "Irregular");
     assert!(irregular["unit"].is_null(), "{irregular}");
 
-    let (status, admin_type) = app
-        .get_json_with_auth("/api/v1/account-types/admin", &admin_token)
-        .await;
+    let (status, admin_type) = app.get_json_with_auth("/api/v1/account-types/admin", &admin_token).await;
     assert_eq!(status, StatusCode::OK, "{admin_type}");
     assert_eq!(admin_type["serialsRights"], "w");
 
-    let (status, librarian) = app
-        .get_json_with_auth("/api/v1/account-types/librarian", &admin_token)
-        .await;
+    let (status, librarian) = app.get_json_with_auth("/api/v1/account-types/librarian", &admin_token).await;
     assert_eq!(status, StatusCode::OK, "{librarian}");
     assert_eq!(librarian["serialsRights"], "w");
 
-    let (status, reader) = app
-        .get_json_with_auth("/api/v1/account-types/reader", &admin_token)
-        .await;
+    let (status, reader) = app.get_json_with_auth("/api/v1/account-types/reader", &admin_token).await;
     assert_eq!(status, StatusCode::OK, "{reader}");
     assert_eq!(reader["serialsRights"], "n");
 
-    let (status, patterns) = app
-        .get_json_with_auth(
-            "/api/v1/serials/numbering-patterns?perPage=50",
-            &admin_token,
-        )
-        .await;
+    let (status, patterns) = app.get_json_with_auth("/api/v1/serials/numbering-patterns?perPage=50", &admin_token).await;
     assert_eq!(status, StatusCode::OK, "{patterns}");
-    let formulas: Vec<&str> = patterns["patterns"]
-        .as_array()
-        .expect("patterns")
-        .iter()
-        .filter_map(|row| row["formula"].as_str())
-        .collect();
+    let formulas: Vec<&str> = patterns["patterns"].as_array().expect("patterns").iter().filter_map(|row| row["formula"].as_str()).collect();
     assert!(formulas.contains(&"n° {X}"), "{patterns}");
     assert!(formulas.contains(&"vol. {X}, n° {Y}"), "{patterns}");
-    assert!(
-        formulas.contains(&"n° {X}, {MonthName} {Year}"),
-        "{patterns}"
-    );
+    assert!(formulas.contains(&"n° {X}, {MonthName} {Year}"), "{patterns}");
 }
 
 #[tokio::test]
@@ -126,19 +103,8 @@ async fn read_right_can_preview_but_not_write_patterns() {
         .await;
     assert_eq!(status, StatusCode::CREATED, "{user}");
     let user_id = fixtures::json_id(&user["id"]);
-    app.state
-        .services
-        .users
-        .set_must_change_password(user_id, false)
-        .await
-        .expect("clear must_change_password");
-    let (status, session) = app
-        .post_json(
-            "/api/v1/auth/login",
-            &json!({ "username": login, "password": "readerpass1234" }),
-            None,
-        )
-        .await;
+    app.state.services.users.set_must_change_password(user_id, false).await.expect("clear must_change_password");
+    let (status, session) = app.post_json("/api/v1/auth/login", &json!({ "username": login, "password": "readerpass1234" }), None).await;
     assert_eq!(status, StatusCode::OK, "{session}");
     let token = session["token"].as_str().expect("token");
 
@@ -294,27 +260,12 @@ async fn frequency_and_pattern_crud_and_prediction() {
         .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{irregular}");
 
-    let (status, _) = app
-        .delete_with_auth(
-            &format!("/api/v1/serials/numbering-patterns/{pattern_id}"),
-            &admin_token,
-        )
-        .await;
+    let (status, _) = app.delete_with_auth(&format!("/api/v1/serials/numbering-patterns/{pattern_id}"), &admin_token).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
-    let (status, _) = app
-        .delete_with_auth(
-            &format!("/api/v1/serials/frequencies/{frequency_id}"),
-            &admin_token,
-        )
-        .await;
+    let (status, _) = app.delete_with_auth(&format!("/api/v1/serials/frequencies/{frequency_id}"), &admin_token).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
-    let (status, missing) = app
-        .get_json_with_auth(
-            &format!("/api/v1/serials/frequencies/{frequency_id}"),
-            &admin_token,
-        )
-        .await;
+    let (status, missing) = app.get_json_with_auth(&format!("/api/v1/serials/frequencies/{frequency_id}"), &admin_token).await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{missing}");
 }

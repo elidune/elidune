@@ -34,11 +34,9 @@ fn visible_to(payload: &SsePayload, claims: &UserClaims) -> bool {
     } else if payload.event.starts_with("hold.") || payload.event.starts_with("transit.") {
         claims.rights.holds_rights.rank() >= read
     } else {
-        return claims.rights.loans_rights.rank() >= read
-            && claims.rights.holds_rights.rank() >= read;
+        return claims.rights.loans_rights.rank() >= read && claims.rights.holds_rights.rank() >= read;
     };
-    let own = !payload.event.starts_with("transit.")
-        && payload.user_id.as_deref() == Some(claims.user_id.to_string().as_str());
+    let own = !payload.event.starts_with("transit.") && payload.user_id.as_deref() == Some(claims.user_id.to_string().as_str());
     staff || own
 }
 
@@ -64,20 +62,13 @@ fn visible_to(payload: &SsePayload, claims: &UserClaims) -> bool {
         (status = 401, description = "Not authenticated")
     )
 )]
-pub async fn sse_stream(
-    State(state): State<crate::AppState>,
-    AuthenticatedUser(claims): AuthenticatedUser,
-) -> impl IntoResponse {
+pub async fn sse_stream(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser) -> impl IntoResponse {
     let rx = state.event_bus.subscribe();
     let stream = BroadcastStream::new(rx).filter_map(move |msg| {
-        msg.ok()
-            .filter(|payload| visible_to(payload, &claims))
-            .map(|payload: SsePayload| {
-                let data = serde_json::to_string(&payload).unwrap_or_default();
-                Ok::<_, std::convert::Infallible>(
-                    Event::default().event(payload.event.clone()).data(data),
-                )
-            })
+        msg.ok().filter(|payload| visible_to(payload, &claims)).map(|payload: SsePayload| {
+            let data = serde_json::to_string(&payload).unwrap_or_default();
+            Ok::<_, std::convert::Infallible>(Event::default().event(payload.event.clone()).data(data))
+        })
     });
 
     Sse::new(stream).keep_alive(KeepAlive::default())

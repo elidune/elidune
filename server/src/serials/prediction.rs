@@ -6,9 +6,8 @@
 use chrono::{Datelike, Duration, NaiveDate};
 
 use crate::models::serial::{
-    CombinedIssue, CounterFormat, CounterInners, CounterRule, CounterValues, FrequencySpec,
-    FrequencyUnit, LengthKind, NumberingPatternSpec, PredictedIssue, PredictionState,
-    RecurringSkip, SerialLocale, SubscriptionLength,
+    CombinedIssue, CounterFormat, CounterInners, CounterRule, CounterValues, FrequencySpec, FrequencyUnit, LengthKind, NumberingPatternSpec, PredictedIssue, PredictionState, RecurringSkip,
+    SerialLocale, SubscriptionLength,
 };
 
 /// Hard cap so a preview cannot request an unbounded calendar.
@@ -86,10 +85,7 @@ impl PredictionError {
     /// well-formed requests the engine refuses. Everything else is a bad input.
     #[must_use]
     pub fn is_business_rule(&self) -> bool {
-        matches!(
-            self,
-            Self::IrregularFrequency | Self::LimitExceeded | Self::EmptyHorizon
-        )
+        matches!(self, Self::IrregularFrequency | Self::LimitExceeded | Self::EmptyHorizon)
     }
 }
 
@@ -118,9 +114,7 @@ pub struct PredictionOutput {
 }
 
 pub fn validate_frequency(spec: &FrequencySpec) -> Result<(), PredictionError> {
-    if !(1..=MAX_ISSUES_PER_UNIT).contains(&spec.issues_per_unit)
-        || !(1..=MAX_UNITS_PER_ISSUE).contains(&spec.units_per_issue)
-    {
+    if !(1..=MAX_ISSUES_PER_UNIT).contains(&spec.issues_per_unit) || !(1..=MAX_UNITS_PER_ISSUE).contains(&spec.units_per_issue) {
         return Err(PredictionError::InvalidFrequency);
     }
     Ok(())
@@ -156,11 +150,7 @@ pub fn predict(input: &PredictionInput) -> Result<PredictionOutput, PredictionEr
 
     // The window opens on this horizon's first slot, not on the original anchor.
     // A "12 more months" renewal at slot 13 must not inherit the first year's end.
-    let horizon_start = date_for_slot(
-        input.first_issue_date,
-        &input.frequency,
-        input.start_slot - 1,
-    )?;
+    let horizon_start = date_for_slot(input.first_issue_date, &input.frequency, input.start_slot - 1)?;
     let horizon_end = horizon_end(horizon_start, input.length)?;
     let skipped: std::collections::HashSet<u32> = input.irregularities.iter().copied().collect();
     let mut cursor = Cursors::from_input(input);
@@ -216,10 +206,7 @@ pub fn predict(input: &PredictionInput) -> Result<PredictionOutput, PredictionEr
     })
 }
 
-fn validate_skips(
-    recurring: &[RecurringSkip],
-    combined: &[CombinedIssue],
-) -> Result<(), PredictionError> {
+fn validate_skips(recurring: &[RecurringSkip], combined: &[CombinedIssue]) -> Result<(), PredictionError> {
     let mut published = std::collections::HashSet::new();
     let mut covered = std::collections::HashSet::new();
     for rule in combined {
@@ -259,38 +246,20 @@ fn validate_skips(
     Ok(())
 }
 
-fn slot_is_skipped(
-    slot: u32,
-    month: u8,
-    day: u8,
-    irregularities: &std::collections::HashSet<u32>,
-    input: &PredictionInput,
-) -> bool {
+fn slot_is_skipped(slot: u32, month: u8, day: u8, irregularities: &std::collections::HashSet<u32>, input: &PredictionInput) -> bool {
     if irregularities.contains(&slot) {
         return true;
     }
     // Yearly skips use the planned date. Slot numbers shift when the
     // subscription does not start in January, and again on the next horizon.
-    if input
-        .recurring_skips
-        .iter()
-        .any(|rule| rule.month == month && rule.day.is_none_or(|skipped_day| skipped_day == day))
-    {
+    if input.recurring_skips.iter().any(|rule| rule.month == month && rule.day.is_none_or(|skipped_day| skipped_day == day)) {
         return true;
     }
-    input.combined_issues.iter().any(|rule| {
-        rule.months
-            .iter()
-            .skip(1)
-            .any(|skipped_month| *skipped_month == month)
-    })
+    input.combined_issues.iter().any(|rule| rule.months.iter().skip(1).any(|skipped_month| *skipped_month == month))
 }
 
 fn combined_month_name(rules: &[CombinedIssue], month: u8) -> Option<&str> {
-    rules
-        .iter()
-        .find(|rule| rule.months.first() == Some(&month))
-        .map(|rule| rule.month_name.trim())
+    rules.iter().find(|rule| rule.months.first() == Some(&month)).map(|rule| rule.month_name.trim())
 }
 
 fn validate_counter(rule: &CounterRule, which: &'static str) -> Result<(), PredictionError> {
@@ -300,10 +269,7 @@ fn validate_counter(rule: &CounterRule, which: &'static str) -> Result<(), Predi
     if rule.when_more_than.is_some() != rule.set_back_to.is_some() {
         return Err(PredictionError::InvalidCounter(which));
     }
-    if rule
-        .zero_pad
-        .is_some_and(|width| width == 0 || width > MAX_ZERO_PAD)
-    {
+    if rule.zero_pad.is_some_and(|width| width == 0 || width > MAX_ZERO_PAD) {
         return Err(PredictionError::InvalidCounter(which));
     }
     Ok(())
@@ -318,26 +284,15 @@ fn validate_counter(rule: &CounterRule, which: &'static str) -> Result<(), Predi
 /// first slot, the subscription length measured from `first_issue_date`, and
 /// the day after `end_date` when that date is set. `already_emitted` counts
 /// issues already stored and only limits an `issues` length.
-pub fn horizon_length(
-    input: &PredictionInput,
-    already_emitted: u32,
-    end_date: Option<NaiveDate>,
-) -> Result<SubscriptionLength, PredictionError> {
+pub fn horizon_length(input: &PredictionInput, already_emitted: u32, end_date: Option<NaiveDate>) -> Result<SubscriptionLength, PredictionError> {
     if input.length.count == 0 || input.length.count > MAX_SUBSCRIPTION_LENGTH {
         return Err(PredictionError::InvalidLength);
     }
     if input.start_slot == 0 {
         return Err(PredictionError::InvalidStartSlot);
     }
-    let horizon_start = date_for_slot(
-        input.first_issue_date,
-        &input.frequency,
-        input.start_slot - 1,
-    )?;
-    let mut exclusive_end = add_months(
-        horizon_start,
-        i32::try_from(HORIZON_MONTHS).map_err(|_| PredictionError::DateOverflow)?,
-    )?;
+    let horizon_start = date_for_slot(input.first_issue_date, &input.frequency, input.start_slot - 1)?;
+    let mut exclusive_end = add_months(horizon_start, i32::try_from(HORIZON_MONTHS).map_err(|_| PredictionError::DateOverflow)?)?;
     match input.length.kind {
         LengthKind::Issues => {}
         LengthKind::Weeks => {
@@ -348,8 +303,7 @@ pub fn horizon_length(
             }
         }
         LengthKind::Months => {
-            let months =
-                i32::try_from(input.length.count).map_err(|_| PredictionError::DateOverflow)?;
+            let months = i32::try_from(input.length.count).map_err(|_| PredictionError::DateOverflow)?;
             let subscription_end = add_months(input.first_issue_date, months)?;
             if subscription_end < exclusive_end {
                 exclusive_end = subscription_end;
@@ -383,16 +337,10 @@ pub fn horizon_length(
     while low <= high {
         let mid = low + (high - low) / 2;
         let mut trial = input.clone();
-        trial.length = SubscriptionLength {
-            kind: LengthKind::Issues,
-            count: mid,
-        };
+        trial.length = SubscriptionLength { kind: LengthKind::Issues, count: mid };
         match predict(&trial) {
             Ok(output) => {
-                let inside = output
-                    .issues
-                    .last()
-                    .is_some_and(|issue| issue.planned_date < exclusive_end);
+                let inside = output.issues.last().is_some_and(|issue| issue.planned_date < exclusive_end);
                 if inside {
                     best = Some(mid);
                     low = mid.saturating_add(1);
@@ -412,19 +360,12 @@ pub fn horizon_length(
         }
     }
 
-    best.map(|count| SubscriptionLength {
-        kind: LengthKind::Issues,
-        count,
-    })
-    .ok_or(PredictionError::EmptyHorizon)
+    best.map(|count| SubscriptionLength { kind: LengthKind::Issues, count }).ok_or(PredictionError::EmptyHorizon)
 }
 
 /// Exclusive end of a weeks or months window. `start` is the planned date of
 /// this horizon's first slot, which is the anchor only when `start_slot` is 1.
-fn horizon_end(
-    start: NaiveDate,
-    length: SubscriptionLength,
-) -> Result<Option<NaiveDate>, PredictionError> {
+fn horizon_end(start: NaiveDate, length: SubscriptionLength) -> Result<Option<NaiveDate>, PredictionError> {
     match length.kind {
         LengthKind::Issues => Ok(None),
         LengthKind::Weeks => {
@@ -439,16 +380,10 @@ fn horizon_end(
 }
 
 /// Planned date of the 0-based publication slot.
-fn date_for_slot(
-    first: NaiveDate,
-    frequency: &FrequencySpec,
-    slot_index: u32,
-) -> Result<NaiveDate, PredictionError> {
+fn date_for_slot(first: NaiveDate, frequency: &FrequencySpec, slot_index: u32) -> Result<NaiveDate, PredictionError> {
     let unit = frequency.unit.ok_or(PredictionError::IrregularFrequency)?;
-    let issues =
-        u32::try_from(frequency.issues_per_unit).map_err(|_| PredictionError::InvalidFrequency)?;
-    let units =
-        u32::try_from(frequency.units_per_issue).map_err(|_| PredictionError::InvalidFrequency)?;
+    let issues = u32::try_from(frequency.issues_per_unit).map_err(|_| PredictionError::InvalidFrequency)?;
+    let units = u32::try_from(frequency.units_per_issue).map_err(|_| PredictionError::InvalidFrequency)?;
     if issues == 0 {
         return Err(PredictionError::InvalidFrequency);
     }
@@ -466,23 +401,15 @@ fn date_for_slot(
         }
         FrequencyUnit::Month | FrequencyUnit::Year => {
             let months_per_unit: i32 = if unit == FrequencyUnit::Year { 12 } else { 1 };
-            let months_per_cycle = i32::try_from(units)
-                .ok()
-                .and_then(|units| units.checked_mul(months_per_unit))
-                .ok_or(PredictionError::DateOverflow)?;
+            let months_per_cycle = i32::try_from(units).ok().and_then(|units| units.checked_mul(months_per_unit)).ok_or(PredictionError::DateOverflow)?;
             let cycle_i = i32::try_from(cycle).map_err(|_| PredictionError::DateOverflow)?;
-            let cycle_months = cycle_i
-                .checked_mul(months_per_cycle)
-                .ok_or(PredictionError::DateOverflow)?;
+            let cycle_months = cycle_i.checked_mul(months_per_cycle).ok_or(PredictionError::DateOverflow)?;
             let cycle_start = add_months(first, cycle_months)?;
             if slot == 0 {
                 return Ok(cycle_start);
             }
             let cycle_end = add_months(first, cycle_months + months_per_cycle)?;
-            let span = cycle_end
-                .signed_duration_since(cycle_start)
-                .num_days()
-                .max(0);
+            let span = cycle_end.signed_duration_since(cycle_start).num_days().max(0);
             let offset = i64::from(slot) * span / i64::from(issues);
             add_days(cycle_start, offset)
         }
@@ -490,20 +417,14 @@ fn date_for_slot(
 }
 
 fn add_days(date: NaiveDate, days: i64) -> Result<NaiveDate, PredictionError> {
-    date.checked_add_signed(Duration::days(days))
-        .ok_or(PredictionError::DateOverflow)
+    date.checked_add_signed(Duration::days(days)).ok_or(PredictionError::DateOverflow)
 }
 
 /// Add calendar months from `date`, clamping the day to the target month.
 fn add_months(date: NaiveDate, months: i32) -> Result<NaiveDate, PredictionError> {
     let month0 = i32::try_from(date.month0()).map_err(|_| PredictionError::DateOverflow)?;
-    let total = month0
-        .checked_add(months)
-        .ok_or(PredictionError::DateOverflow)?;
-    let year = date
-        .year()
-        .checked_add(total.div_euclid(12))
-        .ok_or(PredictionError::DateOverflow)?;
+    let total = month0.checked_add(months).ok_or(PredictionError::DateOverflow)?;
+    let year = date.year().checked_add(total.div_euclid(12)).ok_or(PredictionError::DateOverflow)?;
     let month = u32::try_from(total.rem_euclid(12)).map_err(|_| PredictionError::DateOverflow)? + 1;
     let last = last_day(year, month)?;
     let day = date.day().min(last);
@@ -517,9 +438,7 @@ fn last_day(year: i32, month: u32) -> Result<u32, PredictionError> {
     } else {
         NaiveDate::from_ymd_opt(year, month + 1, 1)
     };
-    next.and_then(|day| day.pred_opt())
-        .map(|day| day.day())
-        .ok_or(PredictionError::DateOverflow)
+    next.and_then(|day| day.pred_opt()).map(|day| day.day()).ok_or(PredictionError::DateOverflow)
 }
 
 #[derive(Clone, Copy)]
@@ -580,27 +499,18 @@ impl Cursors {
     }
 }
 
-fn advance_counter(
-    cursor: CounterCursor,
-    rule: &CounterRule,
-    which: &'static str,
-) -> Result<CounterCursor, PredictionError> {
+fn advance_counter(cursor: CounterCursor, rule: &CounterRule, which: &'static str) -> Result<CounterCursor, PredictionError> {
     if rule.every == 0 {
         return Err(PredictionError::InvalidCounter(which));
     }
     let inner = cursor.inner.saturating_add(1);
     if inner < rule.every {
-        return Ok(CounterCursor {
-            value: cursor.value,
-            inner,
-        });
+        return Ok(CounterCursor { value: cursor.value, inner });
     }
     let previous = cursor.value;
     let mut value = previous.saturating_add(rule.add);
     if let Some(limit) = rule.when_more_than {
-        let reset = rule
-            .set_back_to
-            .ok_or(PredictionError::InvalidCounter(which))?;
+        let reset = rule.set_back_to.ok_or(PredictionError::InvalidCounter(which))?;
         // Cross the limit once. A set-back above the limit (3 → 100) keeps
         // counting; a set-back at or below it starts the next cycle (12 → 1).
         if previous <= limit && value > limit {
@@ -610,18 +520,12 @@ fn advance_counter(
     Ok(CounterCursor { value, inner: 0 })
 }
 
-fn render_label(
-    pattern: &NumberingPatternSpec,
-    date: NaiveDate,
-    values: CounterValues,
-    month_name_override: Option<&str>,
-) -> String {
+fn render_label(pattern: &NumberingPatternSpec, date: NaiveDate, values: CounterValues, month_name_override: Option<&str>) -> String {
     let mut label = pattern.formula.clone();
     label = label.replace("{X}", &render_counter(values.x, &pattern.x, pattern.locale));
     label = label.replace("{Y}", &render_counter(values.y, &pattern.y, pattern.locale));
     label = label.replace("{Z}", &render_counter(values.z, &pattern.z, pattern.locale));
-    let month_label = month_name_override
-        .unwrap_or_else(|| month_name(date.month(), pattern.locale).unwrap_or(""));
+    let month_label = month_name_override.unwrap_or_else(|| month_name(date.month(), pattern.locale).unwrap_or(""));
     label = label.replace("{MonthName}", month_label);
     label = label.replace("{DayName}", day_name_from_date(date, pattern.locale));
     label = label.replace("{Year}", &date.year().to_string());
@@ -636,15 +540,9 @@ fn render_counter(value: i32, rule: &CounterRule, locale: SerialLocale) -> Strin
             Some(width) if value >= 0 => format!("{value:0width$}", width = usize::from(width)),
             _ => value.to_string(),
         },
-        CounterFormat::DayName => {
-            named(value, day_names(locale)).unwrap_or_else(|| value.to_string())
-        }
-        CounterFormat::MonthName => month_name(u32::try_from(value).unwrap_or(0), locale)
-            .map(str::to_string)
-            .unwrap_or_else(|| value.to_string()),
-        CounterFormat::Season => {
-            named(value, season_names(locale)).unwrap_or_else(|| value.to_string())
-        }
+        CounterFormat::DayName => named(value, day_names(locale)).unwrap_or_else(|| value.to_string()),
+        CounterFormat::MonthName => month_name(u32::try_from(value).unwrap_or(0), locale).map(str::to_string).unwrap_or_else(|| value.to_string()),
+        CounterFormat::Season => named(value, season_names(locale)).unwrap_or_else(|| value.to_string()),
     }
 }
 
@@ -655,34 +553,8 @@ fn named(value: i32, names: &'static [&'static str]) -> Option<String> {
 
 fn month_name(month: u32, locale: SerialLocale) -> Option<&'static str> {
     let names: &[&str] = match locale {
-        SerialLocale::Fr => &[
-            "janvier",
-            "février",
-            "mars",
-            "avril",
-            "mai",
-            "juin",
-            "juillet",
-            "août",
-            "septembre",
-            "octobre",
-            "novembre",
-            "décembre",
-        ],
-        SerialLocale::En => &[
-            "January",
-            "February",
-            "March",
-            "April",
-            "May",
-            "June",
-            "July",
-            "August",
-            "September",
-            "October",
-            "November",
-            "December",
-        ],
+        SerialLocale::Fr => &["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+        SerialLocale::En => &["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     };
     let index = usize::try_from(month.checked_sub(1)?).ok()?;
     names.get(index).copied()
@@ -690,18 +562,8 @@ fn month_name(month: u32, locale: SerialLocale) -> Option<&'static str> {
 
 fn day_names(locale: SerialLocale) -> &'static [&'static str] {
     match locale {
-        SerialLocale::Fr => &[
-            "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
-        ],
-        SerialLocale::En => &[
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday",
-            "Saturday",
-            "Sunday",
-        ],
+        SerialLocale::Fr => &["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
+        SerialLocale::En => &["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
     }
 }
 
@@ -743,11 +605,7 @@ mod tests {
     }
 
     fn counter(add: i32, every: u32) -> CounterRule {
-        CounterRule {
-            add,
-            every,
-            ..CounterRule::default()
-        }
+        CounterRule { add, every, ..CounterRule::default() }
     }
 
     fn numbering(formula: &str) -> NumberingPatternSpec {
@@ -771,10 +629,7 @@ mod tests {
             pattern,
             starting: CounterValues { x: 1, y: 1, z: 1 },
             inner: CounterInners::default(),
-            length: SubscriptionLength {
-                kind: LengthKind::Issues,
-                count: 1,
-            },
+            length: SubscriptionLength { kind: LengthKind::Issues, count: 1 },
             start_slot: 1,
             irregularities: Vec::new(),
             recurring_skips: Vec::new(),
@@ -788,19 +643,8 @@ mod tests {
         input.starting.x = 412;
         input.length.count = 3;
         let out = run(input);
-        let labels: Vec<&str> = out
-            .issues
-            .iter()
-            .map(|issue| issue.display_label.as_str())
-            .collect();
-        assert_eq!(
-            labels,
-            vec![
-                "n° 412, mars 2026",
-                "n° 413, avril 2026",
-                "n° 414, mai 2026",
-            ]
-        );
+        let labels: Vec<&str> = out.issues.iter().map(|issue| issue.display_label.as_str()).collect();
+        assert_eq!(labels, vec!["n° 412, mars 2026", "n° 413, avril 2026", "n° 414, mai 2026",]);
     }
 
     #[test]
@@ -821,10 +665,7 @@ mod tests {
         input.length.count = 4;
         let out = run(input);
         assert_eq!(
-            out.issues
-                .iter()
-                .map(|issue| (issue.planned_date, issue.display_label.as_str()))
-                .collect::<Vec<_>>(),
+            out.issues.iter().map(|issue| (issue.planned_date, issue.display_label.as_str())).collect::<Vec<_>>(),
             vec![
                 (date(2026, 11, 15), "novembre 2026"),
                 (date(2026, 12, 15), "décembre 2026"),
@@ -836,20 +677,8 @@ mod tests {
         let mut clamped = base(monthly(), numbering("{Day}"));
         clamped.first_issue_date = date(2026, 1, 31);
         clamped.length.count = 4;
-        let days: Vec<NaiveDate> = run(clamped)
-            .issues
-            .into_iter()
-            .map(|issue| issue.planned_date)
-            .collect();
-        assert_eq!(
-            days,
-            vec![
-                date(2026, 1, 31),
-                date(2026, 2, 28),
-                date(2026, 3, 31),
-                date(2026, 4, 30),
-            ]
-        );
+        let days: Vec<NaiveDate> = run(clamped).issues.into_iter().map(|issue| issue.planned_date).collect();
+        assert_eq!(days, vec![date(2026, 1, 31), date(2026, 2, 28), date(2026, 3, 31), date(2026, 4, 30),]);
     }
 
     #[test]
@@ -882,20 +711,8 @@ mod tests {
         );
         three_week.first_issue_date = date(2026, 1, 5);
         three_week.length.count = 4;
-        let dates: Vec<_> = run(three_week)
-            .issues
-            .into_iter()
-            .map(|issue| issue.planned_date)
-            .collect();
-        assert_eq!(
-            dates,
-            vec![
-                date(2026, 1, 5),
-                date(2026, 1, 7),
-                date(2026, 1, 9),
-                date(2026, 1, 12),
-            ]
-        );
+        let dates: Vec<_> = run(three_week).issues.into_iter().map(|issue| issue.planned_date).collect();
+        assert_eq!(dates, vec![date(2026, 1, 5), date(2026, 1, 7), date(2026, 1, 9), date(2026, 1, 12),]);
 
         let mut twice_a_day = base(
             FrequencySpec {
@@ -907,20 +724,8 @@ mod tests {
         );
         twice_a_day.first_issue_date = date(2026, 1, 1);
         twice_a_day.length.count = 4;
-        let dates: Vec<_> = run(twice_a_day)
-            .issues
-            .into_iter()
-            .map(|issue| issue.planned_date)
-            .collect();
-        assert_eq!(
-            dates,
-            vec![
-                date(2026, 1, 1),
-                date(2026, 1, 1),
-                date(2026, 1, 2),
-                date(2026, 1, 2),
-            ]
-        );
+        let dates: Vec<_> = run(twice_a_day).issues.into_iter().map(|issue| issue.planned_date).collect();
+        assert_eq!(dates, vec![date(2026, 1, 1), date(2026, 1, 1), date(2026, 1, 2), date(2026, 1, 2),]);
 
         let mut twice_a_month = base(
             FrequencySpec {
@@ -932,15 +737,8 @@ mod tests {
         );
         twice_a_month.first_issue_date = date(2026, 1, 1);
         twice_a_month.length.count = 3;
-        let dates: Vec<_> = run(twice_a_month)
-            .issues
-            .into_iter()
-            .map(|issue| issue.planned_date)
-            .collect();
-        assert_eq!(
-            dates,
-            vec![date(2026, 1, 1), date(2026, 1, 16), date(2026, 2, 1)]
-        );
+        let dates: Vec<_> = run(twice_a_month).issues.into_iter().map(|issue| issue.planned_date).collect();
+        assert_eq!(dates, vec![date(2026, 1, 1), date(2026, 1, 16), date(2026, 2, 1)]);
     }
 
     #[test]
@@ -967,11 +765,7 @@ mod tests {
         renumber.x.set_back_to = Some(100);
         let mut input = base(weekly(), renumber);
         input.length.count = 5;
-        let labels: Vec<_> = run(input)
-            .issues
-            .into_iter()
-            .map(|issue| issue.display_label)
-            .collect();
+        let labels: Vec<_> = run(input).issues.into_iter().map(|issue| issue.display_label).collect();
         assert_eq!(labels, vec!["1", "2", "3", "100", "101"]);
     }
 
@@ -1002,15 +796,8 @@ mod tests {
         input.irregularities = vec![2, 3, 2];
         let out = run(input);
         assert_eq!(
-            out.issues
-                .iter()
-                .map(|issue| (issue.slot, issue.planned_date, issue.x))
-                .collect::<Vec<_>>(),
-            vec![
-                (1, date(2026, 1, 5), 5),
-                (4, date(2026, 1, 26), 6),
-                (5, date(2026, 2, 2), 7),
-            ]
+            out.issues.iter().map(|issue| (issue.slot, issue.planned_date, issue.x)).collect::<Vec<_>>(),
+            vec![(1, date(2026, 1, 5), 5), (4, date(2026, 1, 26), 6), (5, date(2026, 2, 2), 7),]
         );
     }
 
@@ -1018,23 +805,13 @@ mod tests {
     fn week_and_month_lengths_stop_before_the_exclusive_end() {
         let mut weeks = base(weekly(), numbering("{X}"));
         weeks.first_issue_date = date(2026, 1, 5);
-        weeks.length = SubscriptionLength {
-            kind: LengthKind::Weeks,
-            count: 2,
-        };
-        let dates: Vec<_> = run(weeks)
-            .issues
-            .into_iter()
-            .map(|issue| issue.planned_date)
-            .collect();
+        weeks.length = SubscriptionLength { kind: LengthKind::Weeks, count: 2 };
+        let dates: Vec<_> = run(weeks).issues.into_iter().map(|issue| issue.planned_date).collect();
         assert_eq!(dates, vec![date(2026, 1, 5), date(2026, 1, 12)]);
 
         let mut months = base(monthly(), numbering("{X}"));
         months.first_issue_date = date(2026, 1, 15);
-        months.length = SubscriptionLength {
-            kind: LengthKind::Months,
-            count: 12,
-        };
+        months.length = SubscriptionLength { kind: LengthKind::Months, count: 12 };
         assert_eq!(run(months).issues.len(), 12);
     }
 
@@ -1046,15 +823,8 @@ mod tests {
         pattern.x.set_back_to = Some(1);
         let mut input = base(monthly(), pattern);
         input.length.count = 5;
-        let labels: Vec<_> = run(input)
-            .issues
-            .into_iter()
-            .map(|issue| issue.display_label)
-            .collect();
-        assert_eq!(
-            labels,
-            vec!["hiver", "printemps", "été", "automne", "hiver"]
-        );
+        let labels: Vec<_> = run(input).issues.into_iter().map(|issue| issue.display_label).collect();
+        assert_eq!(labels, vec!["hiver", "printemps", "été", "automne", "hiver"]);
 
         let mut odd = numbering("{X}");
         odd.x.format = CounterFormat::DayName;
@@ -1082,15 +852,8 @@ mod tests {
         );
         fortnight.first_issue_date = date(2026, 1, 5);
         fortnight.length.count = 3;
-        let dates: Vec<_> = run(fortnight)
-            .issues
-            .into_iter()
-            .map(|issue| issue.planned_date)
-            .collect();
-        assert_eq!(
-            dates,
-            vec![date(2026, 1, 5), date(2026, 1, 19), date(2026, 2, 2)]
-        );
+        let dates: Vec<_> = run(fortnight).issues.into_iter().map(|issue| issue.planned_date).collect();
+        assert_eq!(dates, vec![date(2026, 1, 5), date(2026, 1, 19), date(2026, 2, 2)]);
     }
 
     #[test]
@@ -1104,10 +867,7 @@ mod tests {
             numbering("{X}"),
         );
         irregular.length.count = 2;
-        assert_eq!(
-            predict(&irregular).unwrap_err(),
-            PredictionError::IrregularFrequency
-        );
+        assert_eq!(predict(&irregular).unwrap_err(), PredictionError::IrregularFrequency);
 
         let mut zero = base(weekly(), numbering("{X}"));
         zero.length.count = 0;
@@ -1125,10 +885,7 @@ mod tests {
             },
             numbering("{X}"),
         );
-        daily.length = SubscriptionLength {
-            kind: LengthKind::Months,
-            count: 24,
-        };
+        daily.length = SubscriptionLength { kind: LengthKind::Months, count: 24 };
         assert_eq!(predict(&daily).unwrap_err(), PredictionError::LimitExceeded);
 
         let mut bad_counter = numbering("{X}");
@@ -1140,17 +897,11 @@ mod tests {
 
         let mut zero_slot = base(weekly(), numbering("{X}"));
         zero_slot.irregularities = vec![0];
-        assert_eq!(
-            predict(&zero_slot).unwrap_err(),
-            PredictionError::IrregularityOrdinal
-        );
+        assert_eq!(predict(&zero_slot).unwrap_err(), PredictionError::IrregularityOrdinal);
 
         let mut zero_start = base(weekly(), numbering("{X}"));
         zero_start.start_slot = 0;
-        assert_eq!(
-            predict(&zero_start).unwrap_err(),
-            PredictionError::InvalidStartSlot
-        );
+        assert_eq!(predict(&zero_start).unwrap_err(), PredictionError::InvalidStartSlot);
     }
 
     #[test]
@@ -1168,10 +919,7 @@ mod tests {
             numbering("{X}"),
         );
         twice_a_month.first_issue_date = date(2026, 1, 1);
-        assert_horizons_match_lengths(
-            twice_a_month.clone(),
-            &[LengthKind::Issues, LengthKind::Months],
-        );
+        assert_horizons_match_lengths(twice_a_month.clone(), &[LengthKind::Issues, LengthKind::Months]);
         let full = {
             let mut once = twice_a_month.clone();
             once.length.count = 12;
@@ -1183,46 +931,27 @@ mod tests {
         let mut skipped_august_slot = base(monthly(), numbering("{X}"));
         skipped_august_slot.first_issue_date = date(2026, 1, 1);
         skipped_august_slot.irregularities = vec![8];
-        assert_horizons_match_lengths(
-            skipped_august_slot,
-            &[LengthKind::Issues, LengthKind::Months],
-        );
+        assert_horizons_match_lengths(skipped_august_slot, &[LengthKind::Issues, LengthKind::Months]);
 
         let mut recurring = base(monthly(), numbering("{MonthName}"));
         recurring.first_issue_date = date(2026, 1, 15);
-        recurring.recurring_skips = vec![RecurringSkip {
-            month: 8,
-            day: None,
-        }];
+        recurring.recurring_skips = vec![RecurringSkip { month: 8, day: None }];
         assert_horizons_match_lengths(recurring, &[LengthKind::Issues, LengthKind::Months]);
 
         // October start: August is not slot 8, and it falls in the second horizon.
         let mut from_october = base(monthly(), numbering("{MonthName}"));
         from_october.first_issue_date = date(2026, 10, 1);
-        from_october.recurring_skips = vec![RecurringSkip {
-            month: 8,
-            day: None,
-        }];
-        assert_horizons_match_lengths(
-            from_october.clone(),
-            &[LengthKind::Issues, LengthKind::Months],
-        );
+        from_october.recurring_skips = vec![RecurringSkip { month: 8, day: None }];
+        assert_horizons_match_lengths(from_october.clone(), &[LengthKind::Issues, LengthKind::Months]);
 
         let mut weekly_run = base(weekly(), numbering("{X}"));
         weekly_run.first_issue_date = date(2026, 1, 5);
-        assert_horizons_match_lengths(
-            weekly_run,
-            &[LengthKind::Issues, LengthKind::Weeks, LengthKind::Months],
-        );
+        assert_horizons_match_lengths(weekly_run, &[LengthKind::Issues, LengthKind::Weeks, LengthKind::Months]);
         let mut issues_year = from_october.clone();
         issues_year.length.kind = LengthKind::Issues;
         issues_year.length.count = 12;
         let issued = run(issues_year);
-        let dates: Vec<_> = issued
-            .issues
-            .iter()
-            .map(|issue| issue.planned_date)
-            .collect();
+        let dates: Vec<_> = issued.issues.iter().map(|issue| issue.planned_date).collect();
         assert!(dates.contains(&date(2027, 5, 1)));
         assert!(!dates.contains(&date(2027, 8, 1)));
         assert!(dates.iter().all(|planned| planned.month() != 8));
@@ -1230,16 +959,10 @@ mod tests {
         let mut renewal = base(monthly(), numbering("{Day}"));
         renewal.first_issue_date = date(2026, 1, 31);
         renewal.start_slot = 13;
-        renewal.length = SubscriptionLength {
-            kind: LengthKind::Months,
-            count: 12,
-        };
+        renewal.length = SubscriptionLength { kind: LengthKind::Months, count: 12 };
         let renewed = run(renewal);
         assert_eq!(renewed.issues[0].planned_date, date(2027, 1, 31));
-        assert_eq!(
-            renewed.issues.last().expect("last issue").planned_date,
-            date(2027, 12, 31)
-        );
+        assert_eq!(renewed.issues.last().expect("last issue").planned_date, date(2027, 12, 31));
 
         let mut blocked = base(
             FrequencySpec {
@@ -1250,18 +973,9 @@ mod tests {
             numbering("{Day}"),
         );
         blocked.first_issue_date = date(2026, 8, 1);
-        blocked.length = SubscriptionLength {
-            kind: LengthKind::Weeks,
-            count: 1,
-        };
-        blocked.recurring_skips = vec![RecurringSkip {
-            month: 8,
-            day: None,
-        }];
-        assert_eq!(
-            predict(&blocked).unwrap_err(),
-            PredictionError::EmptyHorizon
-        );
+        blocked.length = SubscriptionLength { kind: LengthKind::Weeks, count: 1 };
+        blocked.recurring_skips = vec![RecurringSkip { month: 8, day: None }];
+        assert_eq!(predict(&blocked).unwrap_err(), PredictionError::EmptyHorizon);
     }
 
     #[test]
@@ -1277,19 +991,13 @@ mod tests {
         );
         input.first_issue_date = date(2026, 1, 1);
         input.start_slot = 6_000;
-        input.length = SubscriptionLength {
-            kind: LengthKind::Weeks,
-            count: 2,
-        };
+        input.length = SubscriptionLength { kind: LengthKind::Weeks, count: 2 };
         let out = run(input);
         assert_eq!(out.issues.len(), 14);
         assert_eq!(out.issues[0].slot, 6_000);
         assert_eq!(out.issues[0].planned_date, anchor);
         assert_eq!(out.issues[13].slot, 6_013);
-        assert_eq!(
-            out.issues[13].planned_date,
-            anchor + chrono::Duration::days(13)
-        );
+        assert_eq!(out.issues[13].planned_date, anchor + chrono::Duration::days(13));
         assert_eq!(out.next_state.next_slot, 6_014);
     }
 
@@ -1297,19 +1005,9 @@ mod tests {
     fn yearly_skips_cover_ten_and_eleven_issues_and_a_double_issue() {
         let mut eleven = base(monthly(), numbering("{MonthName}"));
         eleven.first_issue_date = date(2026, 1, 15);
-        eleven.length = SubscriptionLength {
-            kind: LengthKind::Months,
-            count: 12,
-        };
-        eleven.recurring_skips = vec![RecurringSkip {
-            month: 8,
-            day: None,
-        }];
-        let dates: Vec<_> = run(eleven.clone())
-            .issues
-            .into_iter()
-            .map(|issue| issue.planned_date)
-            .collect();
+        eleven.length = SubscriptionLength { kind: LengthKind::Months, count: 12 };
+        eleven.recurring_skips = vec![RecurringSkip { month: 8, day: None }];
+        let dates: Vec<_> = run(eleven.clone()).issues.into_iter().map(|issue| issue.planned_date).collect();
         assert_eq!(dates.len(), 11);
         assert_eq!(dates[6], date(2026, 7, 15));
         assert_eq!(dates[7], date(2026, 9, 15));
@@ -1318,27 +1016,12 @@ mod tests {
         eleven.length.count = 24;
         let second_year = run(eleven);
         assert_eq!(second_year.issues.len(), 22);
-        assert!(second_year
-            .issues
-            .iter()
-            .all(|issue| issue.planned_date.month() != 8));
+        assert!(second_year.issues.iter().all(|issue| issue.planned_date.month() != 8));
 
         let mut ten = base(monthly(), numbering("{X}"));
         ten.first_issue_date = date(2026, 1, 1);
-        ten.length = SubscriptionLength {
-            kind: LengthKind::Months,
-            count: 12,
-        };
-        ten.recurring_skips = vec![
-            RecurringSkip {
-                month: 7,
-                day: None,
-            },
-            RecurringSkip {
-                month: 8,
-                day: None,
-            },
-        ];
+        ten.length = SubscriptionLength { kind: LengthKind::Months, count: 12 };
+        ten.recurring_skips = vec![RecurringSkip { month: 7, day: None }, RecurringSkip { month: 8, day: None }];
         let summer = run(ten);
         assert_eq!(summer.issues.len(), 10);
         assert!(summer.issues.iter().all(|issue| {
@@ -1348,20 +1031,14 @@ mod tests {
 
         let mut combined = base(monthly(), numbering("n° {X}, {MonthName} {Year}"));
         combined.first_issue_date = date(2026, 1, 1);
-        combined.length = SubscriptionLength {
-            kind: LengthKind::Months,
-            count: 24,
-        };
+        combined.length = SubscriptionLength { kind: LengthKind::Months, count: 24 };
         combined.combined_issues = vec![CombinedIssue {
             months: vec![7, 8],
             month_name: "juillet-août".into(),
         }];
         let out = run(combined);
         assert_eq!(out.issues.len(), 22);
-        assert!(out
-            .issues
-            .iter()
-            .all(|issue| issue.planned_date.month() != 8));
+        assert!(out.issues.iter().all(|issue| issue.planned_date.month() != 8));
         assert_eq!(out.issues[6].display_label, "n° 7, juillet-août 2026");
         assert_eq!(out.issues[6].planned_date, date(2026, 7, 1));
         assert_eq!(out.issues[7].display_label, "n° 8, septembre 2026");
@@ -1376,19 +1053,9 @@ mod tests {
             numbering("{Day}"),
         );
         christmas.first_issue_date = date(2026, 12, 1);
-        christmas.length = SubscriptionLength {
-            kind: LengthKind::Months,
-            count: 1,
-        };
-        christmas.recurring_skips = vec![RecurringSkip {
-            month: 12,
-            day: Some(25),
-        }];
-        let days: Vec<_> = run(christmas)
-            .issues
-            .into_iter()
-            .map(|issue| issue.planned_date)
-            .collect();
+        christmas.length = SubscriptionLength { kind: LengthKind::Months, count: 1 };
+        christmas.recurring_skips = vec![RecurringSkip { month: 12, day: Some(25) }];
+        let days: Vec<_> = run(christmas).issues.into_iter().map(|issue| issue.planned_date).collect();
         assert_eq!(days.len(), 30);
         assert!(!days.contains(&date(2026, 12, 25)));
         assert!(days.contains(&date(2026, 12, 24)));
@@ -1423,20 +1090,8 @@ mod tests {
             z: first.next_state.inner_z,
         };
         let second = run(second_input);
-        let combined: Vec<_> = first
-            .issues
-            .iter()
-            .chain(second.issues.iter())
-            .map(issue_fingerprint)
-            .collect();
-        assert_eq!(
-            combined,
-            full.issues
-                .iter()
-                .map(issue_fingerprint)
-                .collect::<Vec<_>>(),
-            "{kind:?}"
-        );
+        let combined: Vec<_> = first.issues.iter().chain(second.issues.iter()).map(issue_fingerprint).collect();
+        assert_eq!(combined, full.issues.iter().map(issue_fingerprint).collect::<Vec<_>>(), "{kind:?}");
         assert_eq!(second.next_state, full.next_state, "{kind:?}");
     }
 
@@ -1445,14 +1100,8 @@ mod tests {
         let mut input = base(monthly(), numbering("n° {X}"));
         input.first_issue_date = date(2026, 1, 31);
         input.starting.x = 412;
-        input.length = SubscriptionLength {
-            kind: LengthKind::Months,
-            count: 24,
-        };
-        input.recurring_skips = vec![RecurringSkip {
-            month: 8,
-            day: None,
-        }];
+        input.length = SubscriptionLength { kind: LengthKind::Months, count: 24 };
+        input.recurring_skips = vec![RecurringSkip { month: 8, day: None }];
         let full = run(input.clone());
 
         let first_len = horizon_length(&input, 0, None).expect("first horizon");
@@ -1473,24 +1122,12 @@ mod tests {
             y: first.next_state.inner_y,
             z: first.next_state.inner_z,
         };
-        let second_len =
-            horizon_length(&second_input, first.issues.len() as u32, None).expect("second horizon");
+        let second_len = horizon_length(&second_input, first.issues.len() as u32, None).expect("second horizon");
         second_input.length = second_len;
         let second = run(second_input);
 
-        let combined: Vec<_> = first
-            .issues
-            .iter()
-            .chain(second.issues.iter())
-            .map(issue_fingerprint)
-            .collect();
-        assert_eq!(
-            combined,
-            full.issues
-                .iter()
-                .map(issue_fingerprint)
-                .collect::<Vec<_>>()
-        );
+        let combined: Vec<_> = first.issues.iter().chain(second.issues.iter()).map(issue_fingerprint).collect();
+        assert_eq!(combined, full.issues.iter().map(issue_fingerprint).collect::<Vec<_>>());
         let slots: Vec<u32> = combined.iter().map(|issue| issue.0).collect();
         let unique = slots.iter().collect::<std::collections::HashSet<_>>();
         assert_eq!(unique.len(), slots.len());
@@ -1508,20 +1145,10 @@ mod tests {
             y: second.next_state.inner_y,
             z: second.next_state.inner_z,
         };
-        assert_eq!(
-            horizon_length(&third, combined.len() as u32, None),
-            Err(PredictionError::EmptyHorizon)
-        );
+        assert_eq!(horizon_length(&third, combined.len() as u32, None), Err(PredictionError::EmptyHorizon));
     }
 
     fn issue_fingerprint(issue: &PredictedIssue) -> (u32, NaiveDate, String, i32, i32, i32) {
-        (
-            issue.slot,
-            issue.planned_date,
-            issue.display_label.clone(),
-            issue.x,
-            issue.y,
-            issue.z,
-        )
+        (issue.slot, issue.planned_date, issue.display_label.clone(), issue.x, issue.y, issue.z)
     }
 }

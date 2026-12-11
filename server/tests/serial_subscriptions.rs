@@ -8,33 +8,21 @@ use common::TestApp;
 use serde_json::{json, Value};
 
 fn by_field<'a>(rows: &'a [Value], field: &str, expected: &str) -> &'a Value {
-    rows.iter()
-        .find(|row| row[field] == expected)
-        .unwrap_or_else(|| panic!("missing {field} {expected}"))
+    rows.iter().find(|row| row[field] == expected).unwrap_or_else(|| panic!("missing {field} {expected}"))
 }
 
 async fn frequency_id(app: &TestApp, token: &str, description: &str) -> String {
-    let (status, body) = app
-        .get_json_with_auth("/api/v1/serials/frequencies?perPage=50", token)
-        .await;
+    let (status, body) = app.get_json_with_auth("/api/v1/serials/frequencies?perPage=50", token).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let rows = body["frequencies"].as_array().expect("frequencies");
-    by_field(rows, "description", description)["id"]
-        .as_str()
-        .expect("frequency id")
-        .to_string()
+    by_field(rows, "description", description)["id"].as_str().expect("frequency id").to_string()
 }
 
 async fn pattern_id(app: &TestApp, token: &str, formula: &str) -> String {
-    let (status, body) = app
-        .get_json_with_auth("/api/v1/serials/numbering-patterns?perPage=50", token)
-        .await;
+    let (status, body) = app.get_json_with_auth("/api/v1/serials/numbering-patterns?perPage=50", token).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let rows = body["patterns"].as_array().expect("patterns");
-    by_field(rows, "formula", formula)["id"]
-        .as_str()
-        .expect("pattern id")
-        .to_string()
+    by_field(rows, "formula", formula)["id"].as_str().expect("pattern id").to_string()
 }
 
 fn id_string(body: &Value) -> String {
@@ -46,11 +34,7 @@ fn id_string(body: &Value) -> String {
 
 async fn create_site_id(app: &TestApp, token: &str) -> String {
     let (status, body) = app
-        .post_json(
-            "/api/v1/sites",
-            &json!({ "name": format!("Serials site {}", fixtures::unique_suffix()) }),
-            Some(token),
-        )
+        .post_json("/api/v1/sites", &json!({ "name": format!("Serials site {}", fixtures::unique_suffix()) }), Some(token))
         .await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
     id_string(&body["id"])
@@ -107,14 +91,7 @@ async fn create_periodical(app: &TestApp, token: &str, title: &str, issn: &str) 
     id_string(&body["biblio"]["id"])
 }
 
-fn subscription_body(
-    biblio_id: &str,
-    site_id: &str,
-    vendor_id: Option<&str>,
-    fund_id: Option<&str>,
-    frequency_id: &str,
-    pattern_id: &str,
-) -> Value {
+fn subscription_body(biblio_id: &str, site_id: &str, vendor_id: Option<&str>, fund_id: Option<&str>, frequency_id: &str, pattern_id: &str) -> Value {
     let mut body = json!({
         "biblioId": biblio_id,
         "siteId": site_id,
@@ -165,9 +142,7 @@ async fn serial_subscription_crud_search_and_rights() {
 
     let (status, _) = app.get_json("/api/v1/serials/subscriptions").await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
-    let (status, _) = app
-        .get_json_with_auth("/api/v1/serials/subscriptions", &reader)
-        .await;
+    let (status, _) = app.get_json_with_auth("/api/v1/serials/subscriptions", &reader).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     let code = format!("ssub{}", fixtures::unique_token());
@@ -206,19 +181,8 @@ async fn serial_subscription_crud_search_and_rights() {
         .await;
     assert_eq!(status, StatusCode::CREATED, "{user}");
     let user_id = fixtures::json_id(&user["id"]);
-    app.state
-        .services
-        .users
-        .set_must_change_password(user_id, false)
-        .await
-        .expect("clear must_change_password");
-    let (status, session) = app
-        .post_json(
-            "/api/v1/auth/login",
-            &json!({ "username": login, "password": "readerpass1234" }),
-            None,
-        )
-        .await;
+    app.state.services.users.set_must_change_password(user_id, false).await.expect("clear must_change_password");
+    let (status, session) = app.post_json("/api/v1/auth/login", &json!({ "username": login, "password": "readerpass1234" }), None).await;
     assert_eq!(status, StatusCode::OK, "{session}");
     let read_token = session["token"].as_str().expect("token").to_string();
 
@@ -250,25 +214,13 @@ async fn serial_subscription_crud_search_and_rights() {
     let printed_id = id_string(&printed["biblio"]["id"]);
 
     let readable = subscription_body(&biblio_id, &site_id, None, None, &monthly, &pattern);
-    let (status, denied) = app
-        .post_json("/api/v1/serials/subscriptions", &readable, Some(&reader))
-        .await;
+    let (status, denied) = app.post_json("/api/v1/serials/subscriptions", &readable, Some(&reader)).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{denied}");
-    let (status, denied) = app
-        .post_json(
-            "/api/v1/serials/subscriptions",
-            &readable,
-            Some(&read_token),
-        )
-        .await;
+    let (status, denied) = app.post_json("/api/v1/serials/subscriptions", &readable, Some(&read_token)).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{denied}");
 
     let (status, not_periodical) = app
-        .post_json(
-            "/api/v1/serials/subscriptions",
-            &subscription_body(&printed_id, &site_id, None, None, &monthly, &pattern),
-            Some(&admin),
-        )
+        .post_json("/api/v1/serials/subscriptions", &subscription_body(&printed_id, &site_id, None, None, &monthly, &pattern), Some(&admin))
         .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{not_periodical}");
 
@@ -281,17 +233,8 @@ async fn serial_subscription_crud_search_and_rights() {
         .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{irregular_body}");
 
-    let payload = subscription_body(
-        &biblio_id,
-        &site_id,
-        Some(&vendor_id),
-        Some(&fund_id),
-        &monthly,
-        &pattern,
-    );
-    let (status, created) = app
-        .post_json("/api/v1/serials/subscriptions", &payload, Some(&admin))
-        .await;
+    let payload = subscription_body(&biblio_id, &site_id, Some(&vendor_id), Some(&fund_id), &monthly, &pattern);
+    let (status, created) = app.post_json("/api/v1/serials/subscriptions", &payload, Some(&admin)).await;
     assert_eq!(status, StatusCode::CREATED, "{created}");
     assert!(created["graceDays"].is_null(), "{created}");
     assert_eq!(created["effectiveGraceDays"], 15, "{created}");
@@ -306,76 +249,33 @@ async fn serial_subscription_crud_search_and_rights() {
     assert_eq!(created["biblioTitle"], title);
     assert_eq!(created["itemCount"], 0);
     assert!(created["latestItemId"].is_null(), "{created}");
-    assert!(
-        created["issns"]
-            .as_array()
-            .expect("issns")
-            .iter()
-            .any(|value| value == issn),
-        "{created}"
-    );
+    assert!(created["issns"].as_array().expect("issns").iter().any(|value| value == issn), "{created}");
     let issues = created["issues"].as_array().expect("first horizon");
     assert!(!issues.is_empty(), "{created}");
     assert!(issues.iter().all(|issue| issue["status"] == "expected"));
-    assert!(issues
-        .iter()
-        .all(|issue| !issue["displayLabel"].as_str().unwrap_or("").is_empty()));
+    assert!(issues.iter().all(|issue| !issue["displayLabel"].as_str().unwrap_or("").is_empty()));
     let id = created["id"].as_str().expect("id");
 
-    let (status, listed_ok) = app
-        .get_json_with_auth("/api/v1/serials/subscriptions", &read_token)
-        .await;
+    let (status, listed_ok) = app.get_json_with_auth("/api/v1/serials/subscriptions", &read_token).await;
     assert_eq!(status, StatusCode::OK, "{listed_ok}");
 
-    let (status, by_title) = app
-        .get_json_with_auth(&format!("/api/v1/serials/subscriptions?q={suffix}"), &admin)
-        .await;
+    let (status, by_title) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions?q={suffix}"), &admin).await;
     assert_eq!(status, StatusCode::OK, "{by_title}");
-    assert!(by_title["subscriptions"]
-        .as_array()
-        .expect("rows")
-        .iter()
-        .any(|row| row["id"] == id));
+    assert!(by_title["subscriptions"].as_array().expect("rows").iter().any(|row| row["id"] == id));
 
-    let (status, by_issn) = app
-        .get_json_with_auth(&format!("/api/v1/serials/subscriptions?q={issn}"), &admin)
-        .await;
+    let (status, by_issn) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions?q={issn}"), &admin).await;
     assert_eq!(status, StatusCode::OK, "{by_issn}");
-    assert!(by_issn["subscriptions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|row| row["id"] == id));
+    assert!(by_issn["subscriptions"].as_array().unwrap().iter().any(|row| row["id"] == id));
 
-    let (status, by_site) = app
-        .get_json_with_auth(
-            &format!("/api/v1/serials/subscriptions?siteId={site_id}&status=active"),
-            &admin,
-        )
-        .await;
+    let (status, by_site) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions?siteId={site_id}&status=active"), &admin).await;
     assert_eq!(status, StatusCode::OK, "{by_site}");
-    assert!(by_site["subscriptions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|row| row["siteId"] == site_id && row["status"] == "active"));
+    assert!(by_site["subscriptions"].as_array().unwrap().iter().all(|row| row["siteId"] == site_id && row["status"] == "active"));
 
-    let (status, by_vendor) = app
-        .get_json_with_auth(
-            &format!("/api/v1/serials/subscriptions?vendorId={vendor_id}"),
-            &admin,
-        )
-        .await;
+    let (status, by_vendor) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions?vendorId={vendor_id}"), &admin).await;
     assert_eq!(status, StatusCode::OK, "{by_vendor}");
-    assert!(by_vendor["subscriptions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .any(|row| row["id"] == id && row["vendorId"] == vendor_id));
+    assert!(by_vendor["subscriptions"].as_array().unwrap().iter().any(|row| row["id"] == id && row["vendorId"] == vendor_id));
 
-    let (status, duplicate) = app
-        .post_json("/api/v1/serials/subscriptions", &payload, Some(&admin))
-        .await;
+    let (status, duplicate) = app.post_json("/api/v1/serials/subscriptions", &payload, Some(&admin)).await;
     assert_eq!(status, StatusCode::CONFLICT, "{duplicate}");
 
     let (status, other) = app
@@ -391,13 +291,7 @@ async fn serial_subscription_crud_search_and_rights() {
     let mut updated = created.clone();
     updated["location"] = json!("Closed stacks");
     updated["callNumber"] = json!("PER 412 BIS");
-    let (status, saved) = app
-        .put_json(
-            &format!("/api/v1/serials/subscriptions/{id}"),
-            &updated,
-            Some(&admin),
-        )
-        .await;
+    let (status, saved) = app.put_json(&format!("/api/v1/serials/subscriptions/{id}"), &updated, Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{saved}");
     assert_eq!(saved["location"], "Closed stacks");
     assert_eq!(saved["callNumber"], "PER 412 BIS");
@@ -405,86 +299,41 @@ async fn serial_subscription_crud_search_and_rights() {
 
     let mut retarget = saved.clone();
     retarget["frequencyId"] = json!(frequency_id(&app, &admin, "1/week").await);
-    let (status, rejected) = app
-        .put_json(
-            &format!("/api/v1/serials/subscriptions/{id}"),
-            &retarget,
-            Some(&admin),
-        )
-        .await;
+    let (status, rejected) = app.put_json(&format!("/api/v1/serials/subscriptions/{id}"), &retarget, Some(&admin)).await;
     assert_eq!(status, StatusCode::CONFLICT, "{rejected}");
 
     let mut suspended = saved.clone();
     suspended["status"] = json!("suspended");
-    let (status, suspended_body) = app
-        .put_json(
-            &format!("/api/v1/serials/subscriptions/{id}"),
-            &suspended,
-            Some(&admin),
-        )
-        .await;
+    let (status, suspended_body) = app.put_json(&format!("/api/v1/serials/subscriptions/{id}"), &suspended, Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{suspended_body}");
     assert_eq!(suspended_body["status"], "suspended");
     assert_eq!(suspended_body["nextSlot"], saved["nextSlot"]);
 
-    let (status, generate_while_paused) = app
-        .post_json(
-            &format!("/api/v1/serials/subscriptions/{id}/generate"),
-            &json!({}),
-            Some(&admin),
-        )
-        .await;
-    assert_eq!(
-        status,
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "{generate_while_paused}"
-    );
+    let (status, generate_while_paused) = app.post_json(&format!("/api/v1/serials/subscriptions/{id}/generate"), &json!({}), Some(&admin)).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{generate_while_paused}");
 
     let mut resumed = suspended_body.clone();
     resumed["status"] = json!("active");
-    let (status, resumed_body) = app
-        .put_json(
-            &format!("/api/v1/serials/subscriptions/{id}"),
-            &resumed,
-            Some(&admin),
-        )
-        .await;
+    let (status, resumed_body) = app.put_json(&format!("/api/v1/serials/subscriptions/{id}"), &resumed, Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{resumed_body}");
     assert_eq!(resumed_body["status"], "active");
     assert_eq!(resumed_body["nextSlot"], saved["nextSlot"]);
 
     let mut closed = resumed_body.clone();
     closed["status"] = json!("closed");
-    let (status, closed_body) = app
-        .put_json(
-            &format!("/api/v1/serials/subscriptions/{id}"),
-            &closed,
-            Some(&admin),
-        )
-        .await;
+    let (status, closed_body) = app.put_json(&format!("/api/v1/serials/subscriptions/{id}"), &closed, Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{closed_body}");
     assert_eq!(closed_body["status"], "closed");
 
-    let (status, reopened_slot) = app
-        .post_json("/api/v1/serials/subscriptions", &payload, Some(&admin))
-        .await;
+    let (status, reopened_slot) = app.post_json("/api/v1/serials/subscriptions", &payload, Some(&admin)).await;
     assert_eq!(status, StatusCode::CREATED, "{reopened_slot}");
 
-    let (status, _) = app
-        .delete_with_auth(&format!("/api/v1/serials/subscriptions/{id}"), &admin)
-        .await;
+    let (status, _) = app.delete_with_auth(&format!("/api/v1/serials/subscriptions/{id}"), &admin).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
-    let (status, _) = app
-        .delete_with_auth(&format!("/api/v1/serials/subscriptions/{other_id}"), &admin)
-        .await;
+    let (status, _) = app.delete_with_auth(&format!("/api/v1/serials/subscriptions/{other_id}"), &admin).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     let reopened_id = reopened_slot["id"].as_str().expect("reopened");
-    let (status, _) = app
-        .delete_with_auth(
-            &format!("/api/v1/serials/subscriptions/{reopened_id}"),
-            &admin,
-        )
-        .await;
+    let (status, _) = app.delete_with_auth(&format!("/api/v1/serials/subscriptions/{reopened_id}"), &admin).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 }
 
@@ -498,13 +347,7 @@ async fn two_generated_horizons_match_one_prediction_without_duplicates() {
     let pattern = pattern_id(&app, &admin, "n° {X}").await;
     let site_id = create_site_id(&app, &admin).await;
     let suffix = fixtures::unique_suffix();
-    let biblio_id = create_periodical(
-        &app,
-        &admin,
-        &format!("Revue deux horizons {suffix}"),
-        &format!("{:08}", suffix % 100_000_000),
-    )
-    .await;
+    let biblio_id = create_periodical(&app, &admin, &format!("Revue deux horizons {suffix}"), &format!("{:08}", suffix % 100_000_000)).await;
 
     let (status, preview) = app
         .post_json(
@@ -545,32 +388,15 @@ async fn two_generated_horizons_match_one_prediction_without_duplicates() {
     let first_issues = created["issues"].as_array().expect("first horizon");
     assert!(!first_issues.is_empty(), "{created}");
 
-    let (status, generated) = app
-        .post_json(
-            &format!("/api/v1/serials/subscriptions/{id}/generate"),
-            &json!({}),
-            Some(&admin),
-        )
-        .await;
+    let (status, generated) = app.post_json(&format!("/api/v1/serials/subscriptions/{id}/generate"), &json!({}), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{generated}");
     let second_issues = generated["issues"].as_array().expect("second horizon");
     assert!(!second_issues.is_empty(), "{generated}");
 
-    let (status, exhausted) = app
-        .post_json(
-            &format!("/api/v1/serials/subscriptions/{id}/generate"),
-            &json!({}),
-            Some(&admin),
-        )
-        .await;
+    let (status, exhausted) = app.post_json(&format!("/api/v1/serials/subscriptions/{id}/generate"), &json!({}), Some(&admin)).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{exhausted}");
 
-    let (status, stored) = app
-        .get_json_with_auth(
-            &format!("/api/v1/serials/subscriptions/{id}/issues"),
-            &admin,
-        )
-        .await;
+    let (status, stored) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions/{id}/issues"), &admin).await;
     assert_eq!(status, StatusCode::OK, "{stored}");
     let stored = stored.as_array().expect("issue list");
     let preview_issues = preview["issues"].as_array().expect("preview issues");
@@ -584,22 +410,12 @@ async fn two_generated_horizons_match_one_prediction_without_duplicates() {
     let unique = slots.iter().collect::<std::collections::HashSet<_>>();
     assert_eq!(unique.len(), slots.len(), "duplicate slots: {slots:?}");
 
-    let first_slots: std::collections::HashSet<u64> = first_issues
-        .iter()
-        .map(|issue| issue["slot"].as_u64().unwrap())
-        .collect();
-    assert!(second_issues
-        .iter()
-        .all(|issue| { !first_slots.contains(&issue["slot"].as_u64().unwrap()) }));
-    assert_eq!(
-        generated["subscription"]["nextSlot"],
-        preview["nextState"]["nextSlot"]
-    );
+    let first_slots: std::collections::HashSet<u64> = first_issues.iter().map(|issue| issue["slot"].as_u64().unwrap()).collect();
+    assert!(second_issues.iter().all(|issue| { !first_slots.contains(&issue["slot"].as_u64().unwrap()) }));
+    assert_eq!(generated["subscription"]["nextSlot"], preview["nextState"]["nextSlot"]);
     assert_eq!(generated["subscription"]["x"], preview["nextState"]["x"]);
 
-    let (status, _) = app
-        .delete_with_auth(&format!("/api/v1/serials/subscriptions/{id}"), &admin)
-        .await;
+    let (status, _) = app.delete_with_auth(&format!("/api/v1/serials/subscriptions/{id}"), &admin).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 }
 
@@ -613,13 +429,7 @@ async fn supplement_with_null_slot_and_sequence_does_not_shift_predicted_issues(
     let pattern = pattern_id(&app, &admin, "n° {X}").await;
     let site_id = create_site_id(&app, &admin).await;
     let suffix = fixtures::unique_suffix();
-    let biblio_id = create_periodical(
-        &app,
-        &admin,
-        &format!("Revue hors-série {suffix}"),
-        &format!("{:08}", suffix % 100_000_000),
-    )
-    .await;
+    let biblio_id = create_periodical(&app, &admin, &format!("Revue hors-série {suffix}"), &format!("{:08}", suffix % 100_000_000)).await;
 
     let (status, preview) = app
         .post_json(
@@ -659,12 +469,7 @@ async fn supplement_with_null_slot_and_sequence_does_not_shift_predicted_issues(
     let id = created["id"].as_str().expect("id");
     let subscription_id: i64 = id.parse().expect("subscription id");
     let next_slot_before = created["nextSlot"].clone();
-    let first_fp: Vec<_> = created["issues"]
-        .as_array()
-        .expect("first horizon")
-        .iter()
-        .map(issue_fingerprint)
-        .collect();
+    let first_fp: Vec<_> = created["issues"].as_array().expect("first horizon").iter().map(issue_fingerprint).collect();
 
     let pool = app.state.services.repository.pool();
     let supplement_id = (suffix % 1_000_000_000_000) as i64;
@@ -690,10 +495,7 @@ async fn supplement_with_null_slot_and_sequence_does_not_shift_predicted_issues(
     .bind(subscription_id)
     .execute(pool)
     .await;
-    assert!(
-        regular_without_slot.is_err(),
-        "a regular issue needs a publication slot"
-    );
+    assert!(regular_without_slot.is_err(), "a regular issue needs a publication slot");
     let regular_without_sequence = sqlx::query(
         "INSERT INTO serial_issues ( \
             id, serial_subscription_id, planned_date, display_label, sequence, slot, \
@@ -704,84 +506,43 @@ async fn supplement_with_null_slot_and_sequence_does_not_shift_predicted_issues(
     .bind(subscription_id)
     .execute(pool)
     .await;
-    assert!(
-        regular_without_sequence.is_err(),
-        "a regular issue needs a sequence"
-    );
+    assert!(regular_without_sequence.is_err(), "a regular issue needs a sequence");
 
-    let (status, after_insert) = app
-        .get_json_with_auth(&format!("/api/v1/serials/subscriptions/{id}"), &admin)
-        .await;
+    let (status, after_insert) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions/{id}"), &admin).await;
     assert_eq!(status, StatusCode::OK, "{after_insert}");
     assert_eq!(after_insert["nextSlot"], next_slot_before);
 
-    let (status, generated) = app
-        .post_json(
-            &format!("/api/v1/serials/subscriptions/{id}/generate"),
-            &json!({}),
-            Some(&admin),
-        )
-        .await;
-    assert_eq!(
-        status,
-        StatusCode::OK,
-        "null sequence supplement must not conflict with the next horizon: {generated}"
-    );
+    let (status, generated) = app.post_json(&format!("/api/v1/serials/subscriptions/{id}/generate"), &json!({}), Some(&admin)).await;
+    assert_eq!(status, StatusCode::OK, "null sequence supplement must not conflict with the next horizon: {generated}");
     assert!(generated["issues"]
         .as_array()
         .expect("new issues")
         .iter()
-        .all(|issue| {
-            issue["supplement"] == false && issue["slot"].is_u64() && issue["sequence"].is_u64()
-        }));
+        .all(|issue| { issue["supplement"] == false && issue["slot"].is_u64() && issue["sequence"].is_u64() }));
 
-    let (status, stored) = app
-        .get_json_with_auth(
-            &format!("/api/v1/serials/subscriptions/{id}/issues"),
-            &admin,
-        )
-        .await;
+    let (status, stored) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions/{id}/issues"), &admin).await;
     assert_eq!(status, StatusCode::OK, "{stored}");
     let stored = stored.as_array().expect("issues");
-    let supplements: Vec<_> = stored
-        .iter()
-        .filter(|issue| issue["supplement"] == true)
-        .collect();
+    let supplements: Vec<_> = stored.iter().filter(|issue| issue["supplement"] == true).collect();
     assert_eq!(supplements.len(), 1);
     assert!(supplements[0]["slot"].is_null(), "{supplements:?}");
     assert!(supplements[0]["sequence"].is_null(), "{supplements:?}");
     assert_eq!(supplements[0]["displayLabel"], "hors-série");
 
-    let regular: Vec<_> = stored
-        .iter()
-        .filter(|issue| issue["supplement"] == false)
-        .collect();
+    let regular: Vec<_> = stored.iter().filter(|issue| issue["supplement"] == false).collect();
     let regular_fp: Vec<_> = regular.iter().copied().map(issue_fingerprint).collect();
-    let preview_fp: Vec<_> = preview["issues"]
-        .as_array()
-        .expect("preview")
-        .iter()
-        .map(issue_fingerprint)
-        .collect();
+    let preview_fp: Vec<_> = preview["issues"].as_array().expect("preview").iter().map(issue_fingerprint).collect();
     assert_eq!(regular_fp, preview_fp);
     assert_eq!(regular_fp[..first_fp.len()], first_fp[..]);
     let slots: Vec<u64> = regular_fp.iter().map(|issue| issue.0).collect();
-    assert_eq!(
-        slots.iter().collect::<std::collections::HashSet<_>>().len(),
-        slots.len()
-    );
-    assert_eq!(
-        generated["subscription"]["nextSlot"],
-        preview["nextState"]["nextSlot"]
-    );
+    assert_eq!(slots.iter().collect::<std::collections::HashSet<_>>().len(), slots.len());
+    assert_eq!(generated["subscription"]["nextSlot"], preview["nextState"]["nextSlot"]);
 
     sqlx::query("DELETE FROM serial_issues WHERE id = $1")
         .bind(supplement_id)
         .execute(pool)
         .await
         .expect("remove supplement");
-    let (status, _) = app
-        .delete_with_auth(&format!("/api/v1/serials/subscriptions/{id}"), &admin)
-        .await;
+    let (status, _) = app.delete_with_auth(&format!("/api/v1/serials/subscriptions/{id}"), &admin).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 }

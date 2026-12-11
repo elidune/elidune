@@ -73,18 +73,11 @@ impl MigrationCorrectionsFile {
     }
 }
 
-pub fn generate_corrections(
-    biblios: Vec<PeriodicBiblioRow>,
-    items_by_biblio: HashMap<i64, Vec<ItemRow>>,
-) -> MigrationCorrectionsFile {
+pub fn generate_corrections(biblios: Vec<PeriodicBiblioRow>, items_by_biblio: HashMap<i64, Vec<ItemRow>>) -> MigrationCorrectionsFile {
     let empty = MigrationOverrides::default();
     let raw_plan = build_plan(biblios, items_by_biblio, &empty);
 
-    let sizes: HashMap<String, usize> = raw_plan
-        .clusters
-        .iter()
-        .map(|c| (c.cluster_key.clone(), c.members.len()))
-        .collect();
+    let sizes: HashMap<String, usize> = raw_plan.clusters.iter().map(|c| (c.cluster_key.clone(), c.members.len())).collect();
     let suggestions = suggest_cluster_merges(&sizes, 0.90);
 
     let clusters = raw_plan
@@ -116,13 +109,9 @@ pub fn generate_corrections(
 
 pub fn load_corrections_file(path: &std::path::Path) -> Result<MigrationCorrectionsFile, String> {
     let raw = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
-    let file: MigrationCorrectionsFile =
-        serde_json::from_str(&raw).map_err(|err| format!("invalid corrections JSON: {err}"))?;
+    let file: MigrationCorrectionsFile = serde_json::from_str(&raw).map_err(|err| format!("invalid corrections JSON: {err}"))?;
     if file.version != CORRECTIONS_VERSION {
-        return Err(format!(
-            "unsupported corrections version {} (expected {CORRECTIONS_VERSION})",
-            file.version
-        ));
+        return Err(format!("unsupported corrections version {} (expected {CORRECTIONS_VERSION})", file.version));
     }
     Ok(file)
 }

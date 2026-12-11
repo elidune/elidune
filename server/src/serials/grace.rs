@@ -15,8 +15,7 @@ pub fn default_grace_days(frequency: &FrequencySpec) -> Option<u32> {
     if frequency.issues_per_unit < 1 || frequency.units_per_issue < 1 {
         return None;
     }
-    let (numerator, denominator) =
-        interval_days(unit, frequency.issues_per_unit, frequency.units_per_issue)?;
+    let (numerator, denominator) = interval_days(unit, frequency.issues_per_unit, frequency.units_per_issue)?;
     Some(grace_for_interval(numerator, denominator))
 }
 
@@ -86,11 +85,7 @@ mod tests {
             (None, 1, 1, None),
         ];
         for (unit, issues, units, expected) in cases {
-            assert_eq!(
-                default_grace_days(&frequency(unit, issues, units)),
-                expected,
-                "{issues}/{units} {unit:?}"
-            );
+            assert_eq!(default_grace_days(&frequency(unit, issues, units)), expected, "{issues}/{units} {unit:?}");
         }
     }
 }

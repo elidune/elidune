@@ -6,15 +6,10 @@ use regex::Regex;
 use std::collections::HashMap;
 use unicode_normalization::UnicodeNormalization;
 
-static RE_HS: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)hors[\s-]*s[ée]rie|h\.\s*s\.|\bhs\b|n[°o]?\s*sp[ée]cial|\bsp[ée]cial\b")
-        .expect("hs regex")
-});
-static RE_EXPLICIT_ISSUE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\bn[°o\.]?\s*(\d+)\b|\bno\.?\s*(\d+)\b").expect("issue regex"));
+static RE_HS: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)hors[\s-]*s[ée]rie|h\.\s*s\.|\bhs\b|n[°o]?\s*sp[ée]cial|\bsp[ée]cial\b").expect("hs regex"));
+static RE_EXPLICIT_ISSUE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)\bn[°o\.]?\s*(\d+)\b|\bno\.?\s*(\d+)\b").expect("issue regex"));
 static RE_YEAR: Lazy<Regex> = Lazy::new(|| Regex::new(r"\b(19|20)\d{2}\b").expect("year regex"));
-static RE_TRAILING_NUM: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"\s+(\d{1,5})\s*$").expect("trailing num"));
+static RE_TRAILING_NUM: Lazy<Regex> = Lazy::new(|| Regex::new(r"\s+(\d{1,5})\s*$").expect("trailing num"));
 
 static MONTHS: Lazy<HashMap<&'static str, u32>> = Lazy::new(|| {
     HashMap::from([
@@ -56,9 +51,7 @@ pub struct ParsedPeriodicTitle {
 }
 
 fn fold_diacritics(text: &str) -> String {
-    text.nfkd()
-        .filter(|c| !('\u{0300}'..='\u{036f}').contains(c))
-        .collect()
+    text.nfkd().filter(|c| !('\u{0300}'..='\u{036f}').contains(c)).collect()
 }
 
 pub fn normalize_cluster_key(base: &str, extra_aliases: &HashMap<String, String>) -> String {
@@ -73,18 +66,12 @@ pub fn normalize_cluster_key(base: &str, extra_aliases: &HashMap<String, String>
 }
 
 /// Strip issue/date suffixes and infer numbering from a legacy biblio title.
-pub fn parse_periodic_title(
-    title: &str,
-    publication_date: Option<&str>,
-    extra_aliases: &HashMap<String, String>,
-) -> ParsedPeriodicTitle {
+pub fn parse_periodic_title(title: &str, publication_date: Option<&str>, extra_aliases: &HashMap<String, String>) -> ParsedPeriodicTitle {
     let raw = title.trim();
     let supplement = RE_HS.is_match(raw);
 
     let month = find_month(raw);
-    let mut year = RE_YEAR
-        .find(raw)
-        .and_then(|m| m.as_str().parse::<i32>().ok());
+    let mut year = RE_YEAR.find(raw).and_then(|m| m.as_str().parse::<i32>().ok());
     if year.is_none() {
         if let Some(pub_date) = publication_date.filter(|s| !s.is_empty()) {
             if pub_date.len() == 4 {
@@ -126,19 +113,11 @@ fn find_month(text: &str) -> Option<u32> {
 }
 
 fn explicit_issue(text: &str) -> Option<i32> {
-    RE_EXPLICIT_ISSUE.captures(text).and_then(|cap| {
-        cap.get(1)
-            .or_else(|| cap.get(2))
-            .and_then(|m| m.as_str().parse().ok())
-    })
+    RE_EXPLICIT_ISSUE.captures(text).and_then(|cap| cap.get(1).or_else(|| cap.get(2)).and_then(|m| m.as_str().parse().ok()))
 }
 
 fn implicit_issue(text: &str, month: Option<u32>, year: Option<i32>) -> Option<i32> {
-    let nums: Vec<i32> = Regex::new(r"\b(\d{1,5})\b")
-        .expect("digits")
-        .find_iter(text)
-        .filter_map(|m| m.as_str().parse().ok())
-        .collect();
+    let nums: Vec<i32> = Regex::new(r"\b(\d{1,5})\b").expect("digits").find_iter(text).filter_map(|m| m.as_str().parse().ok()).collect();
     for n in nums.into_iter().rev() {
         if (1900..=2099).contains(&n) && (month.is_some() || year == Some(n)) {
             continue;
@@ -152,11 +131,7 @@ fn strip_suffixes(text: &str) -> String {
     let mut base = text.to_string();
     for re in [
         RE_HS.clone(),
-        Regex::new(&format!(
-            r"(?i)\b({})\b.*$",
-            MONTHS.keys().copied().collect::<Vec<_>>().join("|")
-        ))
-        .expect("months strip"),
+        Regex::new(&format!(r"(?i)\b({})\b.*$", MONTHS.keys().copied().collect::<Vec<_>>().join("|"))).expect("months strip"),
         RE_YEAR.clone(),
         Regex::new(r"(?i)\bn[°o\.]?\s*\d+.*$").expect("strip n"),
         Regex::new(r"(?i)\bno\.?\s*\d+.*$").expect("strip no"),

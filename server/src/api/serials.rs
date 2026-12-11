@@ -9,9 +9,8 @@ use axum::{
 use crate::{
     error::AppResult,
     models::serial::{
-        FrequencyWrite, NumberingPatternWrite, PredictionResponse, SerialFrequency,
-        SerialFrequencyListResponse, SerialListQuery, SerialNumberingPattern,
-        SerialNumberingPatternListResponse, TestPredictionRequest,
+        FrequencyWrite, NumberingPatternWrite, PredictionResponse, SerialFrequency, SerialFrequencyListResponse, SerialListQuery, SerialNumberingPattern, SerialNumberingPatternListResponse,
+        TestPredictionRequest,
     },
     services::audit,
 };
@@ -25,31 +24,17 @@ use super::{AuthenticatedUser, ClientIp, ValidatedJson};
 pub fn router() -> axum::Router<crate::AppState> {
     use axum::routing::{get, post};
     axum::Router::new()
-        .route(
-            "/serials/frequencies",
-            get(list_frequencies).post(create_frequency),
-        )
-        .route(
-            "/serials/frequencies/:id",
-            get(get_frequency)
-                .put(update_frequency)
-                .delete(delete_frequency),
-        )
-        .route(
-            "/serials/numbering-patterns",
-            get(list_numbering_patterns).post(create_numbering_pattern),
-        )
+        .route("/serials/frequencies", get(list_frequencies).post(create_frequency))
+        .route("/serials/frequencies/:id", get(get_frequency).put(update_frequency).delete(delete_frequency))
+        .route("/serials/numbering-patterns", get(list_numbering_patterns).post(create_numbering_pattern))
         .route(
             "/serials/numbering-patterns/:id",
-            get(get_numbering_pattern)
-                .put(update_numbering_pattern)
-                .delete(delete_numbering_pattern),
+            get(get_numbering_pattern).put(update_numbering_pattern).delete(delete_numbering_pattern),
         )
         .route("/serials/predictions", post(test_prediction))
         .route(
             "/serials/subscriptions",
-            get(super::serial_subscriptions::list_subscriptions)
-                .post(super::serial_subscriptions::create_subscription),
+            get(super::serial_subscriptions::list_subscriptions).post(super::serial_subscriptions::create_subscription),
         )
         .route(
             "/serials/subscriptions/:id",
@@ -57,34 +42,13 @@ pub fn router() -> axum::Router<crate::AppState> {
                 .put(super::serial_subscriptions::update_subscription)
                 .delete(super::serial_subscriptions::delete_subscription),
         )
-        .route(
-            "/serials/subscriptions/:id/issues",
-            get(super::serial_subscriptions::list_subscription_issues),
-        )
-        .route(
-            "/serials/subscriptions/:id/generate",
-            post(super::serial_subscriptions::generate_subscription),
-        )
-        .route(
-            "/serials/subscriptions/:id/issues/:issue_id/receive",
-            post(super::serial_subscriptions::receive_issue),
-        )
-        .route(
-            "/serials/subscriptions/:id/issues/:issue_id/status",
-            post(super::serial_subscriptions::set_issue_status),
-        )
-        .route(
-            "/serials/subscriptions/:id/supplements",
-            post(super::serial_subscriptions::create_supplement),
-        )
-        .route(
-            "/serials/subscriptions/:id/mark-late",
-            post(super::serial_subscriptions::mark_late_issues),
-        )
-        .route(
-            "/serials/gifts",
-            get(super::serial_gifts::list_gifts).post(super::serial_gifts::create_gift),
-        )
+        .route("/serials/subscriptions/:id/issues", get(super::serial_subscriptions::list_subscription_issues))
+        .route("/serials/subscriptions/:id/generate", post(super::serial_subscriptions::generate_subscription))
+        .route("/serials/subscriptions/:id/issues/:issue_id/receive", post(super::serial_subscriptions::receive_issue))
+        .route("/serials/subscriptions/:id/issues/:issue_id/status", post(super::serial_subscriptions::set_issue_status))
+        .route("/serials/subscriptions/:id/supplements", post(super::serial_subscriptions::create_supplement))
+        .route("/serials/subscriptions/:id/mark-late", post(super::serial_subscriptions::mark_late_issues))
+        .route("/serials/gifts", get(super::serial_gifts::list_gifts).post(super::serial_gifts::create_gift))
 }
 
 #[utoipa::path(
@@ -121,11 +85,7 @@ pub async fn list_frequencies(
         (status = 404, description = "Frequency not found", body = ErrorResponse),
     )
 )]
-pub async fn get_frequency(
-    State(state): State<crate::AppState>,
-    AuthenticatedUser(claims): AuthenticatedUser,
-    Path(id): Path<i64>,
-) -> AppResult<Json<SerialFrequency>> {
+pub async fn get_frequency(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser, Path(id): Path<i64>) -> AppResult<Json<SerialFrequency>> {
     claims.require_read_serials()?;
     Ok(Json(state.services.serials.get_frequency(id).await?))
 }
@@ -243,12 +203,7 @@ pub async fn update_frequency(
         (status = 409, description = "Frequency is still referenced", body = ErrorResponse),
     )
 )]
-pub async fn delete_frequency(
-    State(state): State<crate::AppState>,
-    AuthenticatedUser(claims): AuthenticatedUser,
-    ClientIp(ip): ClientIp,
-    Path(id): Path<i64>,
-) -> AppResult<StatusCode> {
+pub async fn delete_frequency(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser, ClientIp(ip): ClientIp, Path(id): Path<i64>) -> AppResult<StatusCode> {
     claims.require_write_serials()?;
     match state.services.serials.delete_frequency(id).await {
         Ok(frequency) => {
@@ -312,11 +267,7 @@ pub async fn list_numbering_patterns(
         (status = 404, description = "Numbering pattern not found", body = ErrorResponse),
     )
 )]
-pub async fn get_numbering_pattern(
-    State(state): State<crate::AppState>,
-    AuthenticatedUser(claims): AuthenticatedUser,
-    Path(id): Path<i64>,
-) -> AppResult<Json<SerialNumberingPattern>> {
+pub async fn get_numbering_pattern(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser, Path(id): Path<i64>) -> AppResult<Json<SerialNumberingPattern>> {
     claims.require_read_serials()?;
     Ok(Json(state.services.serials.get_pattern(id).await?))
 }
@@ -434,12 +385,7 @@ pub async fn update_numbering_pattern(
         (status = 409, description = "Numbering pattern is still referenced", body = ErrorResponse),
     )
 )]
-pub async fn delete_numbering_pattern(
-    State(state): State<crate::AppState>,
-    AuthenticatedUser(claims): AuthenticatedUser,
-    ClientIp(ip): ClientIp,
-    Path(id): Path<i64>,
-) -> AppResult<StatusCode> {
+pub async fn delete_numbering_pattern(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser, ClientIp(ip): ClientIp, Path(id): Path<i64>) -> AppResult<StatusCode> {
     claims.require_write_serials()?;
     match state.services.serials.delete_pattern(id).await {
         Ok(pattern) => {
@@ -484,11 +430,7 @@ pub async fn delete_numbering_pattern(
         (status = 422, description = "Irregular frequency or prediction cap", body = ErrorResponse),
     )
 )]
-pub async fn test_prediction(
-    State(state): State<crate::AppState>,
-    AuthenticatedUser(claims): AuthenticatedUser,
-    Json(data): Json<TestPredictionRequest>,
-) -> AppResult<Json<PredictionResponse>> {
+pub async fn test_prediction(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser, Json(data): Json<TestPredictionRequest>) -> AppResult<Json<PredictionResponse>> {
     claims.require_read_serials()?;
     Ok(Json(state.services.serials.test_prediction(&data).await?))
 }

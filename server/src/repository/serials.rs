@@ -11,32 +11,22 @@ use crate::{
     models::{
         item::Item,
         serial::{
-            CounterFormat, CounterRule, FrequencyUnit, FrequencyWrite, NewSerialIssue,
-            NumberingPatternWrite, PredictionState, SerialFrequency, SerialIssue,
-            SerialIssueStatus, SerialListQuery, SerialLocale, SerialNumberingPattern,
-            SerialSubscription, SerialSubscriptionQuery, SerialSubscriptionWrite,
+            CounterFormat, CounterRule, FrequencyUnit, FrequencyWrite, NewSerialIssue, NumberingPatternWrite, PredictionState, SerialFrequency, SerialIssue, SerialIssueStatus, SerialListQuery,
+            SerialLocale, SerialNumberingPattern, SerialSubscription, SerialSubscriptionQuery, SerialSubscriptionWrite,
         },
     },
 };
 
-static SNOWFLAKE: std::sync::LazyLock<std::sync::Mutex<Generator>> =
-    std::sync::LazyLock::new(|| std::sync::Mutex::new(Generator::new(13)));
+static SNOWFLAKE: std::sync::LazyLock<std::sync::Mutex<Generator>> = std::sync::LazyLock::new(|| std::sync::Mutex::new(Generator::new(13)));
 
 pub(super) fn next_id() -> i64 {
-    SNOWFLAKE
-        .lock()
-        .unwrap_or_else(|err| err.into_inner())
-        .generate::<i64>()
+    SNOWFLAKE.lock().unwrap_or_else(|err| err.into_inner()).generate::<i64>()
 }
 
 fn page_window(query: &SerialListQuery) -> (i64, i64, Option<String>) {
     let page = query.page.unwrap_or(1).max(1);
     let per_page = query.per_page.unwrap_or(50).clamp(1, 100);
-    let q = query
-        .q
-        .as_ref()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty());
+    let q = query.q.as_ref().map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
     (per_page, (page - 1) * per_page, q)
 }
 
@@ -47,9 +37,7 @@ fn map_serial_sql(err: sqlx::Error) -> AppError {
     };
     match sql_state.as_deref() {
         Some("23503") => AppError::Conflict("This serials record is still referenced".to_string()),
-        Some("23514") => AppError::Validation(
-            "Frequency or numbering pattern values are outside the allowed range".to_string(),
-        ),
+        Some("23514") => AppError::Validation("Frequency or numbering pattern values are outside the allowed range".to_string()),
         _ => AppError::from(err),
     }
 }
@@ -111,10 +99,7 @@ struct PatternRow {
 fn frequency_from_row(row: FrequencyRow) -> AppResult<SerialFrequency> {
     let unit = match row.unit.as_deref() {
         None => None,
-        Some(value) => Some(
-            FrequencyUnit::from_db_str(value)
-                .ok_or_else(|| AppError::Internal(format!("Unknown frequency unit '{value}'")))?,
-        ),
+        Some(value) => Some(FrequencyUnit::from_db_str(value).ok_or_else(|| AppError::Internal(format!("Unknown frequency unit '{value}'")))?),
     };
     Ok(SerialFrequency {
         id: row.id,
@@ -128,23 +113,11 @@ fn frequency_from_row(row: FrequencyRow) -> AppResult<SerialFrequency> {
     })
 }
 
-fn counter_from_row(
-    name: Option<String>,
-    add: i32,
-    every: i32,
-    when_more_than: Option<i32>,
-    set_back_to: Option<i32>,
-    format: &str,
-    zero_pad: Option<i32>,
-) -> AppResult<CounterRule> {
-    let every = u32::try_from(every).map_err(|_| {
-        AppError::Internal("Numbering pattern every-value is out of range".to_string())
-    })?;
+fn counter_from_row(name: Option<String>, add: i32, every: i32, when_more_than: Option<i32>, set_back_to: Option<i32>, format: &str, zero_pad: Option<i32>) -> AppResult<CounterRule> {
+    let every = u32::try_from(every).map_err(|_| AppError::Internal("Numbering pattern every-value is out of range".to_string()))?;
     let zero_pad = match zero_pad {
         None => None,
-        Some(width) => Some(u8::try_from(width).map_err(|_| {
-            AppError::Internal("Numbering pattern zero-pad is out of range".to_string())
-        })?),
+        Some(width) => Some(u8::try_from(width).map_err(|_| AppError::Internal("Numbering pattern zero-pad is out of range".to_string()))?),
     };
     Ok(CounterRule {
         name,
@@ -158,9 +131,7 @@ fn counter_from_row(
 }
 
 fn pattern_from_row(row: PatternRow) -> AppResult<SerialNumberingPattern> {
-    let locale = SerialLocale::from_db_str(&row.locale).ok_or_else(|| {
-        AppError::Internal(format!("Unknown numbering pattern locale '{}'", row.locale))
-    })?;
+    let locale = SerialLocale::from_db_str(&row.locale).ok_or_else(|| AppError::Internal(format!("Unknown numbering pattern locale '{}'", row.locale)))?;
     Ok(SerialNumberingPattern {
         id: row.id,
         label: row.label,
@@ -168,174 +139,63 @@ fn pattern_from_row(row: PatternRow) -> AppResult<SerialNumberingPattern> {
         display_order: row.display_order,
         formula: row.formula,
         locale,
-        x: counter_from_row(
-            row.name_x,
-            row.add_x,
-            row.every_x,
-            row.when_more_than_x,
-            row.set_back_to_x,
-            &row.format_x,
-            row.zero_pad_x,
-        )?,
-        y: counter_from_row(
-            row.name_y,
-            row.add_y,
-            row.every_y,
-            row.when_more_than_y,
-            row.set_back_to_y,
-            &row.format_y,
-            row.zero_pad_y,
-        )?,
-        z: counter_from_row(
-            row.name_z,
-            row.add_z,
-            row.every_z,
-            row.when_more_than_z,
-            row.set_back_to_z,
-            &row.format_z,
-            row.zero_pad_z,
-        )?,
+        x: counter_from_row(row.name_x, row.add_x, row.every_x, row.when_more_than_x, row.set_back_to_x, &row.format_x, row.zero_pad_x)?,
+        y: counter_from_row(row.name_y, row.add_y, row.every_y, row.when_more_than_y, row.set_back_to_y, &row.format_y, row.zero_pad_y)?,
+        z: counter_from_row(row.name_z, row.add_z, row.every_z, row.when_more_than_z, row.set_back_to_z, &row.format_z, row.zero_pad_z)?,
         created_at: row.created_at,
         updated_at: row.updated_at,
     })
 }
 
 fn every_i32(every: u32) -> AppResult<i32> {
-    i32::try_from(every).map_err(|_| {
-        AppError::Validation("Counter every-value does not fit a 32-bit integer".to_string())
-    })
+    i32::try_from(every).map_err(|_| AppError::Validation("Counter every-value does not fit a 32-bit integer".to_string()))
 }
 
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait SerialsRepository: Send + Sync {
-    async fn frequencies_list(
-        &self,
-        query: &SerialListQuery,
-    ) -> AppResult<(Vec<SerialFrequency>, i64)>;
+    async fn frequencies_list(&self, query: &SerialListQuery) -> AppResult<(Vec<SerialFrequency>, i64)>;
     async fn frequencies_get(&self, id: i64) -> AppResult<SerialFrequency>;
     async fn frequencies_create(&self, data: &FrequencyWrite) -> AppResult<SerialFrequency>;
-    async fn frequencies_update(
-        &self,
-        id: i64,
-        data: &FrequencyWrite,
-    ) -> AppResult<SerialFrequency>;
+    async fn frequencies_update(&self, id: i64, data: &FrequencyWrite) -> AppResult<SerialFrequency>;
     async fn frequencies_delete(&self, id: i64) -> AppResult<SerialFrequency>;
 
-    async fn patterns_list(
-        &self,
-        query: &SerialListQuery,
-    ) -> AppResult<(Vec<SerialNumberingPattern>, i64)>;
+    async fn patterns_list(&self, query: &SerialListQuery) -> AppResult<(Vec<SerialNumberingPattern>, i64)>;
     async fn patterns_get(&self, id: i64) -> AppResult<SerialNumberingPattern>;
-    async fn patterns_create(
-        &self,
-        data: &NumberingPatternWrite,
-    ) -> AppResult<SerialNumberingPattern>;
-    async fn patterns_update(
-        &self,
-        id: i64,
-        data: &NumberingPatternWrite,
-    ) -> AppResult<SerialNumberingPattern>;
+    async fn patterns_create(&self, data: &NumberingPatternWrite) -> AppResult<SerialNumberingPattern>;
+    async fn patterns_update(&self, id: i64, data: &NumberingPatternWrite) -> AppResult<SerialNumberingPattern>;
     async fn patterns_delete(&self, id: i64) -> AppResult<SerialNumberingPattern>;
 
     async fn periodical_biblio(&self, biblio_id: i64) -> AppResult<()>;
-    async fn subscriptions_list(
-        &self,
-        query: &SerialSubscriptionQuery,
-    ) -> AppResult<(Vec<SerialSubscription>, i64)>;
+    async fn subscriptions_list(&self, query: &SerialSubscriptionQuery) -> AppResult<(Vec<SerialSubscription>, i64)>;
     async fn subscriptions_get(&self, id: i64) -> AppResult<SerialSubscription>;
     async fn subscriptions_issues(&self, subscription_id: i64) -> AppResult<Vec<SerialIssue>>;
     /// Non-supplement issues. Horizon generation uses this so a hors-série does not advance `next_slot`.
     async fn subscriptions_regular_issue_count(&self, subscription_id: i64) -> AppResult<i64>;
-    async fn subscriptions_insert(
-        &self,
-        data: &SerialSubscriptionWrite,
-        cursor: &PredictionState,
-        issues: &[NewSerialIssue],
-    ) -> AppResult<i64>;
-    async fn subscriptions_update(
-        &self,
-        id: i64,
-        data: &SerialSubscriptionWrite,
-        cursor: &PredictionState,
-        new_issues: &[NewSerialIssue],
-    ) -> AppResult<()>;
-    async fn subscriptions_append(
-        &self,
-        id: i64,
-        expected_next_slot: i32,
-        cursor: &PredictionState,
-        issues: &[NewSerialIssue],
-    ) -> AppResult<()>;
+    async fn subscriptions_insert(&self, data: &SerialSubscriptionWrite, cursor: &PredictionState, issues: &[NewSerialIssue]) -> AppResult<i64>;
+    async fn subscriptions_update(&self, id: i64, data: &SerialSubscriptionWrite, cursor: &PredictionState, new_issues: &[NewSerialIssue]) -> AppResult<()>;
+    async fn subscriptions_append(&self, id: i64, expected_next_slot: i32, cursor: &PredictionState, issues: &[NewSerialIssue]) -> AppResult<()>;
     async fn subscriptions_delete(&self, id: i64) -> AppResult<()>;
 
     async fn allocate_item_barcode(&self) -> AppResult<String>;
-    async fn subscription_issue(
-        &self,
-        subscription_id: i64,
-        issue_id: i64,
-    ) -> AppResult<SerialIssue>;
-    async fn issues_mark_arrived(
-        &self,
-        subscription_id: i64,
-        issue_id: i64,
-        received_at: DateTime<Utc>,
-        item_id: Option<i64>,
-    ) -> AppResult<Option<SerialIssue>>;
+    async fn subscription_issue(&self, subscription_id: i64, issue_id: i64) -> AppResult<SerialIssue>;
+    async fn issues_mark_arrived(&self, subscription_id: i64, issue_id: i64, received_at: DateTime<Utc>, item_id: Option<i64>) -> AppResult<Option<SerialIssue>>;
     /// Lock the issue, then insert its copy and mark it arrived in that same transaction.
-    async fn receive_serial_issue(
-        &self,
-        subscription_id: i64,
-        issue_id: i64,
-        received_at: DateTime<Utc>,
-        biblio_id: i64,
-        item: Option<Item>,
-        hold_latest_in_library: bool,
-    ) -> AppResult<SerialIssue>;
+    async fn receive_serial_issue(&self, subscription_id: i64, issue_id: i64, received_at: DateTime<Utc>, biblio_id: i64, item: Option<Item>, hold_latest_in_library: bool) -> AppResult<SerialIssue>;
     async fn library_zone(&self) -> AppResult<chrono_tz::Tz>;
-    async fn issues_set_status(
-        &self,
-        subscription_id: i64,
-        issue_id: i64,
-        status: SerialIssueStatus,
-        from: &[SerialIssueStatus],
-    ) -> AppResult<Option<SerialIssue>>;
-    async fn issues_insert_supplement(
-        &self,
-        subscription_id: i64,
-        planned_date: NaiveDate,
-        display_label: &str,
-        notes: Option<String>,
-    ) -> AppResult<SerialIssue>;
-    async fn issues_mark_late(
-        &self,
-        subscription_id: i64,
-        grace_days: i32,
-        today: NaiveDate,
-    ) -> AppResult<Vec<SerialIssue>>;
+    async fn issues_set_status(&self, subscription_id: i64, issue_id: i64, status: SerialIssueStatus, from: &[SerialIssueStatus]) -> AppResult<Option<SerialIssue>>;
+    async fn issues_insert_supplement(&self, subscription_id: i64, planned_date: NaiveDate, display_label: &str, notes: Option<String>) -> AppResult<SerialIssue>;
+    async fn issues_mark_late(&self, subscription_id: i64, grace_days: i32, today: NaiveDate) -> AppResult<Vec<SerialIssue>>;
     async fn apply_latest_issue_borrowable(&self, subscription_id: i64) -> AppResult<()>;
 
-    async fn gifts_insert(
-        &self,
-        item_id: i64,
-        biblio_id: i64,
-        site_id: i64,
-        volume_label: &str,
-        cover_date: Option<NaiveDate>,
-    ) -> AppResult<i64>;
+    async fn gifts_insert(&self, item_id: i64, biblio_id: i64, site_id: i64, volume_label: &str, cover_date: Option<NaiveDate>) -> AppResult<i64>;
     async fn gifts_get(&self, id: i64) -> AppResult<crate::models::serial::SerialGift>;
-    async fn gifts_list(
-        &self,
-        query: &crate::models::serial::SerialGiftQuery,
-    ) -> AppResult<(Vec<crate::models::serial::SerialGift>, i64)>;
+    async fn gifts_list(&self, query: &crate::models::serial::SerialGiftQuery) -> AppResult<(Vec<crate::models::serial::SerialGift>, i64)>;
 }
 
 #[async_trait]
 impl SerialsRepository for Repository {
-    async fn frequencies_list(
-        &self,
-        query: &SerialListQuery,
-    ) -> AppResult<(Vec<SerialFrequency>, i64)> {
+    async fn frequencies_list(&self, query: &SerialListQuery) -> AppResult<(Vec<SerialFrequency>, i64)> {
         Repository::frequencies_list(self, query).await
     }
     async fn frequencies_get(&self, id: i64) -> AppResult<SerialFrequency> {
@@ -344,36 +204,22 @@ impl SerialsRepository for Repository {
     async fn frequencies_create(&self, data: &FrequencyWrite) -> AppResult<SerialFrequency> {
         Repository::frequencies_create(self, data).await
     }
-    async fn frequencies_update(
-        &self,
-        id: i64,
-        data: &FrequencyWrite,
-    ) -> AppResult<SerialFrequency> {
+    async fn frequencies_update(&self, id: i64, data: &FrequencyWrite) -> AppResult<SerialFrequency> {
         Repository::frequencies_update(self, id, data).await
     }
     async fn frequencies_delete(&self, id: i64) -> AppResult<SerialFrequency> {
         Repository::frequencies_delete(self, id).await
     }
-    async fn patterns_list(
-        &self,
-        query: &SerialListQuery,
-    ) -> AppResult<(Vec<SerialNumberingPattern>, i64)> {
+    async fn patterns_list(&self, query: &SerialListQuery) -> AppResult<(Vec<SerialNumberingPattern>, i64)> {
         Repository::patterns_list(self, query).await
     }
     async fn patterns_get(&self, id: i64) -> AppResult<SerialNumberingPattern> {
         Repository::patterns_get(self, id).await
     }
-    async fn patterns_create(
-        &self,
-        data: &NumberingPatternWrite,
-    ) -> AppResult<SerialNumberingPattern> {
+    async fn patterns_create(&self, data: &NumberingPatternWrite) -> AppResult<SerialNumberingPattern> {
         Repository::patterns_create(self, data).await
     }
-    async fn patterns_update(
-        &self,
-        id: i64,
-        data: &NumberingPatternWrite,
-    ) -> AppResult<SerialNumberingPattern> {
+    async fn patterns_update(&self, id: i64, data: &NumberingPatternWrite) -> AppResult<SerialNumberingPattern> {
         Repository::patterns_update(self, id, data).await
     }
     async fn patterns_delete(&self, id: i64) -> AppResult<SerialNumberingPattern> {
@@ -382,10 +228,7 @@ impl SerialsRepository for Repository {
     async fn periodical_biblio(&self, biblio_id: i64) -> AppResult<()> {
         Repository::periodical_biblio(self, biblio_id).await
     }
-    async fn subscriptions_list(
-        &self,
-        query: &SerialSubscriptionQuery,
-    ) -> AppResult<(Vec<SerialSubscription>, i64)> {
+    async fn subscriptions_list(&self, query: &SerialSubscriptionQuery) -> AppResult<(Vec<SerialSubscription>, i64)> {
         Repository::subscriptions_list(self, query).await
     }
     async fn subscriptions_get(&self, id: i64) -> AppResult<SerialSubscription> {
@@ -397,30 +240,13 @@ impl SerialsRepository for Repository {
     async fn subscriptions_regular_issue_count(&self, subscription_id: i64) -> AppResult<i64> {
         Repository::subscriptions_regular_issue_count(self, subscription_id).await
     }
-    async fn subscriptions_insert(
-        &self,
-        data: &SerialSubscriptionWrite,
-        cursor: &PredictionState,
-        issues: &[NewSerialIssue],
-    ) -> AppResult<i64> {
+    async fn subscriptions_insert(&self, data: &SerialSubscriptionWrite, cursor: &PredictionState, issues: &[NewSerialIssue]) -> AppResult<i64> {
         Repository::subscriptions_insert(self, data, cursor, issues).await
     }
-    async fn subscriptions_update(
-        &self,
-        id: i64,
-        data: &SerialSubscriptionWrite,
-        cursor: &PredictionState,
-        new_issues: &[NewSerialIssue],
-    ) -> AppResult<()> {
+    async fn subscriptions_update(&self, id: i64, data: &SerialSubscriptionWrite, cursor: &PredictionState, new_issues: &[NewSerialIssue]) -> AppResult<()> {
         Repository::subscriptions_update(self, id, data, cursor, new_issues).await
     }
-    async fn subscriptions_append(
-        &self,
-        id: i64,
-        expected_next_slot: i32,
-        cursor: &PredictionState,
-        issues: &[NewSerialIssue],
-    ) -> AppResult<()> {
+    async fn subscriptions_append(&self, id: i64, expected_next_slot: i32, cursor: &PredictionState, issues: &[NewSerialIssue]) -> AppResult<()> {
         Repository::subscriptions_append(self, id, expected_next_slot, cursor, issues).await
     }
     async fn subscriptions_delete(&self, id: i64) -> AppResult<()> {
@@ -429,107 +255,43 @@ impl SerialsRepository for Repository {
     async fn allocate_item_barcode(&self) -> AppResult<String> {
         Repository::allocate_item_barcode(self).await
     }
-    async fn subscription_issue(
-        &self,
-        subscription_id: i64,
-        issue_id: i64,
-    ) -> AppResult<SerialIssue> {
+    async fn subscription_issue(&self, subscription_id: i64, issue_id: i64) -> AppResult<SerialIssue> {
         Repository::subscription_issue(self, subscription_id, issue_id).await
     }
-    async fn issues_mark_arrived(
-        &self,
-        subscription_id: i64,
-        issue_id: i64,
-        received_at: DateTime<Utc>,
-        item_id: Option<i64>,
-    ) -> AppResult<Option<SerialIssue>> {
+    async fn issues_mark_arrived(&self, subscription_id: i64, issue_id: i64, received_at: DateTime<Utc>, item_id: Option<i64>) -> AppResult<Option<SerialIssue>> {
         Repository::issues_mark_arrived(self, subscription_id, issue_id, received_at, item_id).await
     }
-    async fn receive_serial_issue(
-        &self,
-        subscription_id: i64,
-        issue_id: i64,
-        received_at: DateTime<Utc>,
-        biblio_id: i64,
-        item: Option<Item>,
-        hold_latest_in_library: bool,
-    ) -> AppResult<SerialIssue> {
-        Repository::receive_serial_issue(
-            self,
-            subscription_id,
-            issue_id,
-            received_at,
-            biblio_id,
-            item,
-            hold_latest_in_library,
-        )
-        .await
+    async fn receive_serial_issue(&self, subscription_id: i64, issue_id: i64, received_at: DateTime<Utc>, biblio_id: i64, item: Option<Item>, hold_latest_in_library: bool) -> AppResult<SerialIssue> {
+        Repository::receive_serial_issue(self, subscription_id, issue_id, received_at, biblio_id, item, hold_latest_in_library).await
     }
     async fn library_zone(&self) -> AppResult<chrono_tz::Tz> {
         Repository::library_zone(self).await
     }
-    async fn issues_set_status(
-        &self,
-        subscription_id: i64,
-        issue_id: i64,
-        status: SerialIssueStatus,
-        from: &[SerialIssueStatus],
-    ) -> AppResult<Option<SerialIssue>> {
+    async fn issues_set_status(&self, subscription_id: i64, issue_id: i64, status: SerialIssueStatus, from: &[SerialIssueStatus]) -> AppResult<Option<SerialIssue>> {
         Repository::issues_set_status(self, subscription_id, issue_id, status, from).await
     }
-    async fn issues_insert_supplement(
-        &self,
-        subscription_id: i64,
-        planned_date: NaiveDate,
-        display_label: &str,
-        notes: Option<String>,
-    ) -> AppResult<SerialIssue> {
-        Repository::issues_insert_supplement(
-            self,
-            subscription_id,
-            planned_date,
-            display_label,
-            notes.as_deref(),
-        )
-        .await
+    async fn issues_insert_supplement(&self, subscription_id: i64, planned_date: NaiveDate, display_label: &str, notes: Option<String>) -> AppResult<SerialIssue> {
+        Repository::issues_insert_supplement(self, subscription_id, planned_date, display_label, notes.as_deref()).await
     }
-    async fn issues_mark_late(
-        &self,
-        subscription_id: i64,
-        grace_days: i32,
-        today: NaiveDate,
-    ) -> AppResult<Vec<SerialIssue>> {
+    async fn issues_mark_late(&self, subscription_id: i64, grace_days: i32, today: NaiveDate) -> AppResult<Vec<SerialIssue>> {
         Repository::issues_mark_late(self, subscription_id, grace_days, today).await
     }
     async fn apply_latest_issue_borrowable(&self, subscription_id: i64) -> AppResult<()> {
         Repository::apply_latest_issue_borrowable(self, subscription_id).await
     }
-    async fn gifts_insert(
-        &self,
-        item_id: i64,
-        biblio_id: i64,
-        site_id: i64,
-        volume_label: &str,
-        cover_date: Option<NaiveDate>,
-    ) -> AppResult<i64> {
+    async fn gifts_insert(&self, item_id: i64, biblio_id: i64, site_id: i64, volume_label: &str, cover_date: Option<NaiveDate>) -> AppResult<i64> {
         Repository::gifts_insert(self, item_id, biblio_id, site_id, volume_label, cover_date).await
     }
     async fn gifts_get(&self, id: i64) -> AppResult<crate::models::serial::SerialGift> {
         Repository::gifts_get(self, id).await
     }
-    async fn gifts_list(
-        &self,
-        query: &crate::models::serial::SerialGiftQuery,
-    ) -> AppResult<(Vec<crate::models::serial::SerialGift>, i64)> {
+    async fn gifts_list(&self, query: &crate::models::serial::SerialGiftQuery) -> AppResult<(Vec<crate::models::serial::SerialGift>, i64)> {
         Repository::gifts_list(self, query).await
     }
 }
 
 impl Repository {
-    pub async fn frequencies_list(
-        &self,
-        query: &SerialListQuery,
-    ) -> AppResult<(Vec<SerialFrequency>, i64)> {
+    pub async fn frequencies_list(&self, query: &SerialListQuery) -> AppResult<(Vec<SerialFrequency>, i64)> {
         let (limit, offset, q) = page_window(query);
         let total: i64 = sqlx::query_scalar(
             "SELECT COUNT(*)::bigint FROM serial_frequencies \
@@ -544,16 +306,8 @@ impl Repository {
              ORDER BY display_order, description, id \
              LIMIT $2 OFFSET $3"
         );
-        let rows = sqlx::query_as::<_, FrequencyRow>(&sql)
-            .bind(q.as_deref())
-            .bind(limit)
-            .bind(offset)
-            .fetch_all(&self.pool)
-            .await?;
-        let frequencies = rows
-            .into_iter()
-            .map(frequency_from_row)
-            .collect::<AppResult<Vec<_>>>()?;
+        let rows = sqlx::query_as::<_, FrequencyRow>(&sql).bind(q.as_deref()).bind(limit).bind(offset).fetch_all(&self.pool).await?;
+        let frequencies = rows.into_iter().map(frequency_from_row).collect::<AppResult<Vec<_>>>()?;
         Ok((frequencies, total))
     }
 
@@ -586,11 +340,7 @@ impl Repository {
         frequency_from_row(row)
     }
 
-    pub async fn frequencies_update(
-        &self,
-        id: i64,
-        data: &FrequencyWrite,
-    ) -> AppResult<SerialFrequency> {
+    pub async fn frequencies_update(&self, id: i64, data: &FrequencyWrite) -> AppResult<SerialFrequency> {
         let sql = format!(
             "UPDATE serial_frequencies \
              SET description = $2, unit = $3, issues_per_unit = $4, units_per_issue = $5, \
@@ -613,8 +363,7 @@ impl Repository {
     }
 
     pub async fn frequencies_delete(&self, id: i64) -> AppResult<SerialFrequency> {
-        let sql =
-            format!("DELETE FROM serial_frequencies WHERE id = $1 RETURNING {FREQUENCY_COLUMNS}");
+        let sql = format!("DELETE FROM serial_frequencies WHERE id = $1 RETURNING {FREQUENCY_COLUMNS}");
         let row = sqlx::query_as::<_, FrequencyRow>(&sql)
             .bind(id)
             .fetch_optional(&self.pool)
@@ -624,10 +373,7 @@ impl Repository {
         frequency_from_row(row)
     }
 
-    pub async fn patterns_list(
-        &self,
-        query: &SerialListQuery,
-    ) -> AppResult<(Vec<SerialNumberingPattern>, i64)> {
+    pub async fn patterns_list(&self, query: &SerialListQuery) -> AppResult<(Vec<SerialNumberingPattern>, i64)> {
         let (limit, offset, q) = page_window(query);
         let total: i64 = sqlx::query_scalar(
             "SELECT COUNT(*)::bigint FROM serial_numbering_patterns \
@@ -644,16 +390,8 @@ impl Repository {
              ORDER BY display_order, label, id \
              LIMIT $2 OFFSET $3"
         );
-        let rows = sqlx::query_as::<_, PatternRow>(&sql)
-            .bind(q.as_deref())
-            .bind(limit)
-            .bind(offset)
-            .fetch_all(&self.pool)
-            .await?;
-        let patterns = rows
-            .into_iter()
-            .map(pattern_from_row)
-            .collect::<AppResult<Vec<_>>>()?;
+        let rows = sqlx::query_as::<_, PatternRow>(&sql).bind(q.as_deref()).bind(limit).bind(offset).fetch_all(&self.pool).await?;
+        let patterns = rows.into_iter().map(pattern_from_row).collect::<AppResult<Vec<_>>>()?;
         Ok((patterns, total))
     }
 
@@ -667,10 +405,7 @@ impl Repository {
         pattern_from_row(row)
     }
 
-    pub async fn patterns_create(
-        &self,
-        data: &NumberingPatternWrite,
-    ) -> AppResult<SerialNumberingPattern> {
+    pub async fn patterns_create(&self, data: &NumberingPatternWrite) -> AppResult<SerialNumberingPattern> {
         let sql = format!(
             "INSERT INTO serial_numbering_patterns ({PATTERN_COLUMNS}) VALUES (\
              $1, $2, $3, $4, $5, $6, \
@@ -686,11 +421,7 @@ impl Repository {
             .and_then(pattern_from_row)
     }
 
-    pub async fn patterns_update(
-        &self,
-        id: i64,
-        data: &NumberingPatternWrite,
-    ) -> AppResult<SerialNumberingPattern> {
+    pub async fn patterns_update(&self, id: i64, data: &NumberingPatternWrite) -> AppResult<SerialNumberingPattern> {
         let sql = format!(
             "UPDATE serial_numbering_patterns SET \
              label = $2, description = $3, display_order = $4, formula = $5, locale = $6, \
@@ -711,9 +442,7 @@ impl Repository {
     }
 
     pub async fn patterns_delete(&self, id: i64) -> AppResult<SerialNumberingPattern> {
-        let sql = format!(
-            "DELETE FROM serial_numbering_patterns WHERE id = $1 RETURNING {PATTERN_COLUMNS}"
-        );
+        let sql = format!("DELETE FROM serial_numbering_patterns WHERE id = $1 RETURNING {PATTERN_COLUMNS}");
         let row = sqlx::query_as::<_, PatternRow>(&sql)
             .bind(id)
             .fetch_optional(&self.pool)
@@ -728,11 +457,7 @@ fn bind_pattern<'q>(
     query: sqlx::query::QueryAs<'q, sqlx::Postgres, PatternRow, sqlx::postgres::PgArguments>,
     data: &'q NumberingPatternWrite,
 ) -> AppResult<sqlx::query::QueryAs<'q, sqlx::Postgres, PatternRow, sqlx::postgres::PgArguments>> {
-    let description = data
-        .description
-        .as_ref()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty());
+    let description = data.description.as_ref().map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
     Ok(query
         .bind(data.label.trim().to_string())
         .bind(description)
@@ -763,8 +488,5 @@ fn bind_pattern<'q>(
 }
 
 fn counter_name(rule: &CounterRule) -> Option<String> {
-    rule.name
-        .as_ref()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
+    rule.name.as_ref().map(|value| value.trim().to_string()).filter(|value| !value.is_empty())
 }

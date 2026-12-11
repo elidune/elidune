@@ -9,9 +9,8 @@ use axum::{
 use crate::{
     error::AppResult,
     models::serial::{
-        CreateSerialSupplement, ReceiveSerialIssue, SerialIssue, SerialIssueGenerateResponse,
-        SerialIssuesMarkedLate, SerialSubscription, SerialSubscriptionListResponse,
-        SerialSubscriptionQuery, SerialSubscriptionWrite, SetSerialIssueStatus,
+        CreateSerialSupplement, ReceiveSerialIssue, SerialIssue, SerialIssueGenerateResponse, SerialIssuesMarkedLate, SerialSubscription, SerialSubscriptionListResponse, SerialSubscriptionQuery,
+        SerialSubscriptionWrite, SetSerialIssueStatus,
     },
     services::audit,
 };
@@ -39,9 +38,7 @@ pub async fn list_subscriptions(
     Query(query): Query<SerialSubscriptionQuery>,
 ) -> AppResult<Json<SerialSubscriptionListResponse>> {
     claims.require_read_serials()?;
-    Ok(Json(
-        state.services.serials.list_subscriptions(&query).await?,
-    ))
+    Ok(Json(state.services.serials.list_subscriptions(&query).await?))
 }
 
 #[utoipa::path(
@@ -57,11 +54,7 @@ pub async fn list_subscriptions(
         (status = 404, description = "Serial subscription not found", body = ErrorResponse),
     )
 )]
-pub async fn get_subscription(
-    State(state): State<crate::AppState>,
-    AuthenticatedUser(claims): AuthenticatedUser,
-    Path(id): Path<i64>,
-) -> AppResult<Json<SerialSubscription>> {
+pub async fn get_subscription(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser, Path(id): Path<i64>) -> AppResult<Json<SerialSubscription>> {
     claims.require_read_serials()?;
     Ok(Json(state.services.serials.get_subscription(id).await?))
 }
@@ -79,15 +72,9 @@ pub async fn get_subscription(
         (status = 404, description = "Serial subscription not found", body = ErrorResponse),
     )
 )]
-pub async fn list_subscription_issues(
-    State(state): State<crate::AppState>,
-    AuthenticatedUser(claims): AuthenticatedUser,
-    Path(id): Path<i64>,
-) -> AppResult<Json<Vec<SerialIssue>>> {
+pub async fn list_subscription_issues(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser, Path(id): Path<i64>) -> AppResult<Json<Vec<SerialIssue>>> {
     claims.require_read_serials()?;
-    Ok(Json(
-        state.services.serials.list_subscription_issues(id).await?,
-    ))
+    Ok(Json(state.services.serials.list_subscription_issues(id).await?))
 }
 
 #[utoipa::path(
@@ -208,12 +195,7 @@ pub async fn update_subscription(
         (status = 409, description = "Received or supplemental issues are still attached", body = ErrorResponse),
     )
 )]
-pub async fn delete_subscription(
-    State(state): State<crate::AppState>,
-    AuthenticatedUser(claims): AuthenticatedUser,
-    ClientIp(ip): ClientIp,
-    Path(id): Path<i64>,
-) -> AppResult<StatusCode> {
+pub async fn delete_subscription(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser, ClientIp(ip): ClientIp, Path(id): Path<i64>) -> AppResult<StatusCode> {
     claims.require_write_serials()?;
     match state.services.serials.delete_subscription(id).await {
         Ok(subscription) => {
@@ -320,12 +302,7 @@ pub async fn receive_issue(
     ValidatedJson(data): ValidatedJson<ReceiveSerialIssue>,
 ) -> AppResult<Json<SerialIssue>> {
     claims.require_write_serials()?;
-    match state
-        .services
-        .serials
-        .receive_issue(id, issue_id, &data)
-        .await
-    {
+    match state.services.serials.receive_issue(id, issue_id, &data).await {
         Ok(issue) => {
             state.services.audit.log(
                 audit::event::SERIAL_ISSUE_RECEIVED,
@@ -379,12 +356,7 @@ pub async fn set_issue_status(
     Json(data): Json<SetSerialIssueStatus>,
 ) -> AppResult<Json<SerialIssue>> {
     claims.require_write_serials()?;
-    match state
-        .services
-        .serials
-        .set_issue_status(id, issue_id, &data)
-        .await
-    {
+    match state.services.serials.set_issue_status(id, issue_id, &data).await {
         Ok(issue) => {
             state.services.audit.log(
                 audit::event::SERIAL_ISSUE_STATUS_CHANGED,

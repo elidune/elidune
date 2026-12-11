@@ -15,33 +15,21 @@ use serde_json::{json, Value};
 use sqlx::Connection;
 
 fn by_field<'a>(rows: &'a [Value], field: &str, expected: &str) -> &'a Value {
-    rows.iter()
-        .find(|row| row[field] == expected)
-        .unwrap_or_else(|| panic!("missing {field} {expected}"))
+    rows.iter().find(|row| row[field] == expected).unwrap_or_else(|| panic!("missing {field} {expected}"))
 }
 
 async fn frequency_id(app: &TestApp, token: &str, description: &str) -> String {
-    let (status, body) = app
-        .get_json_with_auth("/api/v1/serials/frequencies?perPage=50", token)
-        .await;
+    let (status, body) = app.get_json_with_auth("/api/v1/serials/frequencies?perPage=50", token).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let rows = body["frequencies"].as_array().expect("frequencies");
-    by_field(rows, "description", description)["id"]
-        .as_str()
-        .expect("frequency id")
-        .to_string()
+    by_field(rows, "description", description)["id"].as_str().expect("frequency id").to_string()
 }
 
 async fn pattern_id(app: &TestApp, token: &str, formula: &str) -> String {
-    let (status, body) = app
-        .get_json_with_auth("/api/v1/serials/numbering-patterns?perPage=50", token)
-        .await;
+    let (status, body) = app.get_json_with_auth("/api/v1/serials/numbering-patterns?perPage=50", token).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     let rows = body["patterns"].as_array().expect("patterns");
-    by_field(rows, "formula", formula)["id"]
-        .as_str()
-        .expect("pattern id")
-        .to_string()
+    by_field(rows, "formula", formula)["id"].as_str().expect("pattern id").to_string()
 }
 
 fn id_string(body: &Value) -> String {
@@ -53,11 +41,7 @@ fn id_string(body: &Value) -> String {
 
 async fn create_site_id(app: &TestApp, token: &str) -> String {
     let (status, body) = app
-        .post_json(
-            "/api/v1/sites",
-            &json!({ "name": format!("Receipt site {}", fixtures::unique_suffix()) }),
-            Some(token),
-        )
+        .post_json("/api/v1/sites", &json!({ "name": format!("Receipt site {}", fixtures::unique_suffix()) }), Some(token))
         .await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
     id_string(&body["id"])
@@ -80,19 +64,11 @@ async fn create_periodical(app: &TestApp, token: &str, title: &str) -> String {
 }
 
 fn issue_with_x(issues: &[Value], x: i64) -> &Value {
-    issues
-        .iter()
-        .find(|issue| issue["x"].as_i64() == Some(x))
-        .unwrap_or_else(|| panic!("missing issue x={x}: {issues:?}"))
+    issues.iter().find(|issue| issue["x"].as_i64() == Some(x)).unwrap_or_else(|| panic!("missing issue x={x}: {issues:?}"))
 }
 
 async fn list_issues(app: &TestApp, token: &str, subscription_id: &str) -> Vec<Value> {
-    let (status, body) = app
-        .get_json_with_auth(
-            &format!("/api/v1/serials/subscriptions/{subscription_id}/issues"),
-            token,
-        )
-        .await;
+    let (status, body) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions/{subscription_id}/issues"), token).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     body.as_array().expect("issues").clone()
 }
@@ -199,15 +175,8 @@ async fn out_of_order_receipt_keeps_the_newest_planned_issue_in_the_library() {
         .await;
     assert_eq!(status, StatusCode::OK, "{received_413}");
     assert_eq!(received_413["status"], "arrived");
-    assert!(received_413["receivedAt"]
-        .as_str()
-        .unwrap_or("")
-        .starts_with("2026-10-01"));
-    let item_413: i64 = received_413["itemId"]
-        .as_str()
-        .expect("item")
-        .parse()
-        .unwrap();
+    assert!(received_413["receivedAt"].as_str().unwrap_or("").starts_with("2026-10-01"));
+    let item_413: i64 = received_413["itemId"].as_str().expect("item").parse().unwrap();
 
     let after_413 = list_issues(&app, &admin, subscription_id).await;
     let still_412 = issue_with_x(&after_413, 412);
@@ -217,35 +186,17 @@ async fn out_of_order_receipt_keeps_the_newest_planned_issue_in_the_library() {
 
     let copy_413 = copy_row(&app, item_413).await;
     assert!(!copy_413.borrowable, "413 is the latest planned issue");
-    assert_eq!(
-        copy_413.price,
-        Some(600),
-        "annual cost must not be the item price"
-    );
-    assert_eq!(
-        copy_413.volume_designation.as_deref(),
-        received_413["displayLabel"].as_str()
-    );
+    assert_eq!(copy_413.price, Some(600), "annual cost must not be the item price");
+    assert_eq!(copy_413.volume_designation.as_deref(), received_413["displayLabel"].as_str());
     assert_eq!(copy_413.call_number.as_deref(), Some("PER 412"));
     assert_eq!(copy_413.public_note.as_deref(), Some("On the shelf"));
     assert_eq!(copy_413.internal_note.as_deref(), Some("Do not bind"));
     assert_eq!(copy_413.barcode.as_deref(), Some(barcode.as_str()));
     assert_eq!(copy_413.place, None);
 
-    let (status, marked) = app
-        .post_json(
-            &format!("/api/v1/serials/subscriptions/{subscription_id}/mark-late"),
-            &json!({}),
-            Some(&admin),
-        )
-        .await;
+    let (status, marked) = app.post_json(&format!("/api/v1/serials/subscriptions/{subscription_id}/mark-late"), &json!({}), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{marked}");
-    let marked_ids: Vec<_> = marked["issues"]
-        .as_array()
-        .expect("marked")
-        .iter()
-        .map(|issue| issue["id"].as_str().unwrap().to_string())
-        .collect();
+    let marked_ids: Vec<_> = marked["issues"].as_array().expect("marked").iter().map(|issue| issue["id"].as_str().unwrap().to_string()).collect();
     assert!(marked_ids.contains(&id_412.to_string()), "{marked}");
     assert!(!marked_ids.contains(&id_413.to_string()), "{marked}");
     let after_late = list_issues(&app, &admin, subscription_id).await;
@@ -253,27 +204,13 @@ async fn out_of_order_receipt_keeps_the_newest_planned_issue_in_the_library() {
     assert_eq!(issue_with_x(&after_late, 413)["status"], "arrived");
 
     let (status, received_412) = app
-        .post_json(
-            &format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{id_412}/receive"),
-            &json!({}),
-            Some(&admin),
-        )
+        .post_json(&format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{id_412}/receive"), &json!({}), Some(&admin))
         .await;
     assert_eq!(status, StatusCode::OK, "{received_412}");
     assert_eq!(received_412["status"], "arrived");
-    let item_412: i64 = received_412["itemId"]
-        .as_str()
-        .expect("item 412")
-        .parse()
-        .unwrap();
-    assert!(
-        copy_row(&app, item_412).await.borrowable,
-        "an earlier planned issue that arrives later is loanable"
-    );
-    assert!(
-        !copy_row(&app, item_413).await.borrowable,
-        "413 stays in the library"
-    );
+    let item_412: i64 = received_412["itemId"].as_str().expect("item 412").parse().unwrap();
+    assert!(copy_row(&app, item_412).await.borrowable, "an earlier planned issue that arrives later is loanable");
+    assert!(!copy_row(&app, item_413).await.borrowable, "413 stays in the library");
 
     let (status, supplement) = app
         .post_json(
@@ -291,36 +228,18 @@ async fn out_of_order_receipt_keeps_the_newest_planned_issue_in_the_library() {
     assert!(supplement["sequence"].is_null(), "{supplement}");
     assert_eq!(supplement["status"], "expected");
     let supplement_id = supplement["id"].as_str().expect("supplement id");
-    let (status, subscription) = app
-        .get_json_with_auth(
-            &format!("/api/v1/serials/subscriptions/{subscription_id}"),
-            &admin,
-        )
-        .await;
+    let (status, subscription) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions/{subscription_id}"), &admin).await;
     assert_eq!(status, StatusCode::OK, "{subscription}");
     assert_eq!(subscription["nextSlot"], next_slot);
     let stored = list_issues(&app, &admin, subscription_id).await;
     assert_eq!(issue_with_x(&stored, 412)["sequence"], sequence_412);
 
     let (status, received_supplement) = app
-        .post_json(
-            &format!(
-                "/api/v1/serials/subscriptions/{subscription_id}/issues/{supplement_id}/receive"
-            ),
-            &json!({}),
-            Some(&admin),
-        )
+        .post_json(&format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{supplement_id}/receive"), &json!({}), Some(&admin))
         .await;
     assert_eq!(status, StatusCode::OK, "{received_supplement}");
-    let supplement_item: i64 = received_supplement["itemId"]
-        .as_str()
-        .expect("supplement item")
-        .parse()
-        .unwrap();
-    assert!(
-        copy_row(&app, supplement_item).await.borrowable,
-        "a supplement is not the latest issue"
-    );
+    let supplement_item: i64 = received_supplement["itemId"].as_str().expect("supplement item").parse().unwrap();
+    assert!(copy_row(&app, supplement_item).await.borrowable, "a supplement is not the latest issue");
     assert!(!copy_row(&app, item_413).await.borrowable);
     assert!(copy_row(&app, item_412).await.borrowable);
     let final_issues = list_issues(&app, &admin, subscription_id).await;
@@ -365,24 +284,12 @@ async fn staff_statuses_late_grace_and_receipt_without_an_item() {
     let subscription_id = created["id"].as_str().expect("id");
     let issues = created["issues"].as_array().expect("issues");
     assert!(issues.len() >= 4, "{issues:?}");
-    let ids: Vec<String> = issues
-        .iter()
-        .map(|issue| issue["id"].as_str().unwrap().to_string())
-        .collect();
+    let ids: Vec<String> = issues.iter().map(|issue| issue["id"].as_str().unwrap().to_string()).collect();
 
-    let receive = format!(
-        "/api/v1/serials/subscriptions/{subscription_id}/issues/{}/receive",
-        ids[0]
-    );
+    let receive = format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{}/receive", ids[0]);
     let (status, _) = app.post_json(&receive, &json!({}), Some(&reader)).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    let (status, body) = app
-        .post_json(
-            &receive,
-            &json!({ "barcode": "SHOULD-NOT-STICK" }),
-            Some(&admin),
-        )
-        .await;
+    let (status, body) = app.post_json(&receive, &json!({ "barcode": "SHOULD-NOT-STICK" }), Some(&admin)).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
     let (status, received) = app.post_json(&receive, &json!({}), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{received}");
@@ -392,62 +299,24 @@ async fn staff_statuses_late_grace_and_receipt_without_an_item() {
     let (status, again) = app.post_json(&receive, &json!({}), Some(&admin)).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{again}");
 
-    let (status, marked) = app
-        .post_json(
-            &format!("/api/v1/serials/subscriptions/{subscription_id}/mark-late"),
-            &json!({}),
-            Some(&admin),
-        )
-        .await;
+    let (status, marked) = app.post_json(&format!("/api/v1/serials/subscriptions/{subscription_id}/mark-late"), &json!({}), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{marked}");
     assert!(marked["issues"].as_array().expect("issues").is_empty());
 
-    let status_url = |issue: &str| {
-        format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{issue}/status")
-    };
-    let (status, missing) = app
-        .post_json(
-            &status_url(&ids[1]),
-            &json!({ "status": "missing" }),
-            Some(&admin),
-        )
-        .await;
+    let status_url = |issue: &str| format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{issue}/status");
+    let (status, missing) = app.post_json(&status_url(&ids[1]), &json!({ "status": "missing" }), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{missing}");
     assert_eq!(missing["status"], "missing");
-    let (status, claimed) = app
-        .post_json(
-            &status_url(&ids[1]),
-            &json!({ "status": "claimed" }),
-            Some(&admin),
-        )
-        .await;
+    let (status, claimed) = app.post_json(&status_url(&ids[1]), &json!({ "status": "claimed" }), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{claimed}");
     assert_eq!(claimed["status"], "claimed");
-    let (status, unpublished) = app
-        .post_json(
-            &status_url(&ids[2]),
-            &json!({ "status": "notAvailable" }),
-            Some(&admin),
-        )
-        .await;
+    let (status, unpublished) = app.post_json(&status_url(&ids[2]), &json!({ "status": "notAvailable" }), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{unpublished}");
     assert_eq!(unpublished["status"], "notAvailable");
-    let (status, deleted) = app
-        .post_json(
-            &status_url(&ids[3]),
-            &json!({ "status": "deleted" }),
-            Some(&admin),
-        )
-        .await;
+    let (status, deleted) = app.post_json(&status_url(&ids[3]), &json!({ "status": "deleted" }), Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{deleted}");
     assert_eq!(deleted["status"], "deleted");
-    let (status, late) = app
-        .post_json(
-            &status_url(&ids[3]),
-            &json!({ "status": "late" }),
-            Some(&admin),
-        )
-        .await;
+    let (status, late) = app.post_json(&status_url(&ids[3]), &json!({ "status": "late" }), Some(&admin)).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{late}");
 
     let priced_biblio = create_periodical(&app, &admin, &format!("Revue sans prix {suffix}")).await;
@@ -474,10 +343,7 @@ async fn staff_statuses_late_grace_and_receipt_without_an_item() {
     let only = &priced["issues"][0];
     let (status, received) = app
         .post_json(
-            &format!(
-                "/api/v1/serials/subscriptions/{priced_id}/issues/{}/receive",
-                only["id"].as_str().unwrap()
-            ),
+            &format!("/api/v1/serials/subscriptions/{priced_id}/issues/{}/receive", only["id"].as_str().unwrap()),
             &json!({}),
             Some(&admin),
         )
@@ -486,10 +352,7 @@ async fn staff_statuses_late_grace_and_receipt_without_an_item() {
     let item_id: i64 = received["itemId"].as_str().expect("item").parse().unwrap();
     let copy = copy_row(&app, item_id).await;
     assert_eq!(copy.price, None);
-    assert!(
-        !copy.borrowable,
-        "the only regular issue stays in the library"
-    );
+    assert!(!copy.borrowable, "the only regular issue stays in the library");
 }
 
 async fn set_borrowable(app: &TestApp, item_id: i64, borrowable: bool) {
@@ -503,11 +366,7 @@ async fn set_borrowable(app: &TestApp, item_id: i64, borrowable: bool) {
 
 async fn receive(app: &TestApp, token: &str, subscription_id: &str, issue_id: &str) -> Value {
     let (status, body) = app
-        .post_json(
-            &format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{issue_id}/receive"),
-            &json!({}),
-            Some(token),
-        )
+        .post_json(&format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{issue_id}/receive"), &json!({}), Some(token))
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     body
@@ -546,67 +405,32 @@ async fn manual_not_borrowable_survives_a_later_receipt() {
     assert_eq!(status, StatusCode::CREATED, "{created}");
     let subscription_id = created["id"].as_str().expect("id");
     let issues = created["issues"].as_array().expect("issues");
-    let id_412 = issue_with_x(issues, 412)["id"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    let id_413 = issue_with_x(issues, 413)["id"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    let id_414 = issue_with_x(issues, 414)["id"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let id_412 = issue_with_x(issues, 412)["id"].as_str().unwrap().to_string();
+    let id_413 = issue_with_x(issues, 413)["id"].as_str().unwrap().to_string();
+    let id_414 = issue_with_x(issues, 414)["id"].as_str().unwrap().to_string();
 
     let received_413 = receive(&app, &admin, subscription_id, &id_413).await;
     let item_413: i64 = received_413["itemId"].as_str().unwrap().parse().unwrap();
-    assert!(
-        copy_row(&app, item_413).await.borrowable,
-        "the rule is off, so the first copy stays loanable"
-    );
+    assert!(copy_row(&app, item_413).await.borrowable, "the rule is off, so the first copy stays loanable");
     set_borrowable(&app, item_413, false).await;
 
-    let (status, stored) = app
-        .get_json_with_auth(
-            &format!("/api/v1/serials/subscriptions/{subscription_id}"),
-            &admin,
-        )
-        .await;
+    let (status, stored) = app.get_json_with_auth(&format!("/api/v1/serials/subscriptions/{subscription_id}"), &admin).await;
     assert_eq!(status, StatusCode::OK, "{stored}");
     let mut update = stored.clone();
     update["latestIssueLibraryUseOnly"] = json!(true);
-    let (status, updated) = app
-        .put_json(
-            &format!("/api/v1/serials/subscriptions/{subscription_id}"),
-            &update,
-            Some(&admin),
-        )
-        .await;
+    let (status, updated) = app.put_json(&format!("/api/v1/serials/subscriptions/{subscription_id}"), &update, Some(&admin)).await;
     assert_eq!(status, StatusCode::OK, "{updated}");
 
     let received_412 = receive(&app, &admin, subscription_id, &id_412).await;
     let item_412: i64 = received_412["itemId"].as_str().unwrap().parse().unwrap();
-    assert!(
-        copy_row(&app, item_412).await.borrowable,
-        "412 is older than 413, so it is loanable"
-    );
-    assert!(
-        !copy_row(&app, item_413).await.borrowable,
-        "413 was already non-borrowable before the rule held it"
-    );
+    assert!(copy_row(&app, item_412).await.borrowable, "412 is older than 413, so it is loanable");
+    assert!(!copy_row(&app, item_413).await.borrowable, "413 was already non-borrowable before the rule held it");
     set_borrowable(&app, item_412, false).await;
 
     let received_414 = receive(&app, &admin, subscription_id, &id_414).await;
     let item_414: i64 = received_414["itemId"].as_str().unwrap().parse().unwrap();
-    assert!(
-        !copy_row(&app, item_414).await.borrowable,
-        "414 is the new latest issue"
-    );
-    assert!(
-        !copy_row(&app, item_412).await.borrowable,
-        "an older copy marked non-borrowable by staff stays that way"
-    );
+    assert!(!copy_row(&app, item_414).await.borrowable, "414 is the new latest issue");
+    assert!(!copy_row(&app, item_412).await.borrowable, "an older copy marked non-borrowable by staff stays that way");
     assert!(
         !copy_row(&app, item_413).await.borrowable,
         "the previous latest was non-borrowable before the rule, so it stays that way"
@@ -646,18 +470,13 @@ async fn concurrent_receipt_of_the_same_issue_keeps_one_item() {
         .await;
     assert_eq!(status, StatusCode::CREATED, "{created}");
     let subscription_id = created["id"].as_str().expect("id").to_string();
-    let issue_id = created["issues"][0]["id"]
-        .as_str()
-        .expect("issue")
-        .to_string();
+    let issue_id = created["issues"][0]["id"].as_str().expect("issue").to_string();
     let issue_num: i64 = issue_id.parse().unwrap();
 
     let app = Arc::new(app);
     let pool = app.state.services.repository.pool().clone();
     let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
-    let mut lock_conn = sqlx::postgres::PgConnection::connect(&database_url)
-        .await
-        .expect("lock connection");
+    let mut lock_conn = sqlx::postgres::PgConnection::connect(&database_url).await.expect("lock connection");
     let mut tx = lock_conn.begin().await.expect("lock transaction");
     sqlx::query("SELECT id FROM serial_issues WHERE id = $1 FOR UPDATE")
         .bind(issue_num)
@@ -665,8 +484,7 @@ async fn concurrent_receipt_of_the_same_issue_keeps_one_item() {
         .await
         .expect("lock issue");
 
-    let receive =
-        format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{issue_id}/receive");
+    let receive = format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{issue_id}/receive");
     let first = {
         let app = Arc::clone(&app);
         let admin = admin.clone();
@@ -687,22 +505,16 @@ async fn concurrent_receipt_of_the_same_issue_keeps_one_item() {
     let (status_a, body_a) = first.await.expect("first receipt");
     let (status_b, body_b) = second.await.expect("second receipt");
     assert!(
-        (status_a == StatusCode::OK && status_b == StatusCode::CONFLICT)
-            || (status_a == StatusCode::CONFLICT && status_b == StatusCode::OK),
+        (status_a == StatusCode::OK && status_b == StatusCode::CONFLICT) || (status_a == StatusCode::CONFLICT && status_b == StatusCode::OK),
         "one receipt wins and the other conflicts: {status_a} {body_a} {status_b} {body_b}"
     );
 
-    let copies: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*)::bigint FROM items WHERE biblio_id = $1 AND archived_at IS NULL",
-    )
-    .bind(biblio_num)
-    .fetch_one(&pool)
-    .await
-    .expect("count items");
-    assert_eq!(
-        copies, 1,
-        "a conflicting receipt must not leave an orphan copy"
-    );
+    let copies: i64 = sqlx::query_scalar("SELECT COUNT(*)::bigint FROM items WHERE biblio_id = $1 AND archived_at IS NULL")
+        .bind(biblio_num)
+        .fetch_one(&pool)
+        .await
+        .expect("count items");
+    assert_eq!(copies, 1, "a conflicting receipt must not leave an orphan copy");
 
     let linked: i64 = sqlx::query_scalar(
         "SELECT COUNT(*)::bigint FROM serial_issues \
@@ -761,9 +573,7 @@ async fn concurrent_receipt_of_two_issues_keeps_only_the_newest_in_the_library()
     // Hold the subscription so both receipts pass the unlocked status check, then
     // queue on the same row. Releasing it lets them run one after the other.
     let database_url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
-    let mut lock_conn = sqlx::postgres::PgConnection::connect(&database_url)
-        .await
-        .expect("lock connection");
+    let mut lock_conn = sqlx::postgres::PgConnection::connect(&database_url).await.expect("lock connection");
     let mut tx = lock_conn.begin().await.expect("lock transaction");
     sqlx::query("SELECT id FROM serial_subscriptions WHERE id = $1 FOR UPDATE")
         .bind(subscription_num)
@@ -771,10 +581,8 @@ async fn concurrent_receipt_of_two_issues_keeps_only_the_newest_in_the_library()
         .await
         .expect("lock subscription");
 
-    let receive_412 =
-        format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{id_412}/receive");
-    let receive_413 =
-        format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{id_413}/receive");
+    let receive_412 = format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{id_412}/receive");
+    let receive_413 = format!("/api/v1/serials/subscriptions/{subscription_id}/issues/{id_413}/receive");
     let first = {
         let app = Arc::clone(&app);
         let admin = admin.clone();
@@ -787,10 +595,7 @@ async fn concurrent_receipt_of_two_issues_keeps_only_the_newest_in_the_library()
     };
 
     tokio::time::sleep(Duration::from_secs(1)).await;
-    assert!(
-        !first.is_finished() && !second.is_finished(),
-        "both receipts must wait on the subscription lock"
-    );
+    assert!(!first.is_finished() && !second.is_finished(), "both receipts must wait on the subscription lock");
     tx.rollback().await.expect("release subscription lock");
 
     let (status_a, body_a) = first.await.expect("receipt 412");
@@ -810,15 +615,9 @@ async fn concurrent_receipt_of_two_issues_keeps_only_the_newest_in_the_library()
     .expect("arrived copies");
     let held = rows.iter().filter(|row| !row.1).count();
     assert_eq!(held, 1, "exactly one copy stays in the library: {rows:?}");
-    let newest = rows
-        .iter()
-        .max_by_key(|row| row.2)
-        .expect("an arrived issue");
+    let newest = rows.iter().max_by_key(|row| row.2).expect("an arrived issue");
     assert_eq!(newest.0, 413, "413 has the newest planned date: {rows:?}");
-    assert!(
-        !newest.1,
-        "the newest planned issue stays non-borrowable: {rows:?}"
-    );
+    assert!(!newest.1, "the newest planned issue stays non-borrowable: {rows:?}");
 }
 
 #[tokio::test]
@@ -828,11 +627,7 @@ async fn mark_late_uses_the_library_local_date() {
     };
     let admin = fixtures::ensure_first_setup(&app).await;
     let pool = app.state.services.repository.pool().clone();
-    let previous: Option<String> =
-        sqlx::query_scalar("SELECT timezone FROM library_info WHERE id = 1")
-            .fetch_one(&pool)
-            .await
-            .expect("library timezone");
+    let previous: Option<String> = sqlx::query_scalar("SELECT timezone FROM library_info WHERE id = 1").fetch_one(&pool).await.expect("library timezone");
 
     let now = Utc::now();
     let utc_today = now.date_naive();
@@ -843,19 +638,12 @@ async fn mark_late_uses_the_library_local_date() {
     let (zone, planned, expect_late) = if ahead_today > utc_today {
         ("Pacific/Kiritimati", utc_today, true)
     } else {
-        assert!(
-            behind_today < utc_today,
-            "Kiritimati and Pago Pago cannot both share the UTC date"
-        );
+        assert!(behind_today < utc_today, "Kiritimati and Pago Pago cannot both share the UTC date");
         ("Pacific/Pago_Pago", behind_today, false)
     };
 
     let outcome = async {
-        sqlx::query("UPDATE library_info SET timezone = $1 WHERE id = 1")
-            .bind(zone)
-            .execute(&pool)
-            .await
-            .expect("set timezone");
+        sqlx::query("UPDATE library_info SET timezone = $1 WHERE id = 1").bind(zone).execute(&pool).await.expect("set timezone");
 
         let monthly = frequency_id(&app, &admin, "1/month").await;
         let pattern = pattern_id(&app, &admin, "n° {X}").await;
@@ -883,11 +671,7 @@ async fn mark_late_uses_the_library_local_date() {
             .await;
         assert_eq!(status, StatusCode::CREATED, "{created}");
         let subscription_id = created["id"].as_str().expect("id");
-        let issue_num: i64 = created["issues"][0]["id"]
-            .as_str()
-            .expect("issue")
-            .parse()
-            .unwrap();
+        let issue_num: i64 = created["issues"][0]["id"].as_str().expect("issue").parse().unwrap();
         sqlx::query("UPDATE serial_issues SET planned_date = $2 WHERE id = $1")
             .bind(issue_num)
             .bind(planned)
@@ -895,13 +679,7 @@ async fn mark_late_uses_the_library_local_date() {
             .await
             .expect("planned date");
 
-        let (status, marked) = app
-            .post_json(
-                &format!("/api/v1/serials/subscriptions/{subscription_id}/mark-late"),
-                &json!({}),
-                Some(&admin),
-            )
-            .await;
+        let (status, marked) = app.post_json(&format!("/api/v1/serials/subscriptions/{subscription_id}/mark-late"), &json!({}), Some(&admin)).await;
         assert_eq!(status, StatusCode::OK, "{marked}");
         let late_count = marked["issues"].as_array().expect("issues").len();
         let stored: String = sqlx::query_scalar("SELECT status FROM serial_issues WHERE id = $1")
@@ -924,10 +702,7 @@ async fn mark_late_uses_the_library_local_date() {
         assert_eq!(late_count, 1, "local date is after the planned date");
         assert_eq!(stored, "late");
     } else {
-        assert_eq!(
-            late_count, 0,
-            "UTC is already the next day, but the library date is not"
-        );
+        assert_eq!(late_count, 0, "UTC is already the next day, but the library date is not");
         assert_eq!(stored, "expected");
     }
 }
