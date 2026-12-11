@@ -646,8 +646,47 @@ pub struct UserQuery {
     pub overdue_loans: Option<bool>,
     /// When `true`, patrons with a positive unpaid fine balance.
     pub unpaid_fines: Option<bool>,
+    /// Sort column (default `name`: last name then first name).
+    pub sort: Option<UserSort>,
+    /// `asc` (default) or `desc`.
+    pub direction: Option<super::ListDirection>,
     pub page: Option<i64>,
     pub per_page: Option<i64>,
+}
+
+/// Column used to sort `GET /users`.
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum UserSort {
+    #[default]
+    Name,
+    Barcode,
+    PublicType,
+    Loans,
+    LateLoans,
+    ExpiryAt,
+    CreatedAt,
+}
+
+impl UserQuery {
+    /// `ORDER BY` expressions for the staff user list. The SQL is chosen from the query
+    /// enums, never from raw input. `id` keeps the order stable across pages.
+    #[must_use]
+    pub fn order_sql(&self) -> String {
+        let dir = self.direction.unwrap_or_default().sql();
+        let tiebreak = "lower(u.lastname), lower(u.firstname), u.id";
+        match self.sort.unwrap_or_default() {
+            UserSort::Name => {
+                format!("lower(u.lastname) {dir}, lower(u.firstname) {dir}, u.id {dir}")
+            }
+            UserSort::Barcode => format!("u.barcode {dir} NULLS LAST, u.id {dir}"),
+            UserSort::PublicType => format!("pt.label {dir} NULLS LAST, {tiebreak}"),
+            UserSort::Loans => format!("nb_loans {dir}, {tiebreak}"),
+            UserSort::LateLoans => format!("nb_late_loans {dir}, {tiebreak}"),
+            UserSort::ExpiryAt => format!("u.expiry_at {dir} NULLS LAST, {tiebreak}"),
+            UserSort::CreatedAt => format!("u.created_at {dir} NULLS LAST, u.id {dir}"),
+        }
+    }
 }
 
 /// `guardianId` on create/update payloads.
@@ -1615,5 +1654,44 @@ mod rights_order_tests {
         assert!(higher.exceeds(&base));
         assert!(!base.exceeds(&higher));
         assert!(!base.exceeds(&base.clone()));
+    }
+}
+
+#[cfg(test)]
+mod user_query_order_tests {
+    use super::{UserQuery, UserSort};
+    use crate::models::ListDirection;
+
+    fn query(sort: Option<UserSort>, direction: Option<ListDirection>) -> UserQuery {
+        let mut q: UserQuery =
+            serde_json::from_value(serde_json::json!({})).unwrap_or_else(|_| unreachable!());
+        q.sort = sort;
+        q.direction = direction;
+        q
+    }
+
+    #[test]
+    fn default_is_name_ascending() {
+        assert_eq!(
+            query(None, None).order_sql(),
+            "lower(u.lastname) ASC, lower(u.firstname) ASC, u.id ASC"
+        );
+    }
+
+    #[test]
+    fn numeric_column_descending_keeps_name_tiebreak() {
+        assert_eq!(
+            query(Some(UserSort::LateLoans), Some(ListDirection::Desc)).order_sql(),
+            "nb_late_loans DESC, lower(u.lastname), lower(u.firstname), u.id"
+        );
+    }
+
+    #[test]
+    fn query_string_names() {
+        let q: UserQuery =
+            serde_json::from_value(serde_json::json!({"sort": "expiryAt", "direction": "desc"}))
+                .unwrap_or_else(|_| unreachable!());
+        assert_eq!(q.sort, Some(UserSort::ExpiryAt));
+        assert_eq!(q.direction, Some(ListDirection::Desc));
     }
 }

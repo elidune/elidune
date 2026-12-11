@@ -42,3 +42,4 @@ export { default as BarcodeCameraScannerModal } from './BarcodeCameraScannerModa
 export { default as BarcodeScanField } from './BarcodeScanField';
 export { default as SectionTabBar } from './SectionTabBar';
 export type { SectionTabItem } from './SectionTabBar';
+export { default as SortableHeader } from './SortableHeader';

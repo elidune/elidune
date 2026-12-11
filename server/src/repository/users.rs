@@ -846,11 +846,16 @@ impl Repository {
                    (SELECT COUNT(*) FROM loans l WHERE l.user_id = u.id AND l.returned_at IS NULL) as nb_loans,
                    (SELECT COUNT(*) FROM loans l WHERE l.user_id = u.id AND l.returned_at IS NULL AND l.expiry_at < NOW()) as nb_late_loans
             FROM users u
+            LEFT JOIN public_types pt ON pt.id = u.public_type
             {}{}
-            ORDER BY u.lastname, u.firstname
+            ORDER BY {}
             LIMIT {} OFFSET {}
             "#,
-            where_clause, status_filter, per_page, offset
+            where_clause,
+            status_filter,
+            query.order_sql(),
+            per_page,
+            offset
         );
 
         let mut select_builder = sqlx::query_as::<_, UserShortRow>(&select_query);

@@ -25,7 +25,8 @@ import { getListScrollRoot } from '@/utils/listScrollRoot';
 import { patronId } from '@/utils/patronLink';
 import { RenewSubscriptionModal, UserListCard, UsersDesktopList } from '@/components/users';
 import api from '@/services/api';
-import { canManageUsers, type UserShort } from '@/types';
+import { canManageUsers, type UserShort, type UserSort } from '@/types';
+import { nextSort, type ListDirection } from '@/utils/listSort';
 import { useAuth } from '@/contexts/AuthContext';
 import { localizedAccountTypeLabel } from '@/utils/accountTypeDisplay';
 import { localizedPublicTypeLabel } from '@/utils/publicTypeDisplay';
@@ -40,6 +41,19 @@ type UsersListFilters = {
   accountType: string;
   publicType: string;
   circulation: CirculationFilter[];
+};
+
+const DEFAULT_USERS_SORT: { column: UserSort; direction: ListDirection } = { column: 'name', direction: 'asc' };
+
+/** Counts start with the largest values; text and dates start A→Z / soonest first. */
+const USERS_SORT_FIRST_DIRECTION: Record<UserSort, ListDirection> = {
+  name: 'asc',
+  barcode: 'asc',
+  publicType: 'asc',
+  loans: 'desc',
+  lateLoans: 'desc',
+  expiryAt: 'asc',
+  createdAt: 'desc',
 };
 
 const emptyUsersListFilters = (): UsersListFilters => ({
@@ -61,6 +75,7 @@ export default function UsersPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchDraft, setSearchDraft] = useState('');
   const [listFilters, setListFilters] = useState<UsersListFilters>(emptyUsersListFilters);
+  const [sort, setSort] = useState<{ column: UserSort; direction: ListDirection }>(DEFAULT_USERS_SORT);
   const [renewModalUser, setRenewModalUser] = useState<UserShort | null>(null);
   const [deleteModalUser, setDeleteModalUser] = useState<UserShort | null>(null);
   const [deleteUserForce, setDeleteUserForce] = useState(false);
@@ -77,7 +92,7 @@ export default function UsersPage() {
     error: usersQueryError,
     refetch: refetchUsers,
   } = useInfiniteQuery({
-    queryKey: [...USERS_LIST_QUERY_ROOT, searchQuery, listFilters],
+    queryKey: [...USERS_LIST_QUERY_ROOT, searchQuery, listFilters, sort],
     queryFn: async ({ pageParam }) =>
       api.getUsers({
         name: searchQuery || undefined,
@@ -86,6 +101,8 @@ export default function UsersPage() {
         subscriptionExpired: listFilters.circulation.includes('subscriptionExpired') || undefined,
         overdueLoans: listFilters.circulation.includes('overdueLoans') || undefined,
         unpaidFines: listFilters.circulation.includes('unpaidFines') || undefined,
+        sort: sort.column,
+        direction: sort.direction,
         page: pageParam,
         perPage: USERS_PER_PAGE,
       }),
@@ -309,6 +326,8 @@ export default function UsersPage() {
                     onRowClick={handleRowClick}
                     onDelete={openDeleteModal}
                     onRenew={openRenewModal}
+                    sort={sort}
+                    onSort={(column) => setSort((current) => nextSort(current, column, USERS_SORT_FIRST_DIRECTION[column]))}
                   />
                 }
                 mobile={

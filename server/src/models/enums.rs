@@ -440,3 +440,27 @@ impl std::fmt::Display for EventType {
         write!(f, "{}", label)
     }
 }
+
+// ---------------------------------------------------------------------------
+// ListDirection
+// ---------------------------------------------------------------------------
+
+/// Sort direction for paginated list endpoints (`asc` by default).
+#[derive(Debug, Clone, Copy, Deserialize, ToSchema, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ListDirection {
+    #[default]
+    Asc,
+    Desc,
+}
+
+impl ListDirection {
+    /// SQL keyword for this direction.
+    #[must_use]
+    pub fn sql(self) -> &'static str {
+        match self {
+            Self::Asc => "ASC",
+            Self::Desc => "DESC",
+        }
+    }
+}
