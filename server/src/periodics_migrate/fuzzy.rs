@@ -20,7 +20,10 @@ pub fn key_similarity(a: &str, b: &str) -> f64 {
 /// Merge tiny typo clusters (few biblios) into a larger similar title.
 ///
 /// Avoids chaining merges across the whole catalog (which would collapse unrelated serials).
-pub fn suggest_cluster_merges(cluster_sizes: &HashMap<String, usize>, min_similarity: f64) -> HashMap<String, String> {
+pub fn suggest_cluster_merges(
+    cluster_sizes: &HashMap<String, usize>,
+    min_similarity: f64,
+) -> HashMap<String, String> {
     const MAX_SMALL_CLUSTER: usize = 3;
     let keys: Vec<String> = cluster_sizes.keys().cloned().collect();
     let mut merges = HashMap::new();
@@ -129,6 +132,9 @@ mod tests {
     fn suggest_merges_typo_into_larger() {
         let sizes = HashMap::from([("4 saisons".to_string(), 31), ("4 saisonns".to_string(), 1)]);
         let merges = suggest_cluster_merges(&sizes, 0.90);
-        assert_eq!(merges.get("4 saisonns").map(String::as_str), Some("4 saisons"));
+        assert_eq!(
+            merges.get("4 saisonns").map(String::as_str),
+            Some("4 saisons")
+        );
     }
 }

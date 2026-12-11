@@ -476,9 +476,16 @@ const CORS_ORIGINS_ENV: &str = "ELIDUNE_SERVER__CORS_ORIGINS";
 fn parse_origin_list(raw: &str) -> Result<Vec<String>, ConfigError> {
     let raw = raw.trim();
     if raw.starts_with('[') {
-        return serde_json::from_str(raw).map_err(|e| ConfigError::Message(format!("{CORS_ORIGINS_ENV}: invalid JSON array: {e}")));
+        return serde_json::from_str(raw).map_err(|e| {
+            ConfigError::Message(format!("{CORS_ORIGINS_ENV}: invalid JSON array: {e}"))
+        });
     }
-    Ok(raw.split(',').map(str::trim).filter(|origin| !origin.is_empty()).map(str::to_string).collect())
+    Ok(raw
+        .split(',')
+        .map(str::trim)
+        .filter(|origin| !origin.is_empty())
+        .map(str::to_string)
+        .collect())
 }
 
 impl AppConfig {
@@ -488,10 +495,14 @@ impl AppConfig {
     }
 
     /// Same as [`Self::load`] with an explicit environment map (`None`: process environment).
-    pub fn load_from(path: Option<impl AsRef<Path>>, env: Option<std::collections::HashMap<String, String>>) -> Result<Self, ConfigError> {
+    pub fn load_from(
+        path: Option<impl AsRef<Path>>,
+        env: Option<std::collections::HashMap<String, String>>,
+    ) -> Result<Self, ConfigError> {
         let mut builder = Config::builder();
         if let Some(path) = path {
-            builder = builder.add_source(File::from(path.as_ref().to_path_buf().as_path()).required(false));
+            builder = builder
+                .add_source(File::from(path.as_ref().to_path_buf().as_path()).required(false));
         }
 
         // List-valued keys are parsed here: config-rs list parsing would require
@@ -504,7 +515,14 @@ impl AppConfig {
             builder = builder.set_override("server.cors_origins", parse_origin_list(&raw)?)?;
         }
 
-        let config = builder.add_source(Environment::with_prefix("ELIDUNE").prefix_separator("_").separator("__").source(env)).build()?;
+        let config = builder
+            .add_source(
+                Environment::with_prefix("ELIDUNE")
+                    .prefix_separator("_")
+                    .separator("__")
+                    .source(env),
+            )
+            .build()?;
 
         let mut cfg: Self = config.try_deserialize()?;
         cfg.features.apply_profile();
@@ -520,7 +538,9 @@ impl AppConfig {
             return Err("users.jwt_secret is the sample default — set a strong secret via config or ELIDUNE_USERS__JWT_SECRET".into());
         }
         if self.users.jwt_secret.len() < MIN_SECRET_LEN {
-            return Err(format!("users.jwt_secret must be at least {MIN_SECRET_LEN} characters"));
+            return Err(format!(
+                "users.jwt_secret must be at least {MIN_SECRET_LEN} characters"
+            ));
         }
 
         let prod_mode = std::env::var("ELIDUNE_PRODUCTION").ok().as_deref() == Some("true");
@@ -541,7 +561,12 @@ impl AppConfig {
         if self.email.smtp_host.trim().is_empty() {
             return None;
         }
-        let configured = self.server.public_base_url.as_deref().map(str::trim).filter(|value| !value.is_empty());
+        let configured = self
+            .server
+            .public_base_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|value| !value.is_empty());
         match configured {
             None => Some("ELIDUNE_SERVER__PUBLIC_BASE_URL is unset while email is enabled; outgoing links fall back to localhost. Set the public UI origin before sending mail."),
             Some(url) if public_base_url_is_local(url) => {
@@ -587,8 +612,10 @@ impl AppConfig {
 
     /// Minimal configuration for integration tests (uses `DATABASE_URL` / `REDIS_URL` env vars).
     pub fn for_test() -> Self {
-        let database_url = std::env::var("DATABASE_URL").unwrap_or_else(|_| "postgres://elidune:elidune@localhost:5432/elidune_test".into());
-        let redis_url = std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".into());
+        let database_url = std::env::var("DATABASE_URL")
+            .unwrap_or_else(|_| "postgres://elidune:elidune@localhost:5432/elidune_test".into());
+        let redis_url =
+            std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".into());
 
         Self {
             server: ServerConfig::default(),
@@ -645,7 +672,10 @@ impl AppConfig {
 
 fn public_base_url_is_local(url: &str) -> bool {
     let lower = url.to_ascii_lowercase();
-    lower.contains("://localhost") || lower.contains("://127.0.0.1") || lower.contains("://[::1]") || lower.contains("://0.0.0.0")
+    lower.contains("://localhost")
+        || lower.contains("://127.0.0.1")
+        || lower.contains("://[::1]")
+        || lower.contains("://0.0.0.0")
 }
 
 impl Default for ServerConfig {
@@ -688,21 +718,40 @@ mod tests {
     use super::{AppConfig, DatabaseConfig, MeilisearchConfig};
 
     fn load_with_env(vars: &[(&str, &str)]) -> AppConfig {
-        let mut env: std::collections::HashMap<String, String> = vars.iter().map(|(k, v)| ((*k).to_string(), (*v).to_string())).collect();
-        env.entry("ELIDUNE_DATABASE__URL".into()).or_insert_with(|| "postgres://localhost/elidune".into());
+        let mut env: std::collections::HashMap<String, String> = vars
+            .iter()
+            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+            .collect();
+        env.entry("ELIDUNE_DATABASE__URL".into())
+            .or_insert_with(|| "postgres://localhost/elidune".into());
         AppConfig::load_from(Some("config/sample.toml"), Some(env)).expect("load config")
     }
 
     #[test]
     fn cors_origins_env_accepts_a_comma_separated_list() {
-        let cfg = load_with_env(&[("ELIDUNE_SERVER__CORS_ORIGINS", "https://a.example.org, https://b.example.org")]);
-        assert_eq!(cfg.server.cors_origins, Some(vec!["https://a.example.org".to_string(), "https://b.example.org".to_string()]));
+        let cfg = load_with_env(&[(
+            "ELIDUNE_SERVER__CORS_ORIGINS",
+            "https://a.example.org, https://b.example.org",
+        )]);
+        assert_eq!(
+            cfg.server.cors_origins,
+            Some(vec![
+                "https://a.example.org".to_string(),
+                "https://b.example.org".to_string()
+            ])
+        );
     }
 
     #[test]
     fn cors_origins_env_accepts_a_json_array() {
-        let cfg = load_with_env(&[("ELIDUNE_SERVER__CORS_ORIGINS", r#"["https://a.example.org"]"#)]);
-        assert_eq!(cfg.server.cors_origins, Some(vec!["https://a.example.org".to_string()]));
+        let cfg = load_with_env(&[(
+            "ELIDUNE_SERVER__CORS_ORIGINS",
+            r#"["https://a.example.org"]"#,
+        )]);
+        assert_eq!(
+            cfg.server.cors_origins,
+            Some(vec!["https://a.example.org".to_string()])
+        );
     }
 
     #[test]
@@ -710,15 +759,22 @@ mod tests {
         let cfg = load_with_env(&[
             ("ELIDUNE_SERVER__CORS_ORIGINS", "https://a.example.org"),
             ("ELIDUNE_USERS__JWT_SECRET", "000123,456"),
-            ("ELIDUNE_SERVER__TRUSTED_PROXIES", "127.0.0.1/32,172.17.0.1/32"),
+            (
+                "ELIDUNE_SERVER__TRUSTED_PROXIES",
+                "127.0.0.1/32,172.17.0.1/32",
+            ),
         ]);
         assert_eq!(cfg.users.jwt_secret, "000123,456");
-        assert_eq!(cfg.server.trusted_proxies.as_deref(), Some("127.0.0.1/32,172.17.0.1/32"));
+        assert_eq!(
+            cfg.server.trusted_proxies.as_deref(),
+            Some("127.0.0.1/32,172.17.0.1/32")
+        );
     }
 
     #[test]
     fn database_pool_sizes_default_when_omitted() {
-        let db: DatabaseConfig = serde_json::from_str(r#"{"url":"postgres://localhost/elidune"}"#).expect("db config");
+        let db: DatabaseConfig =
+            serde_json::from_str(r#"{"url":"postgres://localhost/elidune"}"#).expect("db config");
         assert_eq!(db.max_connections, 10);
         assert_eq!(db.min_connections, 2);
     }
@@ -731,7 +787,9 @@ mod tests {
         let unset = cfg.email_public_base_url_warning().expect("unset warning");
         assert!(unset.contains("unset"));
         cfg.server.public_base_url = Some("http://localhost:8181".into());
-        let local = cfg.email_public_base_url_warning().expect("localhost warning");
+        let local = cfg
+            .email_public_base_url_warning()
+            .expect("localhost warning");
         assert!(local.contains("localhost"));
         cfg.server.public_base_url = Some("https://library.example.org".into());
         assert!(cfg.email_public_base_url_warning().is_none());

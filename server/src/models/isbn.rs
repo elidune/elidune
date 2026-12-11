@@ -55,7 +55,8 @@ pub fn clean(raw: &str) -> String {
         })
         .map(|c| c.to_ascii_uppercase())
         .collect();
-    kept.strip_prefix("ISBN").map_or(kept.clone(), str::to_owned)
+    kept.strip_prefix("ISBN")
+        .map_or(kept.clone(), str::to_owned)
 }
 
 fn digit_values(s: &str) -> Option<Vec<u32>> {
@@ -67,7 +68,11 @@ pub fn isbn13_check_ok(s: &str) -> bool {
     let Some(d) = digit_values(s).filter(|d| d.len() == 13) else {
         return false;
     };
-    let sum: u32 = d.iter().enumerate().map(|(i, v)| if i % 2 == 0 { *v } else { v * 3 }).sum();
+    let sum: u32 = d
+        .iter()
+        .enumerate()
+        .map(|(i, v)| if i % 2 == 0 { *v } else { v * 3 })
+        .sum();
     sum.is_multiple_of(10)
 }
 
@@ -87,7 +92,12 @@ pub fn isbn10_check_ok(s: &str) -> bool {
             Err(_) => return false,
         },
     };
-    let sum: u32 = d.iter().zip((2..=10).rev()).map(|(v, w)| v * w).sum::<u32>() + check;
+    let sum: u32 = d
+        .iter()
+        .zip((2..=10).rev())
+        .map(|(v, w)| v * w)
+        .sum::<u32>()
+        + check;
     sum.is_multiple_of(11)
 }
 
@@ -166,7 +176,12 @@ fn canonical_13(s: &str) -> String {
         return s.to_owned();
     }
     let body = format!("978{}", &s[..9]);
-    let sum: u32 = body.chars().filter_map(|c| c.to_digit(10)).enumerate().map(|(i, v)| if i % 2 == 0 { v } else { v * 3 }).sum();
+    let sum: u32 = body
+        .chars()
+        .filter_map(|c| c.to_digit(10))
+        .enumerate()
+        .map(|(i, v)| if i % 2 == 0 { v } else { v * 3 })
+        .sum();
     format!("{body}{}", (10 - sum % 10) % 10)
 }
 
@@ -182,13 +197,25 @@ pub fn check(raw: &str) -> Result<Option<CheckedIsbn>, IsbnRejection> {
     let well_formed = match s.len() {
         0 => return Ok(None),
         13 => s.bytes().all(|b| b.is_ascii_digit()),
-        10 => s[..9].bytes().all(|b| b.is_ascii_digit()) && s.bytes().last().is_some_and(|b| b.is_ascii_digit() || b == b'X'),
+        10 => {
+            s[..9].bytes().all(|b| b.is_ascii_digit())
+                && s.bytes()
+                    .last()
+                    .is_some_and(|b| b.is_ascii_digit() || b == b'X')
+        }
         12 => s.bytes().all(|b| b.is_ascii_digit()),
         _ => false,
     };
     if well_formed {
-        let check_digit_ok = if s.len() == 12 { upc_a_check_ok(&s) } else { run_is_valid(&s) };
-        return Ok(Some(CheckedIsbn { isbn: Isbn::new(s), check_digit_ok }));
+        let check_digit_ok = if s.len() == 12 {
+            upc_a_check_ok(&s)
+        } else {
+            run_is_valid(&s)
+        };
+        return Ok(Some(CheckedIsbn {
+            isbn: Isbn::new(s),
+            check_digit_ok,
+        }));
     }
     let parts = split_concatenated(&s);
     if !parts.is_empty() {
@@ -207,7 +234,13 @@ pub fn check(raw: &str) -> Result<Option<CheckedIsbn>, IsbnRejection> {
 pub fn extract(raw: &str) -> Vec<CheckedIsbn> {
     match check(raw) {
         Ok(Some(c)) => vec![c],
-        Err(IsbnRejection::Multiple(parts)) => parts.into_iter().map(|isbn| CheckedIsbn { isbn, check_digit_ok: true }).collect(),
+        Err(IsbnRejection::Multiple(parts)) => parts
+            .into_iter()
+            .map(|isbn| CheckedIsbn {
+                isbn,
+                check_digit_ok: true,
+            })
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -218,8 +251,14 @@ pub fn extract(raw: &str) -> Vec<CheckedIsbn> {
 #[must_use]
 pub fn check_digit_warning(value: &str) -> crate::models::import_report::FieldWarning {
     let (code, message) = match identifier_kind(&clean(value)) {
-        IdentifierKind::Isbn => (error_code::ISBN_CHECK_DIGIT, "The ISBN check digit is wrong: check the ISBN on the back of the book."),
-        IdentifierKind::Ean13 | IdentifierKind::UpcA => (error_code::EAN_CHECK_DIGIT, "The EAN/UPC check digit is wrong: check the code on the item."),
+        IdentifierKind::Isbn => (
+            error_code::ISBN_CHECK_DIGIT,
+            "The ISBN check digit is wrong: check the ISBN on the back of the book.",
+        ),
+        IdentifierKind::Ean13 | IdentifierKind::UpcA => (
+            error_code::EAN_CHECK_DIGIT,
+            "The EAN/UPC check digit is wrong: check the code on the item.",
+        ),
     };
     crate::models::import_report::FieldWarning {
         field: "isbn".to_owned(),
@@ -322,7 +361,14 @@ mod tests {
 
     #[test]
     fn wrong_length_is_rejected() {
-        for bad in ["123", "97820704085", "97820704085", "12345678901", "20704085", "ABCDEFGHIJ"] {
+        for bad in [
+            "123",
+            "97820704085",
+            "97820704085",
+            "12345678901",
+            "20704085",
+            "ABCDEFGHIJ",
+        ] {
             assert_eq!(check(bad), Err(IsbnRejection::InvalidFormat), "{bad}");
         }
     }
@@ -379,9 +425,15 @@ mod tests {
     #[test]
     fn rejections_map_to_a_422_that_names_the_isbn_field() {
         let cases = [
-            (IsbnRejection::Multiple(vec![Isbn::new(VALID_13[0]); 2]), error_code::ISBN_MULTIPLE),
+            (
+                IsbnRejection::Multiple(vec![Isbn::new(VALID_13[0]); 2]),
+                error_code::ISBN_MULTIPLE,
+            ),
             (IsbnRejection::TooLong, error_code::ISBN_TOO_LONG),
-            (IsbnRejection::InvalidFormat, error_code::ISBN_INVALID_FORMAT),
+            (
+                IsbnRejection::InvalidFormat,
+                error_code::ISBN_INVALID_FORMAT,
+            ),
         ];
         for (rejection, code) in cases {
             let err = AppError::from(rejection);
@@ -460,6 +512,9 @@ mod commercial_code_tests {
     fn a_wrong_key_on_a_commercial_code_is_a_warning_with_its_own_code() {
         let w = check_digit_warning("3012345678903");
         assert_eq!(w.code, "ean_check_digit");
-        assert_eq!(check_digit_warning("9782070408505").code, "isbn_check_digit");
+        assert_eq!(
+            check_digit_warning("9782070408505").code,
+            "isbn_check_digit"
+        );
     }
 }

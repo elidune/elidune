@@ -11,12 +11,21 @@ use serde_json::{json, Value};
 /// Valid ISBN-13 (978 prefix) derived from a per-run number, so reruns never collide.
 fn unique_isbn13() -> String {
     let body = format!("978{:09}", fixtures::unique_suffix() % 1_000_000_000);
-    let sum: u32 = body.chars().filter_map(|c| c.to_digit(10)).enumerate().map(|(i, d)| if i % 2 == 0 { d } else { d * 3 }).sum();
+    let sum: u32 = body
+        .chars()
+        .filter_map(|c| c.to_digit(10))
+        .enumerate()
+        .map(|(i, d)| if i % 2 == 0 { d } else { d * 3 })
+        .sum();
     format!("{body}{}", (10 - sum % 10) % 10)
 }
 
 fn wrong_check_digit(isbn: &str) -> String {
-    let last = isbn.chars().last().and_then(|c| c.to_digit(10)).unwrap_or(0);
+    let last = isbn
+        .chars()
+        .last()
+        .and_then(|c| c.to_digit(10))
+        .unwrap_or(0);
     format!("{}{}", &isbn[..12], (last + 1) % 10)
 }
 
@@ -90,13 +99,19 @@ async fn a_wrong_check_digit_is_saved_with_a_warning_and_skips_the_duplicate_che
     let (status, first) = post_biblio(&app, &token, json!(bad)).await;
     assert_eq!(status, StatusCode::CREATED, "{first}");
     assert_eq!(first["biblio"]["isbn"], bad, "{first}");
-    let warnings = first["importReport"]["fieldWarnings"].as_array().expect("warnings");
+    let warnings = first["importReport"]["fieldWarnings"]
+        .as_array()
+        .expect("warnings");
     assert_eq!(warnings.len(), 1, "{first}");
     assert_eq!(warnings[0]["field"], "isbn");
     assert_eq!(warnings[0]["code"], "isbn_check_digit");
 
     let (status, second) = post_biblio(&app, &token, json!(bad)).await;
-    assert_eq!(status, StatusCode::CREATED, "no duplicate detection on a bad ISBN: {second}");
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "no duplicate detection on a bad ISBN: {second}"
+    );
 }
 
 #[tokio::test]
@@ -109,7 +124,10 @@ async fn a_correct_isbn_is_still_deduplicated() {
 
     let (status, first) = post_biblio(&app, &token, json!(good)).await;
     assert_eq!(status, StatusCode::CREATED, "{first}");
-    assert!(first["importReport"].get("fieldWarnings").is_none(), "{first}");
+    assert!(
+        first["importReport"].get("fieldWarnings").is_none(),
+        "{first}"
+    );
 
     let (status, second) = post_biblio(&app, &token, json!(good)).await;
     assert_eq!(status, StatusCode::CONFLICT, "{second}");
@@ -124,9 +142,21 @@ async fn a_hyphenated_isbn10_is_stored_normalised() {
     let token = fixtures::ensure_first_setup(&app).await;
     // Valid ISBN-10 built from the run number: 9 digits, then the mod-11 check digit.
     let body = format!("{:09}", fixtures::unique_suffix() % 1_000_000_000);
-    let sum: u32 = body.chars().filter_map(|c| c.to_digit(10)).zip((2..=10).rev()).map(|(d, w)| d * w).sum();
+    let sum: u32 = body
+        .chars()
+        .filter_map(|c| c.to_digit(10))
+        .zip((2..=10).rev())
+        .map(|(d, w)| d * w)
+        .sum();
     let check = (11 - sum % 11) % 11;
-    let isbn10 = format!("{body}{}", if check == 10 { "X".into() } else { check.to_string() });
+    let isbn10 = format!(
+        "{body}{}",
+        if check == 10 {
+            "X".into()
+        } else {
+            check.to_string()
+        }
+    );
     let formatted = format!("{}-{}-{}", &isbn10[..1], &isbn10[1..4], &isbn10[4..]);
 
     let (status, created) = post_biblio(&app, &token, json!(formatted)).await;
@@ -137,13 +167,21 @@ async fn a_hyphenated_isbn10_is_stored_normalised() {
 
 /// EAN-13 check digit of the 12 first digits (also the ISBN-13 algorithm).
 fn ean13_with_check(body12: &str) -> String {
-    let sum: u32 = body12.chars().filter_map(|c| c.to_digit(10)).enumerate().map(|(i, d)| if i % 2 == 0 { d } else { d * 3 }).sum();
+    let sum: u32 = body12
+        .chars()
+        .filter_map(|c| c.to_digit(10))
+        .enumerate()
+        .map(|(i, d)| if i % 2 == 0 { d } else { d * 3 })
+        .sum();
     format!("{body12}{}", (10 - sum % 10) % 10)
 }
 
 /// Commercial EAN-13 of a DVD / CD: prefix 3, unique per run, correct key.
 fn unique_dvd_ean13() -> String {
-    ean13_with_check(&format!("3{:011}", fixtures::unique_suffix() % 100_000_000_000))
+    ean13_with_check(&format!(
+        "3{:011}",
+        fixtures::unique_suffix() % 100_000_000_000
+    ))
 }
 
 /// UPC-A: 12 digits, key computed as EAN-13 on a leading 0.
@@ -181,7 +219,10 @@ async fn a_upc_a_is_accepted_and_a_wrong_key_is_only_a_warning() {
     let bad = format!("{}{}", &upc[..11], (last + 1) % 10);
     let (status, body) = post_biblio(&app, &token, json!(bad)).await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
-    assert_eq!(body["importReport"]["fieldWarnings"][0]["code"], "ean_check_digit", "{body}");
+    assert_eq!(
+        body["importReport"]["fieldWarnings"][0]["code"], "ean_check_digit",
+        "{body}"
+    );
 }
 
 #[tokio::test]

@@ -10,8 +10,10 @@ use crate::{
     models::{
         item::Item,
         serial::{
-            CombinedIssue, FrequencySpec, FrequencyUnit, LengthKind, NewSerialIssue, PredictionState, RecurringSkip, SerialIssue, SerialIssueStatus, SerialSubscription, SerialSubscriptionQuery,
-            SerialSubscriptionStatus, SerialSubscriptionWrite, SubscriptionLength,
+            CombinedIssue, FrequencySpec, FrequencyUnit, LengthKind, NewSerialIssue,
+            PredictionState, RecurringSkip, SerialIssue, SerialIssueStatus, SerialSubscription,
+            SerialSubscriptionQuery, SerialSubscriptionStatus, SerialSubscriptionWrite,
+            SubscriptionLength,
         },
     },
     serials::grace,
@@ -144,17 +146,33 @@ struct IssueRow {
 
 fn map_subscription_sql(err: sqlx::Error) -> AppError {
     let (code, constraint) = match &err {
-        sqlx::Error::Database(db) => (db.code().map(|code| code.into_owned()), db.constraint().map(str::to_string)),
+        sqlx::Error::Database(db) => (
+            db.code().map(|code| code.into_owned()),
+            db.constraint().map(str::to_string),
+        ),
         _ => (None, None),
     };
     match code.as_deref() {
         Some("23505") if constraint.as_deref() == Some("serial_subscriptions_one_active_uidx") => {
-            AppError::Conflict("An open serial subscription already exists for this periodical at this site".to_string())
+            AppError::Conflict(
+                "An open serial subscription already exists for this periodical at this site"
+                    .to_string(),
+            )
         }
-        Some("23505") if constraint.as_deref() == Some("serial_issues_subscription_slot_uidx") => AppError::Conflict("This horizon was already generated".to_string()),
-        Some("23505") if constraint.as_deref() == Some("serial_issues_subscription_sequence_uidx") => AppError::Conflict("This horizon was already generated".to_string()),
-        Some("23503") => AppError::Validation("A referenced serial subscription record does not exist".into()),
-        Some("23514") => AppError::Validation("Serial subscription values are outside the allowed range".to_string()),
+        Some("23505") if constraint.as_deref() == Some("serial_issues_subscription_slot_uidx") => {
+            AppError::Conflict("This horizon was already generated".to_string())
+        }
+        Some("23505")
+            if constraint.as_deref() == Some("serial_issues_subscription_sequence_uidx") =>
+        {
+            AppError::Conflict("This horizon was already generated".to_string())
+        }
+        Some("23503") => {
+            AppError::Validation("A referenced serial subscription record does not exist".into())
+        }
+        Some("23514") => AppError::Validation(
+            "Serial subscription values are outside the allowed range".to_string(),
+        ),
         _ => AppError::from(err),
     }
 }
@@ -168,22 +186,34 @@ fn fit_i32(value: u32, label: &str) -> AppResult<i32> {
 }
 
 fn blank(value: &Option<String>) -> Option<String> {
-    value.as_ref().map(|text| text.trim().to_string()).filter(|text| !text.is_empty())
+    value
+        .as_ref()
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
 }
 
 fn subscription_from_row(row: SubscriptionRow) -> AppResult<SerialSubscription> {
-    let length_kind = LengthKind::from_db_str(&row.length_kind).ok_or_else(|| AppError::Internal(format!("Unknown subscription length '{}'", row.length_kind)))?;
-    let status = SerialSubscriptionStatus::from_db_str(&row.status).ok_or_else(|| AppError::Internal(format!("Unknown subscription status '{}'", row.status)))?;
+    let length_kind = LengthKind::from_db_str(&row.length_kind).ok_or_else(|| {
+        AppError::Internal(format!("Unknown subscription length '{}'", row.length_kind))
+    })?;
+    let status = SerialSubscriptionStatus::from_db_str(&row.status).ok_or_else(|| {
+        AppError::Internal(format!("Unknown subscription status '{}'", row.status))
+    })?;
     let unit = match row.frequency_unit.as_deref() {
         None => None,
-        Some(value) => Some(FrequencyUnit::from_db_str(value).ok_or_else(|| AppError::Internal(format!("Unknown frequency unit '{value}'")))?),
+        Some(value) => Some(
+            FrequencyUnit::from_db_str(value)
+                .ok_or_else(|| AppError::Internal(format!("Unknown frequency unit '{value}'")))?,
+        ),
     };
     let spec = FrequencySpec {
         unit,
         issues_per_unit: row.issues_per_unit,
         units_per_issue: row.units_per_issue,
     };
-    let effective_grace_days = row.grace_days.or_else(|| grace::default_grace_days(&spec).and_then(|days| i32::try_from(days).ok()));
+    let effective_grace_days = row
+        .grace_days
+        .or_else(|| grace::default_grace_days(&spec).and_then(|days| i32::try_from(days).ok()));
     let mut irregularities = Vec::with_capacity(row.irregularities.len());
     for slot in row.irregularities {
         irregularities.push(non_negative_i32(slot, "irregularity")?);
@@ -238,14 +268,21 @@ fn subscription_from_row(row: SubscriptionRow) -> AppResult<SerialSubscription> 
 }
 
 fn issue_from_row(row: IssueRow) -> AppResult<SerialIssue> {
-    let status = SerialIssueStatus::from_db_str(&row.status).ok_or_else(|| AppError::Internal(format!("Unknown issue status '{}'", row.status)))?;
+    let status = SerialIssueStatus::from_db_str(&row.status)
+        .ok_or_else(|| AppError::Internal(format!("Unknown issue status '{}'", row.status)))?;
     Ok(SerialIssue {
         id: row.id,
         serial_subscription_id: row.serial_subscription_id,
         planned_date: row.planned_date,
         display_label: row.display_label,
-        sequence: row.sequence.map(|sequence| non_negative_i32(sequence, "sequence")).transpose()?,
-        slot: row.slot.map(|slot| non_negative_i32(slot, "slot")).transpose()?,
+        sequence: row
+            .sequence
+            .map(|sequence| non_negative_i32(sequence, "sequence"))
+            .transpose()?,
+        slot: row
+            .slot
+            .map(|slot| non_negative_i32(slot, "slot"))
+            .transpose()?,
         x: row.value_x,
         y: row.value_y,
         z: row.value_z,
@@ -262,11 +299,19 @@ fn issue_from_row(row: IssueRow) -> AppResult<SerialIssue> {
 fn page_window(query: &SerialSubscriptionQuery) -> (i64, i64, Option<String>) {
     let page = query.page.unwrap_or(1).max(1);
     let per_page = query.per_page.unwrap_or(50).clamp(1, 100);
-    let q = query.q.as_ref().map(|value| value.trim().to_string()).filter(|value| !value.is_empty());
+    let q = query
+        .q
+        .as_ref()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
     (per_page, (page - 1) * per_page, q)
 }
 
-async fn insert_issues(tx: &mut Transaction<'_, Postgres>, subscription_id: i64, issues: &[NewSerialIssue]) -> AppResult<()> {
+async fn insert_issues(
+    tx: &mut Transaction<'_, Postgres>,
+    subscription_id: i64,
+    issues: &[NewSerialIssue],
+) -> AppResult<()> {
     for issue in issues {
         sqlx::query(
             "INSERT INTO serial_issues ( \
@@ -301,27 +346,38 @@ fn cursor_i32(cursor: &PredictionState) -> AppResult<(i32, i32, i32, i32)> {
 
 impl Repository {
     pub async fn periodical_biblio(&self, biblio_id: i64) -> AppResult<()> {
-        let media_type: Option<String> = sqlx::query_scalar("SELECT media_type FROM biblios WHERE id = $1 AND archived_at IS NULL")
-            .bind(biblio_id)
-            .fetch_optional(&self.pool)
-            .await?;
+        let media_type: Option<String> = sqlx::query_scalar(
+            "SELECT media_type FROM biblios WHERE id = $1 AND archived_at IS NULL",
+        )
+        .bind(biblio_id)
+        .fetch_optional(&self.pool)
+        .await?;
         match media_type.as_deref() {
-            None => Err(AppError::NotFound(format!("Bibliographic record {biblio_id} not found"))),
+            None => Err(AppError::NotFound(format!(
+                "Bibliographic record {biblio_id} not found"
+            ))),
             Some("periodic") => Ok(()),
-            Some(_) => Err(AppError::Validation("A periodical bibliographic record is required".into())),
+            Some(_) => Err(AppError::Validation(
+                "A periodical bibliographic record is required".into(),
+            )),
         }
     }
 
-    pub async fn subscriptions_list(&self, query: &SerialSubscriptionQuery) -> AppResult<(Vec<SerialSubscription>, i64)> {
+    pub async fn subscriptions_list(
+        &self,
+        query: &SerialSubscriptionQuery,
+    ) -> AppResult<(Vec<SerialSubscription>, i64)> {
         let (limit, offset, q) = page_window(query);
         let status = query.status.map(SerialSubscriptionStatus::as_db_str);
-        let total: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*)::bigint {SUBSCRIPTION_FROM} WHERE {SEARCH_WHERE}"))
-            .bind(q.as_deref())
-            .bind(query.site_id)
-            .bind(query.vendor_id)
-            .bind(status)
-            .fetch_one(&self.pool)
-            .await?;
+        let total: i64 = sqlx::query_scalar(&format!(
+            "SELECT COUNT(*)::bigint {SUBSCRIPTION_FROM} WHERE {SEARCH_WHERE}"
+        ))
+        .bind(q.as_deref())
+        .bind(query.site_id)
+        .bind(query.vendor_id)
+        .bind(status)
+        .fetch_one(&self.pool)
+        .await?;
         let columns = subscription_select();
         let order = query.order_sql();
         let sql = format!(
@@ -338,7 +394,10 @@ impl Repository {
             .bind(offset)
             .fetch_all(&self.pool)
             .await?;
-        let subscriptions = rows.into_iter().map(subscription_from_row).collect::<AppResult<Vec<_>>>()?;
+        let subscriptions = rows
+            .into_iter()
+            .map(subscription_from_row)
+            .collect::<AppResult<Vec<_>>>()?;
         Ok((subscriptions, total))
     }
 
@@ -379,7 +438,12 @@ impl Repository {
         rows.into_iter().map(issue_from_row).collect()
     }
 
-    pub async fn subscriptions_insert(&self, data: &SerialSubscriptionWrite, cursor: &PredictionState, issues: &[NewSerialIssue]) -> AppResult<i64> {
+    pub async fn subscriptions_insert(
+        &self,
+        data: &SerialSubscriptionWrite,
+        cursor: &PredictionState,
+        issues: &[NewSerialIssue],
+    ) -> AppResult<i64> {
         let id = next_id();
         let (inner_x, inner_y, inner_z, next_slot) = cursor_i32(cursor)?;
         let irregularities = irregularities_of(&data.irregularities)?;
@@ -444,7 +508,13 @@ impl Repository {
         Ok(id)
     }
 
-    pub async fn subscriptions_update(&self, id: i64, data: &SerialSubscriptionWrite, cursor: &PredictionState, new_issues: &[NewSerialIssue]) -> AppResult<()> {
+    pub async fn subscriptions_update(
+        &self,
+        id: i64,
+        data: &SerialSubscriptionWrite,
+        cursor: &PredictionState,
+        new_issues: &[NewSerialIssue],
+    ) -> AppResult<()> {
         let (inner_x, inner_y, inner_z, next_slot) = cursor_i32(cursor)?;
         let irregularities = irregularities_of(&data.irregularities)?;
         let mut tx = self.pool.begin().await?;
@@ -499,25 +569,39 @@ impl Repository {
         .await
         .map_err(map_subscription_sql)?;
         if updated.rows_affected() == 0 {
-            return Err(AppError::NotFound(format!("Serial subscription {id} not found")));
+            return Err(AppError::NotFound(format!(
+                "Serial subscription {id} not found"
+            )));
         }
         insert_issues(&mut tx, id, new_issues).await?;
         tx.commit().await?;
         Ok(())
     }
 
-    pub async fn subscriptions_append(&self, id: i64, expected_next_slot: i32, cursor: &PredictionState, issues: &[NewSerialIssue]) -> AppResult<()> {
+    pub async fn subscriptions_append(
+        &self,
+        id: i64,
+        expected_next_slot: i32,
+        cursor: &PredictionState,
+        issues: &[NewSerialIssue],
+    ) -> AppResult<()> {
         let (inner_x, inner_y, inner_z, next_slot) = cursor_i32(cursor)?;
         let mut tx = self.pool.begin().await?;
-        let current: Option<i32> = sqlx::query_scalar("SELECT next_slot FROM serial_subscriptions WHERE id = $1 FOR UPDATE")
-            .bind(id)
-            .fetch_optional(&mut *tx)
-            .await?;
+        let current: Option<i32> = sqlx::query_scalar(
+            "SELECT next_slot FROM serial_subscriptions WHERE id = $1 FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
         let Some(current) = current else {
-            return Err(AppError::NotFound(format!("Serial subscription {id} not found")));
+            return Err(AppError::NotFound(format!(
+                "Serial subscription {id} not found"
+            )));
         };
         if current != expected_next_slot {
-            return Err(AppError::Conflict("The serial subscription changed; generate the horizon again".into()));
+            return Err(AppError::Conflict(
+                "The serial subscription changed; generate the horizon again".into(),
+            ));
         }
         insert_issues(&mut tx, id, issues).await?;
         sqlx::query(
@@ -543,12 +627,15 @@ impl Repository {
 
     pub async fn subscriptions_delete(&self, id: i64) -> AppResult<()> {
         let mut tx = self.pool.begin().await?;
-        let exists: Option<i32> = sqlx::query_scalar("SELECT 1 FROM serial_subscriptions WHERE id = $1 FOR UPDATE")
-            .bind(id)
-            .fetch_optional(&mut *tx)
-            .await?;
+        let exists: Option<i32> =
+            sqlx::query_scalar("SELECT 1 FROM serial_subscriptions WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await?;
         if exists.is_none() {
-            return Err(AppError::NotFound(format!("Serial subscription {id} not found")));
+            return Err(AppError::NotFound(format!(
+                "Serial subscription {id} not found"
+            )));
         }
         let blocking: i64 = sqlx::query_scalar(
             "SELECT COUNT(*)::bigint FROM serial_issues \
@@ -559,7 +646,9 @@ impl Repository {
         .fetch_one(&mut *tx)
         .await?;
         if blocking > 0 {
-            return Err(AppError::Conflict("This serial subscription has received or supplemental issues".into()));
+            return Err(AppError::Conflict(
+                "This serial subscription has received or supplemental issues".into(),
+            ));
         }
         sqlx::query(
             "DELETE FROM serial_issues \
@@ -582,7 +671,11 @@ impl Repository {
         allocate_local_item_barcode(self).await
     }
 
-    pub async fn subscription_issue(&self, subscription_id: i64, issue_id: i64) -> AppResult<SerialIssue> {
+    pub async fn subscription_issue(
+        &self,
+        subscription_id: i64,
+        issue_id: i64,
+    ) -> AppResult<SerialIssue> {
         let sql = format!(
             "SELECT {ISSUE_COLUMNS} FROM serial_issues \
              WHERE id = $1 AND serial_subscription_id = $2"
@@ -596,7 +689,13 @@ impl Repository {
         issue_from_row(row)
     }
 
-    pub async fn issues_mark_arrived(&self, subscription_id: i64, issue_id: i64, received_at: DateTime<Utc>, item_id: Option<i64>) -> AppResult<Option<SerialIssue>> {
+    pub async fn issues_mark_arrived(
+        &self,
+        subscription_id: i64,
+        issue_id: i64,
+        received_at: DateTime<Utc>,
+        item_id: Option<i64>,
+    ) -> AppResult<Option<SerialIssue>> {
         let mut tx = self.pool.begin().await?;
         lock_subscription(&mut tx, subscription_id).await?;
         let sql = format!(
@@ -618,8 +717,17 @@ impl Repository {
         row.map(issue_from_row).transpose()
     }
 
-    pub async fn issues_set_status(&self, subscription_id: i64, issue_id: i64, status: SerialIssueStatus, from: &[SerialIssueStatus]) -> AppResult<Option<SerialIssue>> {
-        let from_db: Vec<String> = from.iter().map(|status| status.as_db_str().to_string()).collect();
+    pub async fn issues_set_status(
+        &self,
+        subscription_id: i64,
+        issue_id: i64,
+        status: SerialIssueStatus,
+        from: &[SerialIssueStatus],
+    ) -> AppResult<Option<SerialIssue>> {
+        let from_db: Vec<String> = from
+            .iter()
+            .map(|status| status.as_db_str().to_string())
+            .collect();
         let mut tx = self.pool.begin().await?;
         lock_subscription(&mut tx, subscription_id).await?;
         let sql = format!(
@@ -639,7 +747,13 @@ impl Repository {
         row.map(issue_from_row).transpose()
     }
 
-    pub async fn issues_insert_supplement(&self, subscription_id: i64, planned_date: NaiveDate, display_label: &str, notes: Option<&str>) -> AppResult<SerialIssue> {
+    pub async fn issues_insert_supplement(
+        &self,
+        subscription_id: i64,
+        planned_date: NaiveDate,
+        display_label: &str,
+        notes: Option<&str>,
+    ) -> AppResult<SerialIssue> {
         let sql = format!(
             "INSERT INTO serial_issues ( \
                 id, serial_subscription_id, planned_date, display_label, sequence, slot, \
@@ -659,7 +773,12 @@ impl Repository {
         issue_from_row(row)
     }
 
-    pub async fn issues_mark_late(&self, subscription_id: i64, grace_days: i32, today: NaiveDate) -> AppResult<Vec<SerialIssue>> {
+    pub async fn issues_mark_late(
+        &self,
+        subscription_id: i64,
+        grace_days: i32,
+        today: NaiveDate,
+    ) -> AppResult<Vec<SerialIssue>> {
         let mut tx = self.pool.begin().await?;
         lock_subscription(&mut tx, subscription_id).await?;
         let sql = format!(
@@ -706,33 +825,44 @@ impl Repository {
         .await
         .map_err(map_subscription_sql)?;
         let Some(status) = status else {
-            return Err(AppError::NotFound(format!("Serial issue {issue_id} not found")));
+            return Err(AppError::NotFound(format!(
+                "Serial issue {issue_id} not found"
+            )));
         };
         if status != "expected" && status != "late" {
-            return Err(AppError::Conflict("This issue was updated and can no longer be received".into()));
+            return Err(AppError::Conflict(
+                "This issue was updated and can no longer be received".into(),
+            ));
         }
 
         let item_id = if let Some(item) = item {
-            let archived: Option<Option<DateTime<Utc>>> = sqlx::query_scalar("SELECT archived_at FROM biblios WHERE id = $1")
-                .bind(biblio_id)
-                .fetch_optional(&mut *tx)
-                .await
-                .map_err(map_subscription_sql)?;
+            let archived: Option<Option<DateTime<Utc>>> =
+                sqlx::query_scalar("SELECT archived_at FROM biblios WHERE id = $1")
+                    .bind(biblio_id)
+                    .fetch_optional(&mut *tx)
+                    .await
+                    .map_err(map_subscription_sql)?;
             match archived {
                 None => {
-                    return Err(AppError::NotFound(format!("Biblio '{biblio_id}' not found")));
+                    return Err(AppError::NotFound(format!(
+                        "Biblio '{biblio_id}' not found"
+                    )));
                 }
                 Some(Some(_)) => {
-                    return Err(AppError::Gone(format!("Biblio '{biblio_id}' has been archived")));
+                    return Err(AppError::Gone(format!(
+                        "Biblio '{biblio_id}' has been archived"
+                    )));
                 }
                 Some(None) => {}
             }
             if let Some(barcode) = item.barcode.as_deref().filter(|value| !value.is_empty()) {
-                let taken: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM items WHERE barcode = $1 AND archived_at IS NULL)")
-                    .bind(barcode)
-                    .fetch_one(&mut *tx)
-                    .await
-                    .map_err(map_subscription_sql)?;
+                let taken: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM items WHERE barcode = $1 AND archived_at IS NULL)",
+                )
+                .bind(barcode)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(map_subscription_sql)?;
                 if taken {
                     if let Some(existing) = self.items_find_short_by_barcode(barcode, None).await? {
                         return Err(AppError::DuplicateBarcodeNeedsConfirmation {
@@ -741,17 +871,28 @@ impl Repository {
                             message: format!("An item with barcode {barcode} already exists."),
                         });
                     }
-                    return Err(AppError::Conflict(format!("An item with barcode {barcode} already exists.")));
+                    return Err(AppError::Conflict(format!(
+                        "An item with barcode {barcode} already exists."
+                    )));
                 }
             }
-            let created = match super::biblios::insert_item_row(&mut *tx, biblio_id, &item, item.site_id).await {
-                Ok(created) => created,
-                Err(err) if barcode_unique_violation(&err) => {
-                    return Err(AppError::Conflict("An item with this barcode already exists.".into()));
-                }
-                Err(err) => return Err(err),
-            };
-            Some(created.id.ok_or_else(|| AppError::Internal("Created item is missing id".into()))?)
+            let created =
+                match super::biblios::insert_item_row(&mut *tx, biblio_id, &item, item.site_id)
+                    .await
+                {
+                    Ok(created) => created,
+                    Err(err) if barcode_unique_violation(&err) => {
+                        return Err(AppError::Conflict(
+                            "An item with this barcode already exists.".into(),
+                        ));
+                    }
+                    Err(err) => return Err(err),
+                };
+            Some(
+                created
+                    .id
+                    .ok_or_else(|| AppError::Internal("Created item is missing id".into()))?,
+            )
         } else {
             None
         };
@@ -772,7 +913,9 @@ impl Repository {
             .await
             .map_err(map_subscription_sql)?;
         let Some(row) = row else {
-            return Err(AppError::Conflict("This issue was updated and can no longer be received".into()));
+            return Err(AppError::Conflict(
+                "This issue was updated and can no longer be received".into(),
+            ));
         };
         if hold_latest_in_library && item_id.is_some() {
             apply_latest_issue_borrowable_tx(&mut tx, subscription_id).await?;
@@ -802,18 +945,24 @@ impl Repository {
 /// first, so two transactions cannot lock an issue and then the subscription in
 /// opposite orders.
 async fn lock_subscription(tx: &mut sqlx::PgConnection, subscription_id: i64) -> AppResult<()> {
-    let id: Option<i64> = sqlx::query_scalar("SELECT id FROM serial_subscriptions WHERE id = $1 FOR UPDATE")
-        .bind(subscription_id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(map_subscription_sql)?;
+    let id: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM serial_subscriptions WHERE id = $1 FOR UPDATE")
+            .bind(subscription_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(map_subscription_sql)?;
     if id.is_none() {
-        return Err(AppError::NotFound(format!("Serial subscription {subscription_id} not found")));
+        return Err(AppError::NotFound(format!(
+            "Serial subscription {subscription_id} not found"
+        )));
     }
     Ok(())
 }
 
-async fn apply_latest_issue_borrowable_tx(tx: &mut sqlx::PgConnection, subscription_id: i64) -> AppResult<()> {
+async fn apply_latest_issue_borrowable_tx(
+    tx: &mut sqlx::PgConnection,
+    subscription_id: i64,
+) -> AppResult<()> {
     let latest = sqlx::query_as::<_, (i64, i64, Option<bool>)>(
         "SELECT id, item_id, library_only_borrowable_before \
              FROM serial_issues \
@@ -866,11 +1015,12 @@ async fn apply_latest_issue_borrowable_tx(tx: &mut sqlx::PgConnection, subscript
     }
 
     if latest_saved.is_none() {
-        let borrowable_before: bool = sqlx::query_scalar("SELECT borrowable FROM items WHERE id = $1 FOR UPDATE")
-            .bind(latest_item)
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(map_subscription_sql)?;
+        let borrowable_before: bool =
+            sqlx::query_scalar("SELECT borrowable FROM items WHERE id = $1 FOR UPDATE")
+                .bind(latest_item)
+                .fetch_one(&mut *tx)
+                .await
+                .map_err(map_subscription_sql)?;
         sqlx::query(
             "UPDATE serial_issues \
                  SET library_only_borrowable_before = $2, updated_at = now() \
@@ -898,9 +1048,13 @@ fn barcode_unique_violation(err: &AppError) -> bool {
     let sqlx::Error::Database(db) = sql.as_ref() else {
         return false;
     };
-    db.code().as_deref() == Some("23505") && db.constraint() == Some("idx_items_barcode_active_unique")
+    db.code().as_deref() == Some("23505")
+        && db.constraint() == Some("idx_items_barcode_active_unique")
 }
 
 fn irregularities_of(slots: &[u32]) -> AppResult<Vec<i32>> {
-    slots.iter().map(|slot| fit_i32(*slot, "Irregularity slot")).collect()
+    slots
+        .iter()
+        .map(|slot| fit_i32(*slot, "Irregularity slot"))
+        .collect()
 }

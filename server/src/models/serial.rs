@@ -679,13 +679,26 @@ impl SerialSubscriptionQuery {
     /// `ORDER BY` expressions. The fragment is chosen from the query enum, never from raw input.
     #[must_use]
     pub fn order_sql(&self) -> &'static str {
-        match (self.sort.unwrap_or_default(), self.direction.unwrap_or_default()) {
-            (SerialSubscriptionSort::Title, SerialListDirection::Asc) => "lower(coalesce(b.title, '')), s.id",
-            (SerialSubscriptionSort::Title, SerialListDirection::Desc) => "lower(coalesce(b.title, '')) DESC, s.id DESC",
-            (SerialSubscriptionSort::Vendor, SerialListDirection::Asc) => "lower(coalesce(v.name, '')), s.id",
-            (SerialSubscriptionSort::Vendor, SerialListDirection::Desc) => "lower(coalesce(v.name, '')) DESC, s.id DESC",
+        match (
+            self.sort.unwrap_or_default(),
+            self.direction.unwrap_or_default(),
+        ) {
+            (SerialSubscriptionSort::Title, SerialListDirection::Asc) => {
+                "lower(coalesce(b.title, '')), s.id"
+            }
+            (SerialSubscriptionSort::Title, SerialListDirection::Desc) => {
+                "lower(coalesce(b.title, '')) DESC, s.id DESC"
+            }
+            (SerialSubscriptionSort::Vendor, SerialListDirection::Asc) => {
+                "lower(coalesce(v.name, '')), s.id"
+            }
+            (SerialSubscriptionSort::Vendor, SerialListDirection::Desc) => {
+                "lower(coalesce(v.name, '')) DESC, s.id DESC"
+            }
             (SerialSubscriptionSort::ItemCount, SerialListDirection::Asc) => "item_count, s.id",
-            (SerialSubscriptionSort::ItemCount, SerialListDirection::Desc) => "item_count DESC, s.id DESC",
+            (SerialSubscriptionSort::ItemCount, SerialListDirection::Desc) => {
+                "item_count DESC, s.id DESC"
+            }
         }
     }
 }
@@ -851,8 +864,14 @@ impl SerialIssueStaffStatus {
     #[must_use]
     pub fn allowed_from(self) -> &'static [SerialIssueStatus] {
         match self {
-            Self::Claimed => &[SerialIssueStatus::Expected, SerialIssueStatus::Late, SerialIssueStatus::Missing],
-            Self::Late | Self::Missing | Self::NotAvailable | Self::Deleted => &[SerialIssueStatus::Expected, SerialIssueStatus::Late],
+            Self::Claimed => &[
+                SerialIssueStatus::Expected,
+                SerialIssueStatus::Late,
+                SerialIssueStatus::Missing,
+            ],
+            Self::Late | Self::Missing | Self::NotAvailable | Self::Deleted => {
+                &[SerialIssueStatus::Expected, SerialIssueStatus::Late]
+            }
         }
     }
 }
