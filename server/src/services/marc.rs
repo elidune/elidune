@@ -28,27 +28,23 @@ use super::{
     task_manager::TaskHandle,
 };
 
-/// Default ISO 2709 decoding when the client omits `encoding` on `POST /biblios/load-marc`.
-pub fn default_marc_upload_encoding() -> MarcFileEncoding {
-    MarcFileEncoding::Utf8
-}
-
-/// Map `load-marc` query values to marc-rs encodings.
-pub fn marc_upload_encoding_from_param(value: &str) -> AppResult<MarcFileEncoding> {
+/// Map `load-marc` query values to a forced marc-rs encoding.
+/// `auto` returns `None`: each record is decoded with the encoding it declares
+/// (UNIMARC 100$a/26-27, MARC21 leader/09), as detected by marc-rs.
+pub fn marc_upload_encoding_from_param(value: &str) -> AppResult<Option<MarcFileEncoding>> {
     match value.trim().to_ascii_lowercase().as_str() {
-        "utf8" | "utf-8" => Ok(MarcFileEncoding::Utf8),
-        "marc8" | "marc-8" => Ok(MarcFileEncoding::Marc8),
-        "iso5426" | "iso-5426" => Ok(MarcFileEncoding::Iso5426),
-        "iso8859-2" | "iso-8859-2" => Ok(MarcFileEncoding::Other(encoding_rs::ISO_8859_2)),
-        "iso8859-3" | "iso-8859-3" => Ok(MarcFileEncoding::Other(encoding_rs::ISO_8859_3)),
-        "iso8859-5" | "iso-8859-5" => Ok(MarcFileEncoding::Other(encoding_rs::ISO_8859_5)),
-        other => Err(AppError::Validation(format!("encoding must be utf8, marc8, iso5426, iso8859-2, iso8859-3, or iso8859-5 (got {other})"))),
+        "auto" => Ok(None),
+        "utf8" | "utf-8" => Ok(Some(MarcFileEncoding::Utf8)),
+        "marc8" | "marc-8" => Ok(Some(MarcFileEncoding::Marc8)),
+        "iso5426" | "iso-5426" => Ok(Some(MarcFileEncoding::Iso5426)),
+        other => Err(AppError::Validation(format!("encoding must be auto, utf8, marc8 or iso5426 (got {other})"))),
     }
 }
 
-pub fn resolve_marc_upload_encoding(param: Option<&str>) -> AppResult<MarcFileEncoding> {
+/// `encoding` query param of `POST /biblios/load-marc`; omitted means `auto`.
+pub fn resolve_marc_upload_encoding(param: Option<&str>) -> AppResult<Option<MarcFileEncoding>> {
     match param.map(str::trim).filter(|s| !s.is_empty()) {
-        None => Ok(default_marc_upload_encoding()),
+        None => Ok(None),
         Some(value) => marc_upload_encoding_from_param(value),
     }
 }
@@ -237,7 +233,8 @@ impl MarcService {
     /// Read UNIMARC binary data, cache each record in Redis and return a
     /// preview as `ItemShort`.
     ///
-    /// - `data`: raw UNIMARC bytes (ISO 2709, UTF-8).
+    /// - `data`: raw UNIMARC bytes (ISO 2709).
+    /// - `file_encoding`: forced encoding, or `None` to use the one each record declares.
     /// - `source_id`: identifier of the logical source to attach to this batch.
     ///
     /// Returns the generated `batch_id` and the list of preview items.
@@ -245,11 +242,14 @@ impl MarcService {
     pub async fn enqueue_unimarc_batch(
         &self,
         data: &[u8],
-        file_encoding: MarcFileEncoding,
+        file_encoding: Option<MarcFileEncoding>,
     ) -> AppResult<EnqueueResult> {
-        let records = MarcReader::from_bytes(data.to_vec())
-            .map_err(|e| AppError::Validation(format!("UNIMARC parse error: {}", e)))?
-            .with_encoding(file_encoding)
+        let mut reader = MarcReader::from_bytes(data.to_vec())
+            .map_err(|e| AppError::Validation(format!("UNIMARC parse error: {}", e)))?;
+        if let Some(encoding) = file_encoding {
+            reader = reader.with_encoding(encoding);
+        }
+        let records = reader
             .into_records()
             .map_err(|e| AppError::Validation(format!("UNIMARC parse error: {}", e)))?;
 
@@ -792,37 +792,31 @@ impl MarcService {
 
 #[cfg(test)]
 mod encoding_param_tests {
-    use super::{
-        default_marc_upload_encoding, marc_upload_encoding_from_param, resolve_marc_upload_encoding,
-    };
+    use super::{marc_upload_encoding_from_param, resolve_marc_upload_encoding};
     use z3950_rs::marc_rs::encoding::Encoding as MarcFileEncoding;
 
     #[test]
-    fn default_is_utf8() {
-        assert!(matches!(
-            default_marc_upload_encoding(),
-            MarcFileEncoding::Utf8
-        ));
-        assert!(matches!(
-            resolve_marc_upload_encoding(None).unwrap(),
-            MarcFileEncoding::Utf8
-        ));
+    fn default_is_autodetect() {
+        assert!(resolve_marc_upload_encoding(None).unwrap().is_none());
+        assert!(resolve_marc_upload_encoding(Some("  ")).unwrap().is_none());
+        assert!(resolve_marc_upload_encoding(Some("auto")).unwrap().is_none());
     }
 
     #[test]
     fn maps_known_params() {
         assert!(matches!(
             marc_upload_encoding_from_param("marc8").unwrap(),
-            MarcFileEncoding::Marc8
+            Some(MarcFileEncoding::Marc8)
         ));
         assert!(matches!(
-            marc_upload_encoding_from_param("iso8859-2").unwrap(),
-            MarcFileEncoding::Other(_)
+            marc_upload_encoding_from_param("iso5426").unwrap(),
+            Some(MarcFileEncoding::Iso5426)
         ));
     }
 
     #[test]
     fn rejects_unknown_param() {
         assert!(marc_upload_encoding_from_param("latin1").is_err());
+        assert!(marc_upload_encoding_from_param("iso8859-2").is_err());
     }
 }

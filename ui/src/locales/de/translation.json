@@ -1438,15 +1438,13 @@
     "analyzing": "Datei wird analysiert...",
     "dropFile": "MARC-Datei hierher ziehen",
     "orClickToBrowse": "oder klicken Sie zum Durchsuchen",
-    "fileEncoding": "Standard-Dateikodierung (ISO 2709)",
-    "fileEncodingHint": "Wird verwendet, wenn der Datensatz keine Kodierung angibt. MARCXML ist immer UTF-8.",
+    "fileEncoding": "Dateikodierung (ISO 2709)",
+    "fileEncodingHint": "Automatisch verwendet die in jedem Datensatz angegebene Kodierung (UNIMARC 100$a, MARC21-Leader). Wählen Sie eine Kodierung nur, um sie zu erzwingen, wenn die Angabe falsch ist. MARCXML ist immer UTF-8.",
     "encoding": {
+      "auto": "Automatisch (im Datensatz angegeben)",
       "utf8": "UTF-8",
       "marc8": "MARC-8",
-      "iso5426": "ISO 5426",
-      "iso8859_2": "ISO 8859-2",
-      "iso8859_3": "ISO 8859-3",
-      "iso8859_5": "ISO 8859-5"
+      "iso5426": "ISO 5426"
     },
     "batchHint": "Wählen Sie einen auf dem Server zwischengespeicherten MARC-Stapel, um einen früheren Import fortzusetzen.",
     "refresh": "Aktualisieren",

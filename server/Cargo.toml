@@ -76,7 +76,7 @@ async-trait = "0.1"
 tower_governor = { version = "0.3", features = ["axum"] }
 governor = "0.6"
 ipnet = "2"
-z3950-rs = "2.0.0"
+z3950-rs = "2.0.1"
 encoding_rs = "0.8"
 # z3950-rs = { path = "../z3950-rs" }
 regex = "1"

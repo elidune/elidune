@@ -7,12 +7,13 @@ import {
 } from './marcImportEncoding.ts';
 
 describe('marcFileEncoding', () => {
-  it('defaults to utf8', () => {
-    assert.equal(DEFAULT_MARC_FILE_ENCODING, 'utf8');
+  it('defaults to autodetect', () => {
+    assert.equal(DEFAULT_MARC_FILE_ENCODING, 'auto');
   });
 
   it('maps label keys', () => {
-    assert.equal(marcFileEncodingLabelKey('iso8859-2'), 'importMarc.encoding.iso8859_2');
+    assert.equal(marcFileEncodingLabelKey('iso5426'), 'importMarc.encoding.iso5426');
+    assert.equal(isMarcFileEncoding('iso8859-2'), false);
   });
 
   it('validates known values', () => {

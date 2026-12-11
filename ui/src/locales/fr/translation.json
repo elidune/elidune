@@ -1438,15 +1438,13 @@
     "analyzing": "Analyse du fichier en cours...",
     "dropFile": "Déposez votre fichier MARC",
     "orClickToBrowse": "ou cliquez pour parcourir vos fichiers",
-    "fileEncoding": "Encodage par défaut du fichier (ISO 2709)",
-    "fileEncodingHint": "Utilisé lorsque l'encodage n'est pas déclaré dans chaque notice. Le MARCXML est toujours en UTF-8.",
+    "fileEncoding": "Encodage du fichier (ISO 2709)",
+    "fileEncodingHint": "En automatique, l'encodage déclaré dans chaque notice est utilisé (100$a en UNIMARC, guide en MARC21). Choisissez un encodage uniquement pour le forcer si la déclaration est fausse. Le MARCXML est toujours en UTF-8.",
     "encoding": {
+      "auto": "Automatique (déclaré dans chaque notice)",
       "utf8": "UTF-8",
       "marc8": "MARC-8",
-      "iso5426": "ISO 5426",
-      "iso8859_2": "ISO 8859-2",
-      "iso8859_3": "ISO 8859-3",
-      "iso8859_5": "ISO 8859-5"
+      "iso5426": "ISO 5426"
     },
     "batchHint": "Sélectionnez un batch MARC mis en cache sur le serveur pour reprendre un import précédent.",
     "refresh": "Rafraîchir",

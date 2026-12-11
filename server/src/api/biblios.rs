@@ -407,7 +407,7 @@ pub async fn create_biblio(
 
 #[derive(Debug, Deserialize)]
 pub struct LoadMarcQuery {
-    /// Optional; defaults to UTF-8 for binary ISO 2709 uploads.
+    /// Optional; `auto` (default) decodes each record with the encoding it declares.
     encoding: Option<String>,
 }
 
@@ -419,7 +419,7 @@ pub struct LoadMarcQuery {
     security(("bearer_auth" = [])),
     params(
         ("site_id" = i64, Query, description = "Site ID associated to this MARC batch"),
-        ("encoding" = Option<String>, Query, description = "Default ISO 2709 file encoding when not declared in the record: utf8 (default), marc8, iso5426, iso8859-2, iso8859-3, iso8859-5")
+        ("encoding" = Option<String>, Query, description = "ISO 2709 decoding: auto (default, encoding declared by each record — UNIMARC 100$a/26-27, MARC21 leader/09) or a forced encoding: utf8, marc8, iso5426")
     ),
     responses(
         (status = 200, description = "Batch id and per-record previews (BiblioShort + validationIssues from marc-rs)", body = EnqueueResult),

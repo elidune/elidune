@@ -1,20 +1,17 @@
+/** `auto`: the server decodes each record with the encoding it declares (UNIMARC 100$a, MARC21 leader/09). */
 export type MarcFileEncoding =
+  | 'auto'
   | 'utf8'
   | 'marc8'
-  | 'iso5426'
-  | 'iso8859-2'
-  | 'iso8859-3'
-  | 'iso8859-5';
+  | 'iso5426';
 
-export const DEFAULT_MARC_FILE_ENCODING: MarcFileEncoding = 'utf8';
+export const DEFAULT_MARC_FILE_ENCODING: MarcFileEncoding = 'auto';
 
 export const MARC_FILE_ENCODINGS: MarcFileEncoding[] = [
+  'auto',
   'utf8',
   'marc8',
   'iso5426',
-  'iso8859-2',
-  'iso8859-3',
-  'iso8859-5',
 ];
 
 export function isMarcFileEncoding(value: string): value is MarcFileEncoding {
