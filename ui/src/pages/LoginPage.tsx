@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -8,34 +8,25 @@ import {
   Shield,
   ArrowLeft,
   KeyRound,
-  X,
-  ChevronLeft,
-  ChevronRight,
-  Library,
   Eye,
   EyeOff,
+  UserRound,
+  CircleCheck,
+  CircleAlert,
+  X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import LegalModalLink from '@/components/legal/LegalModalLink';
 import { useAuth } from '@/contexts/AuthContext';
-import { serialCopyHeading } from '@/utils/serialCopyCaption';
 import { useLibrary } from '@/contexts/LibraryContext';
 import { Card, Input, Button, LibraryInfoSection, SectionTabBar } from '@/components/common';
-import NoticeHoldsWaiting from '@/components/holds/NoticeHoldsWaiting';
-import { CopyNotes } from '@/components/items/CopyNotes';
-import ItemAvailabilityBadge from '@/components/items/ItemAvailabilityBadge';
-import PublicCopyReturnLine from '@/components/items/PublicCopyReturnLine';
-import { copyAvailabilityLabel, summaryAvailability } from '@/utils/itemAvailability';
-import { formatCatalogLanguage } from '@/utils/catalogLanguage';
 import { useLibrarySchedule } from '@/hooks/common/useLibrarySchedule';
 import api from '@/services/api';
 import { loginFailureMessage } from '@/utils/apiError';
-import { formatIsbnDisplay } from '@/utils/isbnDisplay';
-import { normalizeMediaType, renderMediaTypeIcon } from '@/utils/mediaTypeIconUtils';
-import { deferFromEffect } from '@/utils/deferFromEffect';
 import type { MediaType } from '@/types';
 import PublicEventsPanel from '@/components/events/PublicEventsPanel';
-import { identifierLabelKey } from '@/utils/isbnCheck';
+import OpacCatalogResults from '@/components/opac/OpacCatalogResults';
+import { formLabelClass } from '@/utils/formControl';
 
 const MEDIA_FILTERS: Array<{ key: MediaType | ''; labelKey: string }> = [
   { key: '', labelKey: 'opac.filterAll' },
@@ -44,70 +35,6 @@ const MEDIA_FILTERS: Array<{ key: MediaType | ''; labelKey: string }> = [
   { key: 'periodic', labelKey: 'opac.filterMagazines' },
   { key: 'comics', labelKey: 'opac.filterComics' },
 ];
-
-function opacMediaTypeGlyphClass(mediaType?: string | null): string {
-  switch (normalizeMediaType(mediaType)) {
-    case 'printedText':
-    case 'comics':
-      return 'text-amber-600 dark:text-amber-400';
-    case 'periodic':
-      return 'text-orange-600 dark:text-orange-400';
-    case 'video':
-    case 'videoTape':
-    case 'videoDvd':
-      return 'text-red-600 dark:text-red-400';
-    case 'audio':
-    case 'audioMusic':
-    case 'audioMusicTape':
-    case 'audioMusicCd':
-    case 'audioNonMusic':
-    case 'audioNonMusicTape':
-    case 'audioNonMusicCd':
-      return 'text-blue-600 dark:text-blue-400';
-    case 'cdRom':
-      return 'text-purple-600 dark:text-purple-400';
-    case 'images':
-      return 'text-green-600 dark:text-green-400';
-    case 'multimedia':
-      return 'text-indigo-600 dark:text-indigo-400';
-    default:
-      return 'text-gray-400 dark:text-gray-500';
-  }
-}
-
-function getMediaTypeIcon(mediaType?: string | null): React.ReactNode {
-  return renderMediaTypeIcon(mediaType, 'h-4 w-4', opacMediaTypeGlyphClass(mediaType ?? undefined));
-}
-
-function getMediaTypeBgColor(mediaType?: string | null): string {
-  switch (mediaType) {
-    case 'printedText':
-    case 'comics':
-      return 'bg-amber-50 dark:bg-amber-900/30';
-    case 'periodic':
-      return 'bg-orange-50 dark:bg-orange-900/30';
-    case 'video':
-    case 'videoTape':
-    case 'videoDvd':
-      return 'bg-red-50 dark:bg-red-900/30';
-    case 'audio':
-    case 'audioMusic':
-    case 'audioMusicTape':
-    case 'audioMusicCd':
-    case 'audioNonMusic':
-    case 'audioNonMusicTape':
-    case 'audioNonMusicCd':
-      return 'bg-blue-50 dark:bg-blue-900/30';
-    case 'cdRom':
-      return 'bg-purple-50 dark:bg-purple-900/30';
-    case 'images':
-      return 'bg-green-50 dark:bg-green-900/30';
-    case 'multimedia':
-      return 'bg-indigo-50 dark:bg-indigo-900/30';
-    default:
-      return 'bg-gray-50 dark:bg-gray-800';
-  }
-}
 
 // ── Two-factor verification ──────────────────────────────────────────────────
 
@@ -127,11 +54,19 @@ function TwoFactorVerification() {
   useEffect(() => { inputRefs.current[0]?.focus(); }, []);
 
   const handleCodeChange = (index: number, value: string) => {
-    const digit = value.replace(/\D/g, '').slice(-1);
+    const digits = value.replace(/\D/g, '');
     const newCode = [...code];
-    newCode[index] = digit;
+    if (digits.length > 1) {
+      // OTP autofill (autocomplete="one-time-code") or typed-over field: spread from this box.
+      const chars = digits.slice(0, 6 - index).split('');
+      chars.forEach((d, i) => { newCode[index + i] = d; });
+      setCode(newCode);
+      inputRefs.current[Math.min(index + chars.length, 5)]?.focus();
+      return;
+    }
+    newCode[index] = digits;
     setCode(newCode);
-    if (digit && index < 5) inputRefs.current[index + 1]?.focus();
+    if (digits && index < 5) inputRefs.current[index + 1]?.focus();
   };
 
   const handleKeyDown = (index: number, e: React.KeyboardEvent) => {
@@ -181,7 +116,7 @@ function TwoFactorVerification() {
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-900/50 mb-4">
           <Shield className="h-8 w-8 text-amber-600 dark:text-amber-400" />
         </div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('auth.2fa.title')}</h1>
+        <h2 id="two-factor-title" className="text-2xl font-bold text-gray-900 dark:text-white">{t('auth.2fa.title')}</h2>
         <p className="text-gray-500 dark:text-gray-400 mt-1">
           {useRecoveryCode ? t('auth.2fa.recoverySubtitle') : methodLabel}
         </p>
@@ -208,7 +143,9 @@ function TwoFactorVerification() {
                   ref={(el) => { inputRefs.current[index] = el; }}
                   type="text"
                   inputMode="numeric"
-                  maxLength={1}
+                  autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                  maxLength={index === 0 ? 6 : 1}
+                  onFocus={(e) => e.target.select()}
                   value={digit}
                   onChange={(e) => handleCodeChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
@@ -256,167 +193,6 @@ function TwoFactorVerification() {
   );
 }
 
-// ── Biblio detail — inline pane (no Card wrapper, lives inside the results card) ─
-
-function BiblioDetailPane({
-  biblioId,
-  onClose,
-}: {
-  biblioId: string;
-  onClose: () => void;
-}) {
-  const { t, i18n } = useTranslation();
-
-  const { data: detail, isLoading } = useQuery({
-    queryKey: ['opac-biblio', biblioId],
-    queryFn: () => api.getOPACBiblio(biblioId),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const authorLine = detail?.authors
-    ?.map((a) => [a.firstname, a.lastname].filter(Boolean).join(' '))
-    .join(', ');
-
-  const metaRows: Array<{ label: string; value: string | null | undefined }> = detail
-    ? [
-        { label: t('items.mediaTypeLabel'), value: detail.mediaType ? t(`items.mediaType.${detail.mediaType}`, { defaultValue: detail.mediaType as string }) : null },
-        { label: t(identifierLabelKey(detail.isbn)), value: detail.isbn ? formatIsbnDisplay(detail.isbn) : null },
-        { label: t('items.publisher'), value: detail.edition?.publisherName },
-        { label: t('items.publicationDate'), value: detail.publicationDate ?? detail.edition?.date },
-        { label: t('items.publicationPlace'), value: detail.edition?.placeOfPublication },
-        {
-          label: t('items.language'),
-          value: detail.lang
-            ? formatCatalogLanguage(detail.lang, i18n.language, t('codes.lang.unknown'))
-            : null,
-        },
-      ].filter((r) => r.value)
-    : [];
-
-  return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      {/* Pane header — same height as the list header */}
-      <div className="px-4 pt-4 pb-3 border-b border-gray-100 dark:border-gray-800 flex items-start gap-2 flex-shrink-0">
-        <div className="flex-1 min-w-0">
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-white leading-snug">
-            {isLoading
-              ? <span className="inline-block h-4 w-2/3 bg-gray-100 dark:bg-gray-800 rounded animate-pulse" />
-              : (detail?.title ?? '—')}
-          </h3>
-          {authorLine && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate">{authorLine}</p>
-          )}
-        </div>
-        <button
-          onClick={onClose}
-          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 flex-shrink-0 transition-colors"
-          aria-label={t('common.close')}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      {/* Pane body — scrolls independently */}
-      <div className="px-4 py-4 overflow-y-auto flex-1 space-y-4 text-sm">
-        {isLoading ? (
-          <div className="space-y-3 animate-pulse">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="flex gap-4">
-                <div className="h-3 bg-gray-100 dark:bg-gray-800 rounded w-1/3" />
-                <div className="h-3 bg-gray-100 dark:bg-gray-800 rounded w-1/2" />
-              </div>
-            ))}
-          </div>
-        ) : !detail ? null : (
-          <>
-            <NoticeHoldsWaiting holdsCount={detail.holdsCount} />
-            {metaRows.length > 0 && (
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-                {metaRows.map((row) => (
-                  <div key={row.label} className="contents">
-                    <dt className="text-gray-400 dark:text-gray-500 whitespace-nowrap">{row.label}</dt>
-                    <dd className="text-gray-900 dark:text-white font-medium truncate">{row.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-
-            {detail.series && detail.series.length > 0 && (
-              <div>
-                <p className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">{t('items.series')}</p>
-                <p className="text-gray-700 dark:text-gray-300">
-                  {detail.series.map((s, i) => (
-                    <span key={s.id ?? i}>
-                      {s.name}
-                      {s.volumeNumber != null && ` (${t('items.volume')} ${s.volumeNumber})`}
-                      {i < detail.series!.length - 1 && ', '}
-                    </span>
-                  ))}
-                </p>
-              </div>
-            )}
-
-            {detail.subject && (
-              <div>
-                <p className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">{t('items.subject')}</p>
-                <p className="text-gray-700 dark:text-gray-300">{detail.subject}</p>
-              </div>
-            )}
-
-            {detail.abstract && (
-              <div>
-                <p className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">{t('items.abstract')}</p>
-                <p className="text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-5">{detail.abstract}</p>
-              </div>
-            )}
-
-            {detail.items && detail.items.length > 0 && (
-              <div>
-                <p className="text-xs font-medium text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-2">{t('items.specimens')}</p>
-                <div className="space-y-1.5">
-                  {detail.items.map((item) => {
-                    const issueName = serialCopyHeading(item.serialIssue, i18n.language)
-                      ?? (detail.mediaType === 'periodic' ? item.volumeDesignation?.trim() || null : null);
-                    return (
-                      <div key={item.id} className="flex flex-col gap-1 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800/60">
-                        {issueName ? (
-                          <p className="text-sm font-medium text-gray-900 dark:text-white">{issueName}</p>
-                        ) : null}
-                        <div className="flex flex-wrap items-center gap-2">
-                          <ItemAvailabilityBadge
-                            availability={item.availability}
-                            audience="public"
-                            size="sm"
-                          />
-                          {item.callNumber && (
-                            <span className="font-mono text-xs font-semibold text-gray-800 dark:text-gray-200">
-                              {t('items.callNumber')}: {item.callNumber}
-                            </span>
-                          )}
-                        </div>
-                        {item.siteName && (
-                          <p className="text-xs text-gray-600 dark:text-gray-300">
-                            {t('opac.site')}: {item.siteName}
-                          </p>
-                        )}
-                        <PublicCopyReturnLine
-                          availability={item.availability}
-                          expectedReturnDate={item.expectedReturnDate}
-                        />
-                        <CopyNotes audience="public" publicNote={item.publicNote} compact />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ── OPAC / Login page ────────────────────────────────────────────────────────
 
 export default function LoginPage() {
@@ -427,16 +203,19 @@ export default function LoginPage() {
   const [loginError, setLoginError] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
+  /** Below lg the login form is folded behind a "Se connecter" button (desktop always shows it). */
+  const [mobileLoginOpen, setMobileLoginOpen] = useState(false);
+  const usernameRef = useRef<HTMLInputElement>(null);
 
   const [searchInput, setSearchInput] = useState('');
   const [activeSearch, setActiveSearch] = useState('');
   const [activeMediaType, setActiveMediaType] = useState<MediaType | ''>('');
-  const [selectedBiblioId, setSelectedBiblioId] = useState<string | null>(null);
   const [opacPage, setOpacPage] = useState(1);
   const [resultsTab, setResultsTab] = useState<'events' | 'catalog'>('events');
-  const userDismissedBiblioSelectionRef = useRef(false);
 
   const searchRef = useRef<HTMLInputElement>(null);
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
   const { login, isAuthenticated, pending2FA, mustChangePassword } = useAuth();
   const { libraryName, libraryInfo } = useLibrary();
@@ -458,8 +237,6 @@ export default function LoginPage() {
     staleTime: 2 * 60 * 1000,
   });
 
-  const biblios = useMemo(() => opacData?.items ?? [], [opacData?.items]);
-  const opacBiblioIds = biblios.map((b) => b.id).join(',');
 
   const [prevOpacFilters, setPrevOpacFilters] = useState({ activeSearch, activeMediaType });
   if (activeSearch !== prevOpacFilters.activeSearch || activeMediaType !== prevOpacFilters.activeMediaType) {
@@ -468,43 +245,20 @@ export default function LoginPage() {
   }
 
   useEffect(() => {
-    userDismissedBiblioSelectionRef.current = false;
-  }, [activeSearch, activeMediaType, opacPage]);
+    if (mobileLoginOpen) usernameRef.current?.focus();
+  }, [mobileLoginOpen]);
 
-  // Default selection: first row of the current page; keep current row if it stays on the page.
-  useEffect(() => {
-    if (resultsTab !== 'catalog' || !hasQuery || opacLoading) return;
-    return deferFromEffect(() => {
-      if (biblios.length === 0) {
-        setSelectedBiblioId(null);
-        return;
-      }
-      setSelectedBiblioId((prev) => {
-        if (prev && biblios.some((b) => b.id === prev)) return prev;
-        if (prev === null && userDismissedBiblioSelectionRef.current) return null;
-        userDismissedBiblioSelectionRef.current = false;
-        return biblios[0]!.id;
-      });
-    });
-  }, [resultsTab, hasQuery, opacLoading, opacBiblioIds, opacPage, biblios]);
-
-  // Ctrl/Cmd+K focuses the search bar; Escape clears catalog selection overlay
+  // Ctrl/Cmd+K focuses the search bar
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
         searchRef.current?.focus();
       }
-      if (e.key === 'Escape') {
-        if (selectedBiblioId) {
-          userDismissedBiblioSelectionRef.current = true;
-          setSelectedBiblioId(null);
-        }
-      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedBiblioId]);
+  }, []);
 
   if (mustChangePassword) return <Navigate to="/change-password" replace />;
   if (isAuthenticated) return <Navigate to="/home" replace />;
@@ -524,412 +278,337 @@ export default function LoginPage() {
       if (!requires2FA) navigate(needPwd ? '/change-password' : '/home');
     } catch (error) {
       setLoginError(loginFailureMessage(error, t));
+      setPassword('');
     } finally {
       setIsLoggingIn(false);
     }
   };
 
+  const libraryTitle = libraryInfo?.name?.trim() || libraryName?.trim() || t('auth.loginTitle');
+
   return (
     <div className="flex min-h-screen flex-col bg-gray-50 dark:bg-gray-950">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[80] focus:rounded-lg focus:bg-amber-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg"
+      >
+        {t('nav.skipToContent')}
+      </a>
+
       {/* 2FA modal overlay */}
       {pending2FA && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="two-factor-title"
+        >
           <TwoFactorVerification />
         </div>
       )}
 
-      <div className="mx-auto mb-[10px] mt-[10px] flex w-[calc(100%-20px)] min-[1920px]:my-[10px] min-[1920px]:w-[80%] flex-1 flex-col gap-4 pb-6 pt-0 sm:gap-6 min-[1920px]:py-6 sm:min-[1920px]:py-8">
-
-        {/* ── Hero ─────────────────────────────────────────────────────── */}
-        <div className="relative shrink-0 overflow-hidden rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 p-6 sm:p-8 shadow-sm">
+      <main
+        id="main-content"
+        className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-3 pb-6 pt-1 sm:gap-6 sm:px-6"
+      >
+        {/* ── Hero: identity + catalogue search ─────────────────────────── */}
+        <section
+          aria-labelledby="opac-title"
+          className="relative shrink-0 overflow-hidden rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50 via-white to-white p-5 shadow-sm sm:p-8 lg:p-10 dark:border-gray-800 dark:from-amber-950/40 dark:via-gray-900 dark:to-gray-900"
+        >
           <img
             src="/elidune_logo.png"
             alt=""
             aria-hidden="true"
-            className="absolute -right-4 -top-4 h-48 w-48 sm:h-56 sm:w-56 object-contain opacity-[0.07] dark:opacity-[0.05] select-none pointer-events-none"
+            className="pointer-events-none absolute -right-6 -top-6 h-48 w-48 select-none object-contain opacity-[0.08] sm:h-64 sm:w-64 dark:opacity-[0.06]"
           />
-          <div className="relative">
-            <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mb-5">
-              {libraryInfo?.name?.trim() ||
-                libraryName?.trim() ||
-                t('auth.loginTitle')}
+          <div className="relative max-w-3xl">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+              {t('opac.catalogEyebrow')}
+            </p>
+            <h1
+              id="opac-title"
+              className="mb-5 text-2xl font-bold tracking-tight text-gray-900 sm:mb-6 sm:text-4xl dark:text-white"
+            >
+              {libraryTitle}
             </h1>
 
-            <form onSubmit={handleSearch} className="mb-4 max-w-3xl">
-              <Input
-                ref={searchRef}
-                type="search"
-                enterKeyHint="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder={t('opac.searchPlaceholder')}
-                leftIcon={<Search className="h-4 w-4" />}
-                className="text-sm"
-              />
+            <form role="search" onSubmit={handleSearch} className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <Input
+                  ref={searchRef}
+                  type="search"
+                  enterKeyHint="search"
+                  aria-label={t('opac.searchLabel')}
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder={t('opac.searchPlaceholder')}
+                  leftIcon={<Search className="h-4 w-4" />}
+                  className="bg-white shadow-sm dark:bg-gray-950"
+                  rightIcon={
+                    searchInput ? undefined : <kbd
+                      aria-hidden="true"
+                      className="pointer-events-none mr-1 hidden rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-gray-500 lg:inline-block dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
+                    >
+                      {isMac ? '⌘' : 'Ctrl'} K
+                    </kbd>
+                  }
+                />
+              </div>
+              <Button type="submit" className="shrink-0" leftIcon={<Search className="h-4 w-4" aria-hidden="true" />}>
+                <span className="max-sm:sr-only">{t('common.search')}</span>
+              </Button>
             </form>
 
-            <div className="flex gap-1.5 flex-wrap">
-              {MEDIA_FILTERS.map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => {
-                    setActiveMediaType(f.key);
-                    setSelectedBiblioId(null);
-                    setResultsTab('catalog');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    activeMediaType === f.key
-                      ? 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-                      : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-                  }`}
-                >
-                  {t(f.labelKey)}
-                </button>
-              ))}
+            <div
+              role="group"
+              aria-label={t('opac.mediaFilterLabel')}
+              className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+            >
+              {MEDIA_FILTERS.map((f) => {
+                const active = activeMediaType === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setActiveMediaType(f.key);
+                      setResultsTab('catalog');
+                    }}
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 max-lg:min-h-10 ${
+                      active
+                        ? 'border-amber-600 bg-amber-600 text-white dark:border-amber-500 dark:bg-amber-600'
+                        : 'border-gray-200 bg-white text-gray-700 hover:border-amber-300 hover:text-amber-700 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:border-amber-700 dark:hover:text-amber-400'
+                    }`}
+                  >
+                    {t(f.labelKey)}
+                  </button>
+                );
+              })}
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* ── Results + Login ─────────────────────────────────────────────
-            Mobile: login first (full width), then events/catalog.
-            lg+: events left, sticky login sidebar right. ─────────────── */}
-        <div className="flex min-h-min flex-1 flex-col items-stretch gap-4 sm:gap-6 lg:flex-row">
-
-          {/* Login — prominent on mobile, sidebar on desktop */}
-          <div className="order-1 flex w-full shrink-0 flex-col self-stretch min-h-min lg:order-2 lg:w-80 lg:sticky lg:top-4 lg:self-start">
-            <Card
-              padding="none"
-              className="flex flex-col border-amber-200/70 shadow-md ring-1 ring-amber-100/80 dark:border-amber-900/40 dark:ring-amber-900/30 lg:border-gray-200 lg:shadow-sm lg:ring-0 dark:lg:border-gray-800"
-            >
-              <div className="shrink-0 border-b border-gray-100 px-4 pt-3 pb-2.5 dark:border-gray-800">
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-                  {t('opac.readerSpace')}
-                </h3>
-              </div>
-              <div className="space-y-3 px-4 py-3">
-                <form onSubmit={handleLogin} className="space-y-2">
-                  <div className="space-y-2">
-                    <Input
-                      type="text"
-                      value={username}
-                      onChange={(e) => {
-                        setUsername(e.target.value);
-                        if (loginError) setLoginError('');
-                      }}
-                      placeholder={t('auth.yourIdentifier')}
-                      required
-                      autoComplete="username"
-                    />
-                    <Input
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        if (loginError) setLoginError('');
-                      }}
-                      placeholder={t('auth.yourPassword')}
-                      required
-                      autoComplete="current-password"
-                      rightIcon={
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((v) => !v)}
-                          className="rounded p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
-                          aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
-                          aria-pressed={showPassword}
-                        >
-                          {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </button>
-                      }
-                    />
+        {/* ── Results + reader login ─────────────────────────────────────
+            Mobile: login first (right below the search), then events/catalog.
+            lg+: events/catalog left, sticky login panel right. ─────────── */}
+        <div className="grid min-h-min flex-1 grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <aside
+            aria-labelledby="reader-login-title"
+            className="lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1"
+          >
+            <Card padding="none" className="overflow-hidden">
+              <div className="h-1 bg-gradient-to-r from-amber-400 to-amber-600" aria-hidden="true" />
+              <div className="p-5">
+                <div className={`flex items-center gap-3 ${mobileLoginOpen ? 'mb-5' : 'lg:mb-5'}`}>
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400">
+                    <UserRound className="h-5 w-5" aria-hidden="true" />
                   </div>
-                  {loginError && (
-                    <div
-                      role="alert"
-                      className="rounded-md border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-2.5 py-2 text-sm text-red-700 dark:text-red-300"
+                  <div className="min-w-0">
+                    <h2 id="reader-login-title" className="text-base font-semibold text-gray-900 dark:text-white">
+                      {t('opac.readerSpace')}
+                    </h2>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{t('opac.readerSpaceSubtitle')}</p>
+                  </div>
+                  {mobileLoginOpen ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="ml-auto lg:hidden"
+                      onClick={() => setMobileLoginOpen(false)}
+                      aria-label={t('common.close')}
+                      aria-expanded
+                      aria-controls="reader-login-form"
                     >
-                      {loginError}
-                    </div>
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  ) : (
+                    <Button
+                      className="ml-auto shrink-0 lg:hidden"
+                      onClick={() => setMobileLoginOpen(true)}
+                      aria-expanded={false}
+                      aria-controls="reader-login-form"
+                      leftIcon={<LogIn className="h-4 w-4" aria-hidden="true" />}
+                    >
+                      {t('auth.loginButton')}
+                    </Button>
                   )}
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    className="w-full"
-                    isLoading={isLoggingIn}
-                    leftIcon={<LogIn className="h-4 w-4" />}
-                  >
-                    {t('auth.loginButton')}
-                  </Button>
-                  <div className="text-center">
-                    <Link
-                      to="/forgot-password"
-                      className="text-xs font-medium text-amber-600 dark:text-amber-400 hover:underline"
-                    >
-                      {t('auth.passwordReset.forgotLink')}
-                    </Link>
-                  </div>
-                </form>
+                </div>
 
-                <div className="space-y-1.5 border-t border-gray-100 dark:border-gray-800 pt-2.5">
-                  {[
-                    'opac.featureReserve',
-                    'opac.featureRenew',
-                    'opac.featureHistory',
-                  ].map((key) => (
-                    <div key={key} className="flex items-center gap-2">
-                      <div className="w-1 h-1 rounded-full bg-amber-400 dark:bg-amber-600 flex-shrink-0" />
-                      <span className="text-xs text-gray-500 dark:text-gray-400">{t(key)}</span>
+                <div id="reader-login-form" className={mobileLoginOpen ? undefined : 'max-lg:hidden'}>
+                  <form onSubmit={handleLogin} className="space-y-4" aria-describedby={loginError ? 'login-error' : undefined}>
+                    <div>
+                      <label htmlFor="login-username" className={formLabelClass()}>
+                        {t('auth.identifier')}
+                      </label>
+                      <Input
+                        ref={usernameRef}
+                        id="login-username"
+                        type="text"
+                        value={username}
+                        onChange={(e) => {
+                          setUsername(e.target.value);
+                          if (loginError) setLoginError('');
+                        }}
+                        placeholder={t('auth.yourIdentifier')}
+                        required
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        aria-invalid={loginError ? 'true' : undefined}
+                      />
                     </div>
-                  ))}
+
+                    <div>
+                      <div className="mb-1 flex items-baseline justify-between gap-2">
+                        <label htmlFor="login-password" className={formLabelClass({ marginBottom: false })}>
+                          {t('auth.password')}
+                        </label>
+                        <Link
+                          to="/forgot-password"
+                          className="text-xs font-medium text-amber-700 hover:underline dark:text-amber-400"
+                        >
+                          {t('auth.passwordReset.forgotLink')}
+                        </Link>
+                      </div>
+                      <Input
+                        id="login-password"
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          if (loginError) setLoginError('');
+                        }}
+                        onKeyUp={(e) => setCapsLockOn(e.getModifierState('CapsLock'))}
+                        onBlur={() => setCapsLockOn(false)}
+                        placeholder={t('auth.yourPassword')}
+                        required
+                        autoComplete="current-password"
+                        aria-invalid={loginError ? 'true' : undefined}
+                        warning={capsLockOn ? t('auth.capsLockOn') : undefined}
+                        rightIcon={
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-400 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 max-lg:h-10 max-lg:w-10 dark:hover:text-gray-300"
+                            aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                            aria-pressed={showPassword}
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        }
+                      />
+                    </div>
+
+                    {loginError && (
+                      <div
+                        id="login-error"
+                        role="alert"
+                        className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+                      >
+                        <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{loginError}</span>
+                      </div>
+                    )}
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      className="w-full"
+                      isLoading={isLoggingIn}
+                      leftIcon={<LogIn className="h-4 w-4" aria-hidden="true" />}
+                    >
+                      {t('auth.loginButton')}
+                    </Button>
+                  </form>
+
+                  <div className="mt-5 rounded-xl bg-gray-50 p-3 dark:bg-gray-800/50">
+                    <p className="mb-2 text-xs font-medium text-gray-700 dark:text-gray-300">
+                      {t('opac.featuresIntro')}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {['opac.featureReserve', 'opac.featureRenew', 'opac.featureHistory'].map((key) => (
+                        <li key={key} className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+                          <CircleCheck className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                          {t(key)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               </div>
             </Card>
-          </div>
+          </aside>
 
-          {/* Results card — tabs + list/detail panes */}
-          <Card
-            padding="none"
-            className="order-2 flex min-h-[min(60vh,32rem)] flex-1 flex-col overflow-hidden border-gray-200/80 shadow-md dark:border-gray-800 dark:shadow-none lg:order-1 lg:min-h-0"
-          >
-            <SectionTabBar
-              className="flex-shrink-0 border-gray-200 bg-gray-50/80 px-2 dark:border-gray-800 dark:bg-gray-900/50"
-              ariaLabel={t('opac.searchResults')}
-              activeTab={resultsTab}
-              onSelectTab={(tab) => {
-                setResultsTab(tab);
-                if (tab === 'events') setSelectedBiblioId(null);
-              }}
-              tabs={[
-                { id: 'events', label: t('opac.tabEvents') },
-                { id: 'catalog', label: t('opac.tabCatalog') },
-              ]}
-            />
+          {/* Events / catalogue — first column on desktop */}
+          <section aria-label={t('opac.searchResults')} className="flex min-h-0 flex-col self-stretch lg:col-start-1 lg:row-start-1">
+            <Card padding="none" className="flex flex-1 flex-col overflow-hidden">
+              <SectionTabBar
+                className="flex-shrink-0 border-gray-200 bg-gray-50/80 px-2 dark:border-gray-800 dark:bg-gray-900/50"
+                ariaLabel={t('opac.searchResults')}
+                activeTab={resultsTab}
+                onSelectTab={setResultsTab}
+                tabs={[
+                  { id: 'events', label: t('opac.tabEvents') },
+                  { id: 'catalog', label: t('opac.tabCatalog') },
+                ]}
+              />
 
-            <div className="flex-1 flex flex-col min-h-0 overflow-hidden relative">
-              {resultsTab === 'catalog' && (
-                <Library
-                  aria-hidden
-                  className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(92%,22rem)] h-auto text-amber-600/10 dark:text-amber-400/10 pointer-events-none select-none"
-                  strokeWidth={1}
+              {resultsTab === 'events' ? (
+                <div className="flex min-h-[24rem] min-w-0 flex-1 flex-col">
+                  <PublicEventsPanel queryKey={['public-events-login']} emptyMessage={t('opac.eventsEmpty')} />
+                </div>
+              ) : (
+                <OpacCatalogResults
+                  key={`${activeSearch}|${activeMediaType}`}
+                  hasQuery={hasQuery}
+                  isLoading={opacLoading}
+                  data={opacData}
+                  page={opacPage}
+                  onPageChange={setOpacPage}
+                  activeSearch={activeSearch}
+                  onReset={() => {
+                    setSearchInput('');
+                    setActiveSearch('');
+                    setActiveMediaType('');
+                    searchRef.current?.focus();
+                  }}
                 />
               )}
-
-              <div className="relative z-10 flex flex-1 min-h-0 items-stretch overflow-hidden">
-                {resultsTab === 'events' && (
-                  <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                    <PublicEventsPanel
-                      queryKey={['public-events-login']}
-                      emptyMessage={t('opac.eventsEmpty')}
-                    />
-                  </div>
-                )}
-
-                {resultsTab === 'catalog' && (
-                  <div className="flex min-h-0 min-w-0 flex-1 items-stretch">
-                    <div
-                      className={`grid min-h-0 h-full min-w-0 overflow-hidden ${
-                        hasQuery && !opacLoading && opacData != null && (opacData.pageCount ?? 0) > 1
-                          ? 'grid-rows-[auto_minmax(0,1fr)_auto]'
-                          : 'grid-rows-[auto_minmax(0,1fr)]'
-                      } ${
-                        selectedBiblioId
-                          ? 'w-72 flex-shrink-0 border-r border-gray-100 dark:border-gray-800'
-                          : 'min-w-0 flex-1'
-                      }`}
-                    >
-                      <div className="shrink-0 border-b border-gray-100 px-4 pt-4 pb-3 dark:border-gray-800">
-                        <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
-                          {opacData
-                            ? t('opac.resultsCount', { count: opacData.total })
-                            : t('opac.searchResults')}
-                        </h3>
-                      </div>
-
-                      <div className="min-h-0 overflow-y-auto px-4 py-2 [scrollbar-gutter:stable]">
-                        {!hasQuery ? (
-                          <p className="py-6 text-center text-sm text-gray-400 dark:text-gray-500">
-                            {t('opac.searchPrompt')}
-                          </p>
-                        ) : opacLoading ? (
-                          <div className="py-2">
-                            {Array.from({ length: 6 }).map((_, i) => (
-                              <div
-                                key={i}
-                                className="flex gap-3 py-3 border-b border-gray-50 dark:border-gray-800/50 last:border-0 animate-pulse"
-                              >
-                                <div className="w-8 h-11 bg-gray-100 dark:bg-gray-800 rounded flex-shrink-0" />
-                                <div className="flex-1 space-y-2 pt-1">
-                                  <div className="h-3 bg-gray-100 dark:bg-gray-800 rounded w-3/4" />
-                                  <div className="h-3 bg-gray-100 dark:bg-gray-800 rounded w-1/2" />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        ) : !opacLoading && biblios.length === 0 ? (
-                          <p className="py-6 text-center text-sm text-gray-400 dark:text-gray-500">
-                            {t('common.noResults')}
-                          </p>
-                        ) : (
-                          <div>
-                            {biblios.map((biblio) => {
-                              const copiesLabel = copyAvailabilityLabel(t, biblio.items);
-                              const authorName = biblio.author
-                                ? [biblio.author.firstname, biblio.author.lastname].filter(Boolean).join(' ')
-                                : null;
-                              const isSelected = selectedBiblioId === biblio.id;
-
-                              return (
-                                <button
-                                  key={biblio.id}
-                                  type="button"
-                                  onClick={() => {
-                                    userDismissedBiblioSelectionRef.current = false;
-                                    setSelectedBiblioId(biblio.id);
-                                  }}
-                                  className={`w-full text-left flex items-center gap-3 py-2.5 border-b border-gray-50 dark:border-gray-800/50 last:border-0 rounded-lg px-2 -mx-2 transition-colors ${
-                                    isSelected
-                                      ? 'bg-amber-50 dark:bg-amber-900/20'
-                                      : 'hover:bg-gray-50 dark:hover:bg-gray-800/40'
-                                  }`}
-                                >
-                                  <div
-                                    className={`w-8 h-11 rounded flex-shrink-0 flex items-center justify-center border transition-colors ${
-                                      isSelected
-                                        ? 'bg-white dark:bg-gray-900 border-amber-200 dark:border-amber-800'
-                                        : `${getMediaTypeBgColor(biblio.mediaType)} border-transparent`
-                                    }`}
-                                  >
-                                    {getMediaTypeIcon(biblio.mediaType)}
-                                  </div>
-                                  <div className="flex-1 min-w-0">
-                                    <p
-                                      className={`text-sm font-medium truncate ${
-                                        isSelected ? 'text-amber-700 dark:text-amber-400' : 'text-gray-900 dark:text-white'
-                                      }`}
-                                    >
-                                      {biblio.title ?? '—'}
-                                    </p>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-1">
-                                      {authorName ?? '—'}
-                                    </p>
-                                    {copiesLabel && (
-                                      <span className="inline-flex flex-wrap items-center gap-2">
-                                        <span className="text-xs text-gray-600 dark:text-gray-300">
-                                          {copiesLabel}
-                                        </span>
-                                        <ItemAvailabilityBadge
-                                          availability={summaryAvailability(biblio.items, 'public')}
-                                          audience="public"
-                                          size="sm"
-                                        />
-                                      </span>
-                                    )}
-                                  </div>
-                                  <ChevronRight
-                                    className={`h-4 w-4 flex-shrink-0 transition-colors ${
-                                      isSelected
-                                        ? 'text-amber-500 dark:text-amber-400'
-                                        : 'text-gray-300 dark:text-gray-600'
-                                    }`}
-                                  />
-                                </button>
-                              );
-                            })}
-
-                          </div>
-                        )}
-                      </div>
-
-                      {hasQuery &&
-                        !opacLoading &&
-                        opacData != null &&
-                        (opacData.pageCount ?? 0) > 1 && (
-                          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-gray-100 px-2 py-2 dark:border-gray-800">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              className="shrink-0 px-2"
-                              disabled={opacPage <= 1}
-                              onClick={() => setOpacPage((p) => Math.max(1, p - 1))}
-                              aria-label={t('opac.paginationPrevious')}
-                            >
-                              <ChevronLeft className="h-4 w-4" />
-                            </Button>
-                            <span className="min-w-0 flex-1 text-center text-xs text-gray-600 dark:text-gray-400">
-                              {t('opac.pageOf', {
-                                page: opacData.page,
-                                pageCount: opacData.pageCount,
-                              })}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              className="shrink-0 px-2"
-                              disabled={opacPage >= (opacData.pageCount ?? 1)}
-                              onClick={() =>
-                                setOpacPage((p) => Math.min(opacData.pageCount, p + 1))
-                              }
-                              aria-label={t('opac.paginationNext')}
-                            >
-                              <ChevronRight className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        )}
-                    </div>
-
-                    {selectedBiblioId && (
-                      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-gray-900">
-                        <BiblioDetailPane
-                          biblioId={selectedBiblioId}
-                          onClose={() => {
-                            userDismissedBiblioSelectionRef.current = true;
-                            setSelectedBiblioId(null);
-                          }}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          </Card>
-
+            </Card>
+          </section>
         </div>
 
-        {/* ── Library info (stays at bottom of the main column) ────────── */}
+        {/* ── Library info ─────────────────────────────────────────────── */}
         <div className="shrink-0">
-          <LibraryInfoSection
-            info={libraryInfo}
-            slots={scheduleSlots}
-          />
+          <LibraryInfoSection info={libraryInfo} slots={scheduleSlots} />
         </div>
+      </main>
 
-        {/* ── Footer ───────────────────────────────────────────────────── */}
-        <div className="shrink-0 border-t border-gray-200 pt-1 pb-2 text-xs text-gray-400 dark:text-gray-500 dark:border-gray-800">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="flex-1" />
-            <LegalModalLink modal="about" className="hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
-              {t('nav.about')}
-            </LegalModalLink>
-            <LegalModalLink modal="privacy" className="hover:text-gray-600 dark:hover:text-gray-300 transition-colors">
-              {t('nav.privacy')}
-            </LegalModalLink>
-          </div>
-          <div className="text-center mt-1">
+      {/* ── Footer ─────────────────────────────────────────────────────── */}
+      <footer className="shrink-0 border-t border-gray-200 px-4 py-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+        <div className="mx-auto flex w-full max-w-[1600px] flex-col-reverse items-center gap-2 sm:flex-row sm:justify-between">
+          <p>
             {t('common.poweredBy')}{' '}
             <LegalModalLink
               modal="about"
-              className="font-semibold text-amber-600 dark:text-amber-400 hover:underline transition-colors"
+              className="font-semibold text-amber-700 hover:underline dark:text-amber-400"
             >
               Elidune
             </LegalModalLink>
-          </div>
+          </p>
+          <nav aria-label={t('opac.footerNav')} className="flex items-center gap-4">
+            <LegalModalLink modal="about" className="hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
+              {t('nav.about')}
+            </LegalModalLink>
+            <LegalModalLink modal="privacy" className="hover:text-gray-700 dark:hover:text-gray-200 transition-colors">
+              {t('nav.privacy')}
+            </LegalModalLink>
+          </nav>
         </div>
-
-      </div>
+      </footer>
     </div>
   );
 }
