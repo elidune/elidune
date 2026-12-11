@@ -195,7 +195,7 @@ function GeneralTab() {
 
   return (
     <Card padding="none">
-      <div className="p-6 space-y-5 max-w-lg">
+      <div className="p-6 max-sm:p-4 space-y-5 max-w-lg">
         {/* Feedback */}
         {saveSuccess && (
           <div

@@ -622,7 +622,7 @@ export default function BibliosPage() {
       {/* Search and filters — hidden while a serie/collection filter is active */}
       {!(activeFilterSerieId || activeFilterCollectionId) && (
       <Card className="shrink-0">
-        <div className="flex flex-col gap-2 min-w-0 sm:flex-row sm:items-end">
+        <div className="flex flex-row items-stretch gap-2 min-w-0 sm:items-end">
           <div className="min-w-0 flex-1">
             <SearchInput
               value={searchQueryDraft}
@@ -635,7 +635,7 @@ export default function BibliosPage() {
           </div>
           <button
             type="button"
-            className={`shrink-0 self-stretch inline-flex items-center justify-center rounded-lg border px-3 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
+            className={`shrink-0 self-stretch inline-flex items-center justify-center rounded-lg border px-3 max-lg:min-w-11 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
               showFilters
                 ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/50 dark:text-indigo-200'
                 : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800'
@@ -651,8 +651,8 @@ export default function BibliosPage() {
 
         {showFilters && (
           <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 overflow-x-auto">
-            <div className="flex flex-nowrap items-end gap-4 min-w-min pb-0.5">
-              <div className="flex flex-col gap-1.5 w-[11rem] shrink-0">
+            <div className="flex flex-nowrap items-end gap-4 min-w-min pb-0.5 max-sm:grid max-sm:grid-cols-2 max-sm:gap-3 max-sm:min-w-0">
+              <div className="flex flex-col gap-1.5 w-[11rem] shrink-0 max-sm:w-auto max-sm:min-w-0">
                 <label
                   htmlFor="catalog-media-type"
                   className={formLabelClass({ marginBottom: false })}
@@ -672,7 +672,7 @@ export default function BibliosPage() {
                   ))}
                 </select>
               </div>
-              <div className="flex flex-col gap-1.5 w-[11rem] shrink-0">
+              <div className="flex flex-col gap-1.5 w-[11rem] shrink-0 max-sm:w-auto max-sm:min-w-0">
                 <label
                   htmlFor="catalog-audience-type"
                   className={formLabelClass({ marginBottom: false })}
@@ -694,7 +694,7 @@ export default function BibliosPage() {
                 </select>
               </div>
               {canManage && (
-              <div className="flex flex-col gap-1.5 w-[min(14rem,max-content)] shrink-0">
+              <div className="flex flex-col gap-1.5 w-[min(14rem,max-content)] shrink-0 max-sm:w-auto max-sm:min-w-0">
                 <span
                   id="catalog-include-without-items-label"
                   className={formLabelClass({ marginBottom: false, className: 'leading-snug' })}
@@ -723,7 +723,7 @@ export default function BibliosPage() {
                 </div>
               </div>
               )}
-              <div className="flex flex-col gap-1.5 w-[11rem] shrink-0">
+              <div className="flex flex-col gap-1.5 w-[11rem] shrink-0 max-sm:w-auto max-sm:min-w-0">
                 <label htmlFor="catalog-deposits" className={formLabelClass({ marginBottom: false })}>
                   {t('deposits.filter.label')}
                 </label>
@@ -743,7 +743,7 @@ export default function BibliosPage() {
                 </select>
               </div>
               {depositFilter === 'deposits' && (
-                <div className="flex flex-col gap-1.5 w-[14rem] shrink-0">
+                <div className="flex flex-col gap-1.5 w-[14rem] shrink-0 max-sm:w-auto max-sm:min-w-0">
                   <label htmlFor="catalog-deposit-lender" className={formLabelClass({ marginBottom: false })}>
                     {t('deposits.lender')}
                   </label>

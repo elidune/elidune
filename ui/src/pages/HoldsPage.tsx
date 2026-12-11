@@ -490,7 +490,7 @@ export default function HoldsPage() {
           ) : null}
         </div>
         <div className="px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-800 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 flex-shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 max-sm:flex-1">
             <label className={formLabelClass({ marginBottom: false })} htmlFor="staff-holds-filter">
               {t('holds.status')}
             </label>
@@ -498,7 +498,7 @@ export default function HoldsPage() {
               id="staff-holds-filter"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StaffHoldStatusFilter)}
-              className={formControlClass({ className: 'min-w-[12rem] max-w-full' })}
+              className={formControlClass({ className: 'min-w-[12rem] max-w-full max-sm:min-w-0 max-sm:flex-1' })}
             >
               {(
                 [
@@ -516,7 +516,7 @@ export default function HoldsPage() {
             </select>
           </div>
           <div className="flex items-center gap-2 ml-auto shrink-0">
-            <label className={formLabelClass({ marginBottom: false })} htmlFor="staff-holds-per-page">
+            <label className={formLabelClass({ marginBottom: false, className: 'max-sm:sr-only' })} htmlFor="staff-holds-per-page">
               {t('common.perPage')}
             </label>
             <select

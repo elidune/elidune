@@ -4,6 +4,13 @@ interface CardProps {
   padding?: 'none' | 'sm' | 'md' | 'lg';
 }
 
+/**
+ * Phones: a Card inside another Card is flattened (no border, shadow or side padding)
+ * so nested settings panels don't stack three gutters. Desktop is unchanged.
+ */
+const NESTED_CARD_MOBILE =
+  'max-sm:in-[.app-card]:border-0 max-sm:in-[.app-card]:shadow-none max-sm:in-[.app-card]:bg-transparent max-sm:in-[.app-card]:px-0 dark:max-sm:in-[.app-card]:bg-transparent';
+
 export default function Card({ children, className = '', padding = 'md' }: CardProps) {
   const paddingStyles = {
     none: '',
@@ -14,7 +21,7 @@ export default function Card({ children, className = '', padding = 'md' }: CardP
 
   return (
     <div
-      className={`bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm ${paddingStyles[padding]} ${className}`}
+      className={`app-card bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm ${paddingStyles[padding]} ${NESTED_CARD_MOBILE} ${className}`}
     >
       {children}
     </div>

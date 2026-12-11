@@ -14,7 +14,7 @@ import {
   Table2,
   BarChart3,
 } from 'lucide-react';
-import { Card, CardHeader, Input, ScrollableListRegion, SectionTabBar, PageHeading } from '@/components/common';
+import { Card, CardHeader, Input, ScrollableListRegion, SectionTabBar, PageHeading, StatTileBody } from '@/components/common';
 import api from '@/services/api';
 import type { Stats, AdvancedStatsParams, MediaType, MediaTypeOption, StatsInterval, UserAggregateStats, CatalogStats, CatalogStatsBreakdown } from '@/types';
 import { translateStatLabel } from '@/utils/codeLabels';
@@ -308,7 +308,7 @@ export default function StatsPage() {
       <PageHeading icon={BarChart3} title={t('stats.title')} subtitle={t('stats.subtitle')} />
 
       {/* Summary cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           icon={BookOpen}
           label={t('stats.documents')}
@@ -912,20 +912,7 @@ function StatCard({ icon: Icon, label, value, subtitle, color }: StatCardProps) 
 
   return (
     <Card>
-      <div className="flex items-center gap-4">
-        <div className={`flex-shrink-0 h-12 w-12 rounded-xl flex items-center justify-center ${colors[color]}`}>
-          <Icon className="h-6 w-6" />
-        </div>
-        <div>
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">
-            {value.toLocaleString()}
-          </p>
-          <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
-          {subtitle && (
-            <p className="text-xs text-gray-400 dark:text-gray-500">{subtitle}</p>
-          )}
-        </div>
-      </div>
+      <StatTileBody icon={Icon} iconTileClassName={colors[color]} value={value} label={label} subtitle={subtitle} />
     </Card>
   );
 }

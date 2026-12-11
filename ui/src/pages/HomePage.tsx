@@ -6,7 +6,7 @@ import { useMyLoansQuery } from '@/hooks/loans/useMyLoansQuery';
 import { BookOpen, Users, BookMarked, TrendingUp, ArrowRight, AlertTriangle, Lightbulb } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLibrary } from '@/contexts/LibraryContext';
-import { Card, CardHeader, Badge, LibraryInfoSection, ListSkeleton, QueryErrorBanner } from '@/components/common';
+import { Card, CardHeader, Badge, LibraryInfoSection, ListSkeleton, QueryErrorBanner, StatTileBody } from '@/components/common';
 import { useLibrarySchedule } from '@/hooks/common/useLibrarySchedule';
 import api from '@/services/api';
 import { effectiveStaffAccess, isFeatureEnabled } from '@/utils/featureAccess';
@@ -44,7 +44,7 @@ export default function HomePage() {
     [user?.firstname, user?.lastname].filter(Boolean).join(' ').trim() || user?.username?.trim() || '';
 
   return (
-    <div className="flex flex-col gap-6 min-h-full">
+    <div className="flex flex-col gap-4 sm:gap-6 min-h-full">
       {/* Welcome section — hidden on mobile (library name already in app header) */}
       <div className="relative hidden overflow-hidden rounded-2xl border border-gray-200/80 dark:border-gray-800 bg-gradient-to-br from-white via-amber-50/40 to-white dark:from-gray-900 dark:via-amber-950/25 dark:to-gray-900 p-7 sm:p-10 shadow-sm md:block">
         <img
@@ -78,6 +78,23 @@ export default function HomePage() {
         </div>
       </div>
 
+      {/* Compact greeting on phones: keeps a page-level h1 without the large hero. */}
+      <div className="md:hidden">
+        <h1 className="text-xl font-bold leading-tight text-gray-900 dark:text-white">
+          {greetingName ? (
+            <>
+              <span className="capitalize">{t('home.welcome')}</span>{' '}
+              <span className="text-amber-800 dark:text-amber-300">{greetingName}</span>
+            </>
+          ) : (
+            t('home.greetingAnonymous')
+          )}
+        </h1>
+        {libraryName ? (
+          <p className="mt-0.5 truncate text-sm text-gray-500 dark:text-gray-400">{libraryName}</p>
+        ) : null}
+      </div>
+
       {/* Overdue loans alert */}
       {overdueLoans.length > 0 && (
         <div className="flex items-start gap-3 p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl">
@@ -99,7 +116,7 @@ export default function HomePage() {
 
       {/* Stats cards (for librarians) */}
       {staff && stats && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
             icon={BookOpen}
             label={t('stats.documents')}
@@ -242,15 +259,7 @@ function StatCard({ icon: Icon, label, value, color, to, ariaLabel }: StatCardPr
   };
 
   const body = (
-    <div className="flex items-center gap-4">
-      <div className={`flex-shrink-0 h-12 w-12 rounded-xl flex items-center justify-center ${colors[color]}`}>
-        <Icon className="h-6 w-6" />
-      </div>
-      <div>
-        <p className="text-2xl font-bold text-gray-900 dark:text-white">{value.toLocaleString()}</p>
-        <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
-      </div>
-    </div>
+    <StatTileBody icon={Icon} iconTileClassName={colors[color]} value={value} label={label} />
   );
 
   if (!to) {

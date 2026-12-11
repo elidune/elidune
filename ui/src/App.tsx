@@ -10,43 +10,8 @@ import { LanguageProvider } from '@/contexts/LanguageContext';
 import { LibraryProvider } from '@/contexts/LibraryContext';
 import { Layout, PublicPageChrome } from '@/components/common';
 import PublicLanguageSelector from '@/components/common/PublicLanguageSelector';
-import {
-  FirstSetupPage,
-  MaintenancePage,
-  LoginPage,
-  ForgotPasswordPage,
-  ResetPasswordPage,
-  MustChangePasswordPage,
-  HomePage,
-  BibliosPage,
-  ReaderCatalogPage,
-  BiblioDetailPage,
-  BiblioEditPage,
-  BiblioCreatePage,
-  InventoryPage,
-  WeedingPage,
-  WithdrawalDetailPage,
-  UsersPage,
-  UserCreatePage,
-  MyLoansPage,
-  MyHoldsPage,
-  MyPurchaseSuggestionsPage,
-  LoansPage,
-  HoldsPage,
-  PickListPage,
-  TransitsPage,
-  Z3950SearchPage,
-  ProfilePage,
-  DepositsPage,
-  DepositsLendersRedirect,
-  DepositBatchDetailPage,
-  UnsubscribeEventsPage,
-  PublicEventsPage,
-  AcquisitionsPage,
-  AcquisitionsOrderDetailPage,
-  SerialsPage,
-  SerialSubscriptionDetailPage,
-} from '@/pages';
+import LoginPage from '@/pages/LoginPage';
+import HomePage from '@/pages/HomePage';
 import api from '@/services/api';
 import { useLibrary } from '@/contexts/LibraryContext';
 import { effectiveStaffAccess, isFeatureEnabled, type FeatureKey } from '@/utils/featureAccess';
@@ -57,6 +22,40 @@ import LegalInfoModalHost, {
   LegalModalPrivacyRedirect,
 } from '@/components/legal/LegalInfoModalHost';
 
+// Route-level code splitting: each page is its own chunk (smaller first load on mobile).
+const FirstSetupPage = lazy(() => import('@/pages/FirstSetupPage'));
+const MaintenancePage = lazy(() => import('@/pages/MaintenancePage'));
+const ForgotPasswordPage = lazy(() => import('@/pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('@/pages/ResetPasswordPage'));
+const MustChangePasswordPage = lazy(() => import('@/pages/MustChangePasswordPage'));
+const BibliosPage = lazy(() => import('@/pages/BibliosPage'));
+const ReaderCatalogPage = lazy(() => import('@/pages/ReaderCatalogPage'));
+const BiblioDetailPage = lazy(() => import('@/pages/BiblioDetailPage'));
+const BiblioEditPage = lazy(() => import('@/pages/BiblioEditPage'));
+const BiblioCreatePage = lazy(() => import('@/pages/BiblioCreatePage'));
+const InventoryPage = lazy(() => import('@/pages/InventoryPage'));
+const WeedingPage = lazy(() => import('@/pages/WeedingPage'));
+const WithdrawalDetailPage = lazy(() => import('@/pages/WithdrawalDetailPage'));
+const UsersPage = lazy(() => import('@/pages/UsersPage'));
+const UserCreatePage = lazy(() => import('@/pages/UserCreatePage'));
+const MyLoansPage = lazy(() => import('@/pages/MyLoansPage'));
+const MyHoldsPage = lazy(() => import('@/pages/MyHoldsPage'));
+const MyPurchaseSuggestionsPage = lazy(() => import('@/pages/MyPurchaseSuggestionsPage'));
+const LoansPage = lazy(() => import('@/pages/LoansPage'));
+const HoldsPage = lazy(() => import('@/pages/HoldsPage'));
+const PickListPage = lazy(() => import('@/pages/PickListPage'));
+const TransitsPage = lazy(() => import('@/pages/TransitsPage'));
+const Z3950SearchPage = lazy(() => import('@/pages/Z3950SearchPage'));
+const ProfilePage = lazy(() => import('@/pages/ProfilePage'));
+const DepositsPage = lazy(() => import('@/pages/DepositsPage'));
+const DepositsLendersRedirect = lazy(() => import('@/pages/DepositsPage').then((m) => ({ default: m.DepositsLendersRedirect })));
+const DepositBatchDetailPage = lazy(() => import('@/pages/DepositBatchDetailPage'));
+const UnsubscribeEventsPage = lazy(() => import('@/pages/UnsubscribeEventsPage'));
+const PublicEventsPage = lazy(() => import('@/pages/PublicEventsPage'));
+const AcquisitionsPage = lazy(() => import('@/pages/AcquisitionsPage'));
+const AcquisitionsOrderDetailPage = lazy(() => import('@/pages/AcquisitionsOrderDetailPage'));
+const SerialsPage = lazy(() => import('@/pages/SerialsPage'));
+const SerialSubscriptionDetailPage = lazy(() => import('@/pages/SerialSubscriptionDetailPage'));
 const UserDetailPage = lazy(() => import('@/pages/UserDetailPage'));
 const StatsPage = lazy(() => import('@/pages/StatsPage'));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'));

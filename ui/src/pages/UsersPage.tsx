@@ -18,6 +18,7 @@ import {
   PageHeading,
   ListPageLayout,
   ListResultCountBar,
+  MobileFilterDisclosure,
 } from '@/components/common';
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError';
 import { getListScrollRoot } from '@/utils/listScrollRoot';
@@ -196,7 +197,14 @@ export default function UsersPage() {
             onSubmit={handleSearch}
             submitLabel={t('common.search')}
           />
-          <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-700 dark:bg-gray-800/40">
+          <MobileFilterDisclosure
+            className="mt-4 rounded-lg border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-700 dark:bg-gray-800/40"
+            activeCount={
+              (listFilters.accountType ? 1 : 0) +
+              (listFilters.publicType ? 1 : 0) +
+              listFilters.circulation.length
+            }
+          >
             <div className="flex flex-col gap-4 xl:flex-row xl:flex-wrap xl:items-end">
               <div className="flex flex-col gap-1.5 w-full sm:w-[13rem] shrink-0">
                 <label
@@ -262,7 +270,7 @@ export default function UsersPage() {
                 />
               </div>
             </div>
-          </div>
+          </MobileFilterDisclosure>
         </div>
       </Card>
 

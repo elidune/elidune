@@ -63,7 +63,9 @@
       "decodingPhoto": "Analyzing photo…",
       "photoDecodeFailed": "No barcode detected. Try again with a clearer photo.",
       "retryLiveCamera": "Retry live camera"
-    }
+    },
+    "filters": "Filters",
+    "activeFiltersCount": "{{count}} active"
   },
   "nav": {
     "home": "Home",
@@ -108,7 +110,11 @@
     "showLess": "Show less",
     "sectionGeneral": "General",
     "sectionAdmin": "Administration",
-    "sectionUntitled": "Menu"
+    "sectionUntitled": "Menu",
+    "more": "More",
+    "mobileTabBar": "Shortcuts",
+    "tabMyLoans": "Loans",
+    "tabMyHolds": "Holds"
   },
   "deposits": {
     "pageTitle": "Deposits",

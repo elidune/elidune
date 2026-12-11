@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BrowserMultiFormatReader } from '@zxing/browser';
+import type { BrowserMultiFormatReader } from '@zxing/browser';
+
+/** ZXing (~1.5 MB of source) is only fetched when the camera scanner actually opens. */
+const loadZxing = () => import('@zxing/browser');
 import { Camera, Loader2 } from 'lucide-react';
 import Modal from './Modal';
 import Button from './Button';
@@ -76,6 +79,7 @@ export default function BarcodeCameraScannerModal({
       scannedRef.current = false;
       streamRef.current = stream;
 
+      const { BrowserMultiFormatReader } = await loadZxing();
       const reader = new BrowserMultiFormatReader(undefined, {
         delayBetweenScanAttempts: 150,
       });
@@ -155,6 +159,7 @@ export default function BarcodeCameraScannerModal({
     setDecodingPhoto(true);
     setError(null);
 
+    const { BrowserMultiFormatReader } = await loadZxing();
     const reader = new BrowserMultiFormatReader();
     const objectUrl = URL.createObjectURL(file);
 

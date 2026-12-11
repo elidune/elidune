@@ -37,7 +37,7 @@ export function formChoiceLabelClass(className = ''): string {
 /** Checkbox and radio — amber accent and focus ring, matching text inputs. */
 export function formChoiceControlClass(className = ''): string {
   return [
-    'h-4 w-4 shrink-0 cursor-pointer border-gray-300 bg-white accent-amber-600',
+    'h-4 w-4 max-lg:h-5 max-lg:w-5 shrink-0 cursor-pointer border-gray-300 bg-white accent-amber-600',
     'dark:border-gray-600 dark:bg-gray-900 dark:accent-amber-500',
     'focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/40',
     'disabled:cursor-not-allowed disabled:opacity-50',
@@ -55,7 +55,9 @@ export function formControlClass({
 }: FormControlOptions = {}): string {
   return [
     'box-border rounded-lg border bg-white dark:bg-gray-900',
-    autoHeight ? 'min-h-10 h-auto px-4 py-1.5' : 'h-10 min-h-10 shrink-0 px-4 py-0',
+    autoHeight
+      ? 'min-h-10 max-lg:min-h-11 h-auto px-4 py-1.5'
+      : 'h-10 min-h-10 max-lg:h-11 max-lg:min-h-11 shrink-0 px-4 py-0',
     'text-sm leading-normal',
     'text-gray-900 dark:text-gray-100',
     'placeholder-gray-400 dark:placeholder-gray-500',

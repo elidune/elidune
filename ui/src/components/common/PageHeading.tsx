@@ -40,19 +40,19 @@ export default function PageHeading({
         {Icon ? (
           <div
             className={[
-              'flex w-14 shrink-0 items-center justify-center rounded-xl',
+              'flex w-14 max-sm:w-12 shrink-0 items-center justify-center rounded-xl',
               iconTileClassName,
             ]
               .filter(Boolean)
               .join(' ')}
           >
-            <Icon className={['h-8 w-8', iconClassName].join(' ')} aria-hidden />
+            <Icon className={['h-8 w-8 max-sm:h-7 max-sm:w-7', iconClassName].join(' ')} aria-hidden />
           </div>
         ) : null}
         <div className="min-w-0">
           <h1
             className={[
-              'text-2xl font-bold text-gray-900 dark:text-white',
+              'text-2xl max-sm:text-xl max-sm:leading-snug font-bold text-gray-900 dark:text-white',
               titleClassName,
             ]
               .filter(Boolean)

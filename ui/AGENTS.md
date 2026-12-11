@@ -121,6 +121,18 @@ These rules apply to **new pages and refactors**. Prefer aligning existing scree
 - **Events**: single route `/events` (public share link + in-app calendar). Staff with `eventsWrite` manage create/edit/delete in-page on `PublicEventsPage`; no separate `/events/manage`.
 - Patron-only chrome: avoid redundant “Lecteur” section headers when the whole view is reader-scoped.
 
+### Mobile (< `lg`, 1024px)
+
+Desktop (`lg+`) must stay pixel-identical when you touch mobile behaviour: scope mobile rules with `max-lg:` / `max-sm:` variants (or `lg:contents` wrappers), never by changing the base classes.
+
+- **Shell** (`Layout`): one scroll container (`#app-page-scroll`) between the sticky header and the **bottom tab bar** (`MobileTabBar`). Home + three role-aware shortcuts picked from the sidebar items (`utils/mobileTabItems.ts`, priority `MOBILE_TAB_PRIORITY`) + “Plus” (opens the drawer). Do not add a second bottom bar or fixed footer on pages.
+- **Type & targets**: root font is 16px below `lg` (14px only at exactly 1024px). Form fields render at 16px (no iOS focus zoom) via `index.css`; `formControlClass` is 44px tall, `Button` sizes get `max-lg:min-h-*`. Keep icon-only controls ≥ 40px.
+- **Filters**: secondary filter blocks go inside `MobileFilterDisclosure` (collapsed “Filtres” toggle with active count from `countActiveFilters`). Pass the original container classes so desktop markup is unchanged; inside a grid use `lg:contents`. The search field and primary actions stay visible.
+- **Cards & forms**: nested `Card`s flatten on phones automatically. `FORM_FIELD_WIDTH` text fields and `FORM_FIELD_AUTO_GRID*` go full width / single column on phones.
+- **Safe areas**: the viewport uses `viewport-fit=cover`; use `env(safe-area-inset-*)` for anything pinned to a screen edge.
+- **Performance**: pages are lazy route chunks (`App.tsx`), heavy libs load on demand (ZXing in `BarcodeCameraScannerModal`, non-French locales in `locales/index.ts`). Don’t import pages or heavy libs eagerly from shared components.
+- **Check**: screenshot at 390×844 (touch, DPR 2) and diff desktop at 1440/1024 before opening a PR.
+
 ### Reference implementations
 
 | Pattern | Example |

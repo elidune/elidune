@@ -63,7 +63,9 @@
       "decodingPhoto": "Analizando foto…",
       "photoDecodeFailed": "No se detectó ningún código de barras. Inténtelo con una foto más nítida.",
       "retryLiveCamera": "Reintentar cámara en directo"
-    }
+    },
+    "filters": "Filtros",
+    "activeFiltersCount": "{{count}} activo(s)"
   },
   "nav": {
     "home": "Inicio",
@@ -108,7 +110,11 @@
     "showLess": "Mostrar menos",
     "sectionGeneral": "General",
     "sectionAdmin": "Administración",
-    "sectionUntitled": "Menú"
+    "sectionUntitled": "Menú",
+    "more": "Más",
+    "mobileTabBar": "Accesos rápidos",
+    "tabMyLoans": "Préstamos",
+    "tabMyHolds": "Reservas"
   },
   "deposits": {
     "pageTitle": "Depósitos",

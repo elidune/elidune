@@ -189,7 +189,7 @@ export default function MyHoldsPage() {
           <CardHeader
             title={activeOnly ? t('holds.activeHoldsTitle') : t('holds.patronAllSectionTitle')}
           />
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-3 max-sm:flex-nowrap max-sm:items-center max-sm:justify-between">
             <fieldset className="flex flex-wrap gap-4">
               <legend className="sr-only">{t('holds.patronFilterLegend')}</legend>
               <label className={formChoiceLabelClass()}>
@@ -214,7 +214,7 @@ export default function MyHoldsPage() {
               </label>
             </fieldset>
             <div className="flex flex-col gap-1">
-              <label className={formLabelClass({ marginBottom: false })} htmlFor="my-holds-per-page">
+              <label className={formLabelClass({ marginBottom: false, className: 'max-sm:sr-only' })} htmlFor="my-holds-per-page">
                 {t('common.perPage')}
               </label>
               <select

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 export type SectionTabItem<T extends string = string> = {
   id: T;
@@ -40,6 +40,38 @@ export default function SectionTabBar<T extends string>({
   const gap = size === 'compact' ? 'gap-x-3 sm:gap-x-4' : 'gap-x-4 sm:gap-x-6';
   const tabRefs = useRef(new Map<T, HTMLButtonElement>());
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** Which edges hide more tabs — drives the mobile fade hint. */
+  const [overflowEdges, setOverflowEdges] = useState({ start: false, end: false });
+
+  const measureOverflow = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const start = el.scrollLeft > 2;
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setOverflowEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+  }, []);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    measureOverflow();
+    const ro = new ResizeObserver(measureOverflow);
+    ro.observe(el);
+    el.addEventListener('scroll', measureOverflow, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('scroll', measureOverflow);
+    };
+  }, [measureOverflow, tabs.length]);
+
+  const fadeClass =
+    overflowEdges.start && overflowEdges.end
+      ? 'max-lg:[mask-image:linear-gradient(to_right,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)]'
+      : overflowEdges.end
+        ? 'max-lg:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]'
+        : overflowEdges.start
+          ? 'max-lg:[mask-image:linear-gradient(to_right,transparent,black_2rem)]'
+          : '';
 
   useEffect(() => {
     const tabEl = tabRefs.current.get(activeTab);
@@ -66,7 +98,7 @@ export default function SectionTabBar<T extends string>({
     <div className={['border-b border-gray-200 dark:border-gray-700', className].filter(Boolean).join(' ')}>
       <div
         ref={scrollRef}
-        className="overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]"
+        className={`overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-smooth [-webkit-overflow-scrolling:touch] [scrollbar-width:thin] max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden ${fadeClass}`}
         data-section-tab-scroll
       >
         <nav

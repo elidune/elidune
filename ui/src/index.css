@@ -20,9 +20,29 @@ html {
   font-size: 16px;
 }
 
-@media (max-width: 1024px) {
+/* Small laptops in desktop layout (lg = 1024px) keep the denser 14px scale. */
+@media (min-width: 1024px) and (max-width: 1024px) {
   html {
     font-size: 14px;
+  }
+}
+
+/*
+ * Mobile & tablet layout (< lg): 16px root so body text stays legible (text-sm = 14px)
+ * and touch targets scale with it. Desktop (lg+) is untouched.
+ */
+@media (max-width: 1023.98px) {
+  html {
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    /* No double-tap zoom delay on controls; pinch zoom stays available. */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
   }
 }
 
@@ -153,3 +173,26 @@ input.embedded-field:focus-visible {
 .email-html-tiptap a {
   @apply underline;
 }
+
+/*
+ * Mobile form fields (< lg). Unlayered on purpose so it beats `text-sm` utilities:
+ * iOS Safari zooms the page when a focused field is below 16px.
+ */
+@media (max-width: 1023.98px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Mobile: respect reduced-motion preferences (drawer slide, smooth tab scrolling). */
+@media (max-width: 1023.98px) and (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+

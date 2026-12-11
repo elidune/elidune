@@ -14,6 +14,7 @@ import {
   ResponsiveRecordList,
   ListResultCountBar,
   SearchInput,
+  MobileFilterDisclosure,
   Table,
 } from '@/components/common';
 import OrderStatusBadge from '@/components/acquisitions/OrderStatusBadge';
@@ -122,6 +123,11 @@ export function AcquisitionsOrdersPanel() {
               placeholder={t('acquisitions.orders.search')}
             />
           </div>
+          {/* Desktop: `lg:contents` keeps the selects as direct grid items. */}
+          <MobileFilterDisclosure
+            className="grid gap-3 md:max-lg:col-span-4 md:max-lg:grid-cols-3 lg:contents"
+            activeCount={(status ? 1 : 0) + (vendorId ? 1 : 0) + (fundId ? 1 : 0)}
+          >
           <select
             className={formControlClass()}
             value={status}
@@ -170,6 +176,7 @@ export function AcquisitionsOrdersPanel() {
               </option>
             ))}
           </select>
+          </MobileFilterDisclosure>
         </div>
 
         {query.isLoading && query.data === undefined ? (

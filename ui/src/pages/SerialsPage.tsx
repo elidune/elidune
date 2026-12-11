@@ -14,6 +14,7 @@ import {
   QueryErrorBanner,
   ResponsiveRecordList,
   SearchInput,
+  MobileFilterDisclosure,
   Table,
 } from '@/components/common';
 import SerialsTabBar from '@/components/serials/SerialsTabBar';
@@ -252,6 +253,11 @@ export default function SerialsPage() {
                   placeholder={t('serials.list.search')}
                 />
               </div>
+              {/* Desktop: `lg:contents` keeps the filters as direct grid items. */}
+              <MobileFilterDisclosure
+                className="grid gap-3 md:max-lg:col-span-4 md:max-lg:grid-cols-3 lg:contents"
+                activeCount={(siteId ? 1 : 0) + (vendorId ? 1 : 0) + (status ? 1 : 0)}
+              >
               <div>
                 <label htmlFor="serial-filter-site" className={formLabelClass({ marginBottom: false })}>
                   {t('serials.column.site')}
@@ -314,6 +320,7 @@ export default function SerialsPage() {
                   <option value="closed">{t('serials.status.closed')}</option>
                 </select>
               </div>
+              </MobileFilterDisclosure>
             </div>
             <div className="mt-3 flex items-end gap-2 px-4 md:hidden">
               <div className="min-w-0 flex-1">
@@ -338,7 +345,7 @@ export default function SerialsPage() {
               </div>
               <button
                 type="button"
-                className={formControlClass({ className: 'inline-flex w-10 items-center justify-center px-0' })}
+                className={formControlClass({ className: 'inline-flex w-10 max-lg:w-11 items-center justify-center px-0!' })}
                 aria-label={t(direction === 'asc' ? 'serials.list.sortAscending' : 'serials.list.sortDescending')}
                 onClick={() => {
                   setDirection((current) => (current === 'asc' ? 'desc' : 'asc'));

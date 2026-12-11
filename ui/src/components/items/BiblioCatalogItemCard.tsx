@@ -41,7 +41,7 @@ export default function BiblioCatalogItemCard({
       <button
         type="button"
         onClick={onOpen}
-        className="flex-1 min-w-0 text-left flex items-stretch gap-3 p-4"
+        className="flex-1 min-w-0 text-left flex items-stretch gap-3 p-4 max-sm:px-3"
       >
         <LoanMediaTypeBadge
           mediaType={item.mediaType}
@@ -67,7 +67,7 @@ export default function BiblioCatalogItemCard({
       </button>
       {canManage && onEdit && onDelete && (
         <div
-          className="flex items-center gap-1.5 pr-3 pl-1 border-l border-gray-100 dark:border-gray-800 shrink-0"
+          className="flex flex-col items-center justify-center gap-2 px-2 border-l border-gray-100 dark:border-gray-800 shrink-0"
           role="group"
           aria-label={actionsAriaLabel}
         >
@@ -75,6 +75,7 @@ export default function BiblioCatalogItemCard({
             type="button"
             className={LIST_ROW_ICON_BTN}
             title={editLabel}
+            aria-label={editLabel}
             onClick={(e) => {
               e.stopPropagation();
               onEdit();
@@ -86,6 +87,7 @@ export default function BiblioCatalogItemCard({
             type="button"
             className={LIST_ROW_ICON_BTN_DANGER}
             title={deleteLabel}
+            aria-label={deleteLabel}
             onClick={(e) => {
               e.stopPropagation();
               onDelete();

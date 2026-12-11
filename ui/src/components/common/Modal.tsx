@@ -81,7 +81,7 @@ export default function Modal({
       >
         {/* Header — title centered; chrome LTR so close stays visual right under dir=rtl */}
         <div
-          className="flex shrink-0 items-start gap-2 border-b border-gray-200 px-6 py-4 dark:border-gray-800"
+          className="flex shrink-0 items-start gap-2 border-b border-gray-200 px-6 py-4 max-sm:px-4 max-sm:pt-[max(1rem,env(safe-area-inset-top))] dark:border-gray-800"
           dir="ltr"
         >
           <div className="h-9 w-9 shrink-0" aria-hidden />
@@ -104,11 +104,11 @@ export default function Modal({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain p-6 max-sm:p-4">{children}</div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-800 px-6 py-4 bg-gray-50 dark:bg-gray-800/50">
+          <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-800 px-6 py-4 max-sm:px-4 bg-gray-50 dark:bg-gray-800/50">
             {footer}
           </div>
         )}

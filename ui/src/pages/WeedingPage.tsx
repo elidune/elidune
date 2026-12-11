@@ -13,6 +13,7 @@ import {
   BarcodeScanField,
   PageHeading,
   ListResultCountBar,
+  MobileFilterDisclosure,
 } from '@/components/common';
 import { APP_PAGE_CLASS } from '@/utils/appPageLayout';
 import { useAuth } from '@/contexts/AuthContext';
@@ -40,6 +41,7 @@ import {
   type ScannedWithdrawalCopy,
   type WithdrawalListFilters,
 } from '@/utils/withdrawals';
+import { countActiveFilters } from '@/utils/activeFilters';
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -201,8 +203,13 @@ export default function WeedingPage() {
       />
 
       <Card>
-        <CardHeader title={t('weeding.filtersTitle')} />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="max-lg:hidden">
+          <CardHeader title={t('weeding.filtersTitle')} />
+        </div>
+        <MobileFilterDisclosure
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-lg:mt-3"
+          activeCount={countActiveFilters(filters, emptyWithdrawalFilters(), ['page', 'perPage'])}
+        >
           <FilterField label={t('weeding.filterFrom')} id="weeding-from">
             <input
               id="weeding-from"
@@ -317,7 +324,7 @@ export default function WeedingPage() {
               onChange={(e) => patchFilters({ callNumber: e.target.value })}
             />
           </FilterField>
-        </div>
+        </MobileFilterDisclosure>
         <label className={`${formChoiceLabelClass('mt-3')} `}>
           <input
             type="checkbox"

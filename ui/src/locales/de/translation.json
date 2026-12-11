@@ -63,7 +63,9 @@
       "decodingPhoto": "Foto wird analysiert…",
       "photoDecodeFailed": "Kein Barcode erkannt. Versuchen Sie es mit einem schärferen Foto erneut.",
       "retryLiveCamera": "Live-Kamera erneut versuchen"
-    }
+    },
+    "filters": "Filter",
+    "activeFiltersCount": "{{count}} aktiv"
   },
   "nav": {
     "home": "Startseite",
@@ -108,7 +110,11 @@
     "showLess": "Weniger anzeigen",
     "sectionGeneral": "Allgemein",
     "sectionAdmin": "Administration",
-    "sectionUntitled": "Menü"
+    "sectionUntitled": "Menü",
+    "more": "Mehr",
+    "mobileTabBar": "Schnellzugriff",
+    "tabMyLoans": "Ausleihen",
+    "tabMyHolds": "Vormerk."
   },
   "deposits": {
     "pageTitle": "Depots",

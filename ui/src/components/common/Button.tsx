@@ -39,10 +39,11 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     };
 
     const sizes = {
-      sm: 'px-3 py-1.5 text-sm gap-1.5',
-      md: 'px-4 py-2 text-sm gap-2',
-      lg: 'px-6 py-3 text-base gap-2',
-      icon: 'h-8 w-8 p-0 shrink-0',
+      // `max-lg:` keeps touch targets ≥ 40–44px on phones/tablets; desktop sizes are unchanged.
+      sm: 'px-3 py-1.5 text-sm gap-1.5 max-lg:min-h-10',
+      md: 'px-4 py-2 text-sm gap-2 max-lg:min-h-11',
+      lg: 'px-6 py-3 text-base gap-2 max-lg:min-h-12',
+      icon: 'h-8 w-8 p-0 shrink-0 max-lg:h-10 max-lg:w-10',
     };
 
     return (

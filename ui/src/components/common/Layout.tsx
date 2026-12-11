@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { rateLimitWaitMessage } from '@/utils/apiError';
 import { Link, useNavigate } from 'react-router-dom';
 import LegalModalLink from '@/components/legal/LegalModalLink';
@@ -43,6 +43,8 @@ import SidebarNavSections, { type SidebarNavSection } from './SidebarNavSections
 import { APP_LIST_SCROLL_ROOT_CLASS } from './ScrollableListRegion';
 import { noModalDialogOpen, useFocusTrap } from '@/hooks/common/useFocusTrap';
 import { MobilePageTitleProvider } from '@/contexts/MobilePageTitleContext';
+import MobileTabBar from './MobileTabBar';
+import { pickMobileTabItems } from '@/utils/mobileTabItems';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -204,6 +206,11 @@ function LayoutShell({ children }: LayoutProps) {
       label: t('nav.sectionMySpace'),
       collapseLabel: t('nav.sectionMySpace'),
     };
+  });
+
+  const mobileTabItems = pickMobileTabItems(navSections.flatMap((section) => section.items), {
+    '/my-loans': t('nav.tabMyLoans'),
+    '/my-holds': t('nav.tabMyHolds'),
   });
 
   const navSectionsSyncKey = navSections
@@ -385,7 +392,7 @@ function LayoutShell({ children }: LayoutProps) {
       {/* Main content */}
       <div className="flex h-svh min-h-0 flex-col lg:pl-64 print:h-auto print:pl-0">
         {/* Mobile header */}
-        <header className="print:hidden sticky top-0 z-30 flex items-center h-16 px-4 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 lg:hidden">
+        <header className="print:hidden sticky top-0 z-30 flex items-center h-16 px-4 max-lg:h-[calc(4rem+env(safe-area-inset-top))] max-lg:pt-[env(safe-area-inset-top)] max-lg:pl-[max(1rem,env(safe-area-inset-left))] bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 lg:hidden">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}
@@ -418,17 +425,17 @@ function LayoutShell({ children }: LayoutProps) {
           id="app-page-scroll"
           className={`flex min-h-0 flex-1 flex-col overflow-y-auto lg:overflow-hidden ${APP_LIST_SCROLL_ROOT_CLASS} max-lg:overscroll-y-contain`}
         >
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col max-lg:min-h-full max-lg:flex-none">
             <main
               id="main-content"
               tabIndex={-1}
-              className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none"
+              className="flex min-h-0 flex-1 flex-col overflow-hidden outline-none max-lg:flex-auto max-lg:overflow-visible"
             >
               {/*
                 Padding on the scroll wrapper (not the scrollport) so sticky headers sit at top:0.
                 lg: page body scrolls here unless a list page uses ListPageLayout + ScrollableListRegion fill.
               */}
-              <div className="flex min-h-0 flex-1 flex-col max-lg:overflow-visible overflow-y-auto px-4 pb-4 pt-2 lg:overscroll-y-contain lg:p-6">
+              <div className="flex min-h-0 flex-1 flex-col max-lg:flex-auto max-lg:overflow-visible overflow-y-auto px-4 pb-4 pt-2 lg:overscroll-y-contain lg:p-6 max-lg:pl-[max(1rem,env(safe-area-inset-left))] max-lg:pr-[max(1rem,env(safe-area-inset-right))]">
                 {profileWarning ? (
                   <div
                     role="status"
@@ -449,12 +456,13 @@ function LayoutShell({ children }: LayoutProps) {
                     </div>
                   </div>
                 ) : null}
-                {children}
+                {/* Lazy route chunks suspend here, so the shell (sidebar, tab bar) stays put. */}
+                <Suspense fallback={<PageLoadingFallback />}>{children}</Suspense>
               </div>
             </main>
 
             {/* Footer — pinned to bottom when content is short; follows content when tall */}
-            <footer className="print:hidden mt-auto shrink-0 border-t border-gray-200 dark:border-gray-800 py-3 px-4 lg:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-gray-400 dark:text-gray-500">
+            <footer className="print:hidden mt-auto shrink-0 border-t border-gray-200 dark:border-gray-800 py-3 px-4 lg:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:pb-3 text-xs text-gray-400 dark:text-gray-500">
               <div className="grid grid-cols-1 items-center gap-y-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-x-4 sm:gap-y-0">
                 <div className="flex flex-wrap items-center justify-center gap-x-4 sm:justify-start">
                   <span className="font-mono">UI v{uiVersion}</span>
@@ -487,7 +495,21 @@ function LayoutShell({ children }: LayoutProps) {
             </footer>
           </div>
         </div>
+
+        <MobileTabBar
+          items={mobileTabItems}
+          onOpenMenu={() => setSidebarOpen(true)}
+          menuOpen={sidebarOpen}
+        />
       </div>
+    </div>
+  );
+}
+
+function PageLoadingFallback() {
+  return (
+    <div className="flex flex-1 items-center justify-center py-16" role="status">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-600 border-t-transparent" />
     </div>
   );
 }
