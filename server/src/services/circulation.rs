@@ -14,8 +14,10 @@ use crate::{
     models::{
         circulation::{CirculationAction, CirculationStatus, ClaimsResolveOutcome},
         dto::circulation::{
-            CirculationExceptionOutcome, CirculationExceptionResponse, ClaimsReturnedQueueItem, LostFineAction, LostFoundDisposition, LostFoundResolution, MarkClaimedReturnedRequest,
-            MarkDamagedRequest, MarkItemFoundRequest, MarkLostRequest, MarkMissingRequest, ResolveClaimsReturnedRequest, ResolveLostFoundRequest,
+            CirculationExceptionOutcome, CirculationExceptionResponse, ClaimsReturnedQueueItem,
+            LostFineAction, LostFoundDisposition, LostFoundResolution, MarkClaimedReturnedRequest,
+            MarkDamagedRequest, MarkItemFoundRequest, MarkLostRequest, MarkMissingRequest,
+            ResolveClaimsReturnedRequest, ResolveLostFoundRequest,
         },
         fine::{Cents, FineChargeType},
     },
@@ -46,13 +48,30 @@ pub struct CirculationService {
 }
 
 impl CirculationService {
-    pub fn new(repository: Arc<Repository>, audit: AuditService, events: EventBus, email: EmailService) -> Self {
-        Self { repository, audit, events, email }
+    pub fn new(
+        repository: Arc<Repository>,
+        audit: AuditService,
+        events: EventBus,
+        email: EmailService,
+    ) -> Self {
+        Self {
+            repository,
+            audit,
+            events,
+            email,
+        }
     }
 
-    pub async fn mark_lost(&self, loan_id: i64, req: MarkLostRequest, actor: Option<i64>, client_ip: Option<String>) -> AppResult<CirculationExceptionResponse> {
+    pub async fn mark_lost(
+        &self,
+        loan_id: i64,
+        req: MarkLostRequest,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+    ) -> AppResult<CirculationExceptionResponse> {
         let loan = self.repository.loans_get_by_id(loan_id).await?;
-        self.mark_item_lost(loan.item_id, Some(loan_id), req, actor, client_ip).await
+        self.mark_item_lost(loan.item_id, Some(loan_id), req, actor, client_ip)
+            .await
     }
 
     /// Mark a copy lost by item id. Closes an open loan when one exists.
@@ -61,11 +80,22 @@ impl CirculationService {
     /// lender rate, then positive copy price, then staff `amount` when present;
     /// otherwise lost with no charge. Own stock bills only when there is an
     /// open loan and `req.bill` is true (shelf-only own-stock loss never bills).
-    pub async fn mark_item_lost(&self, item_id: i64, loan_id: Option<i64>, req: MarkLostRequest, actor: Option<i64>, client_ip: Option<String>) -> AppResult<CirculationExceptionResponse> {
+    pub async fn mark_item_lost(
+        &self,
+        item_id: i64,
+        loan_id: Option<i64>,
+        req: MarkLostRequest,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+    ) -> AppResult<CirculationExceptionResponse> {
         let deposit = self.repository.item_deposit_replacement(item_id).await?;
         let has_open_loan = match loan_id {
             Some(_) => true,
-            None => !self.repository.loans_get_active_ids_for_item(item_id).await?.is_empty(),
+            None => !self
+                .repository
+                .loans_get_active_ids_for_item(item_id)
+                .await?
+                .is_empty(),
         };
         // Lost: amount is always optional. Deposit uses rate/price/staff amount when
         // available; otherwise mark lost without a charge. Own-stock bills only on
@@ -73,7 +103,15 @@ impl CirculationService {
         let amount = if let Some(ref deposit) = deposit {
             try_resolve_deposit_bill(deposit, req.amount)?
         } else if has_open_loan && req.bill {
-            Some(self.resolve_bill_amount(item_id, req.amount, req.use_item_price, "Replacement amount").await?)
+            Some(
+                self.resolve_bill_amount(
+                    item_id,
+                    req.amount,
+                    req.use_item_price,
+                    "Replacement amount",
+                )
+                .await?,
+            )
         } else {
             None
         };
@@ -116,7 +154,13 @@ impl CirculationService {
     }
 
     /// Declare a copy missing. No loan close, no billing.
-    pub async fn mark_item_missing(&self, item_id: i64, req: MarkMissingRequest, actor: Option<i64>, client_ip: Option<String>) -> AppResult<CirculationExceptionResponse> {
+    pub async fn mark_item_missing(
+        &self,
+        item_id: i64,
+        req: MarkMissingRequest,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+    ) -> AppResult<CirculationExceptionResponse> {
         let applied = self
             .repository
             .circulation_apply(CirculationApplyParams {
@@ -147,7 +191,13 @@ impl CirculationService {
     ///
     /// Lost copies reuse the lost-found settlement path (`circulate` or `damaged`).
     /// Missing / to-search copies clear to available without touching fines.
-    pub async fn mark_item_found(&self, item_id: i64, req: MarkItemFoundRequest, actor: Option<i64>, client_ip: Option<String>) -> AppResult<CirculationExceptionResponse> {
+    pub async fn mark_item_found(
+        &self,
+        item_id: i64,
+        req: MarkItemFoundRequest,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+    ) -> AppResult<CirculationExceptionResponse> {
         let item = self.repository.items_get_active_by_id(item_id).await?;
         let status = CirculationStatus::from_db(item.circulation_status);
         match status {
@@ -158,7 +208,17 @@ impl CirculationService {
                     }
                     other => other,
                 };
-                let resolution = self.resolve_lost_found(item_id, ResolveLostFoundRequest { disposition, notes: req.notes }, actor, client_ip).await?;
+                let resolution = self
+                    .resolve_lost_found(
+                        item_id,
+                        ResolveLostFoundRequest {
+                            disposition,
+                            notes: req.notes,
+                        },
+                        actor,
+                        client_ip,
+                    )
+                    .await?;
                 Ok(CirculationExceptionResponse {
                     outcome: CirculationExceptionOutcome::Found,
                     item_status: resolution.item_status,
@@ -184,7 +244,14 @@ impl CirculationService {
                     })
                     .await?;
                 if let Some(ref hold) = applied.readied_hold {
-                    self.notify_resolved_hold(hold, None, item.barcode.as_deref(), actor, client_ip.clone()).await;
+                    self.notify_resolved_hold(
+                        hold,
+                        None,
+                        item.barcode.as_deref(),
+                        actor,
+                        client_ip.clone(),
+                    )
+                    .await;
                 }
                 let response = to_response(CirculationExceptionOutcome::Found, &applied);
                 self.audit_exception(
@@ -200,18 +267,33 @@ impl CirculationService {
                 );
                 Ok(response)
             }
-            other => Err(AppError::BusinessRule(format!("Cannot mark found from status {}", other.as_api_str()))),
+            other => Err(AppError::BusinessRule(format!(
+                "Cannot mark found from status {}",
+                other.as_api_str()
+            ))),
         }
     }
 
-    pub async fn mark_damaged(&self, loan_id: i64, req: MarkDamagedRequest, actor: Option<i64>, client_ip: Option<String>) -> AppResult<CirculationExceptionResponse> {
+    pub async fn mark_damaged(
+        &self,
+        loan_id: i64,
+        req: MarkDamagedRequest,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+    ) -> AppResult<CirculationExceptionResponse> {
         let loan = self.repository.loans_get_by_id(loan_id).await?;
-        let deposit = self.repository.item_deposit_replacement(loan.item_id).await?;
+        let deposit = self
+            .repository
+            .item_deposit_replacement(loan.item_id)
+            .await?;
         let should_bill = req.bill || req.amount.is_some();
         let amount = if let Some(ref deposit) = deposit {
             Some(resolve_deposit_bill(deposit, req.amount)?)
         } else if should_bill {
-            Some(self.resolve_bill_amount(loan.item_id, req.amount, true, "Damage fee amount").await?)
+            Some(
+                self.resolve_bill_amount(loan.item_id, req.amount, true, "Damage fee amount")
+                    .await?,
+            )
         } else {
             None
         };
@@ -254,7 +336,13 @@ impl CirculationService {
         Ok(response)
     }
 
-    pub async fn mark_claimed_returned(&self, loan_id: i64, req: MarkClaimedReturnedRequest, actor: Option<i64>, client_ip: Option<String>) -> AppResult<CirculationExceptionResponse> {
+    pub async fn mark_claimed_returned(
+        &self,
+        loan_id: i64,
+        req: MarkClaimedReturnedRequest,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+    ) -> AppResult<CirculationExceptionResponse> {
         reject_disallowed_bill(CirculationAction::ClaimReturned, req.bill)?;
         let loan = self.repository.loans_get_by_id(loan_id).await?;
         let applied = self
@@ -270,7 +358,9 @@ impl CirculationService {
             })
             .await?;
         if applied.loan_closed {
-            return Err(AppError::Internal("claimed-returned must not close the loan".to_string()));
+            return Err(AppError::Internal(
+                "claimed-returned must not close the loan".to_string(),
+            ));
         }
         let response = to_response(CirculationExceptionOutcome::ClaimedReturned, &applied);
         self.audit_exception(
@@ -286,7 +376,13 @@ impl CirculationService {
         Ok(response)
     }
 
-    pub async fn resolve_claims_returned(&self, loan_id: i64, req: ResolveClaimsReturnedRequest, actor: Option<i64>, client_ip: Option<String>) -> AppResult<CirculationExceptionResponse> {
+    pub async fn resolve_claims_returned(
+        &self,
+        loan_id: i64,
+        req: ResolveClaimsReturnedRequest,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+    ) -> AppResult<CirculationExceptionResponse> {
         if !req.inventory_checked {
             return Err(AppError::BusinessRule(
                 "Claims-returned cannot be cleared without an inventory check (set inventoryChecked=true)".to_string(),
@@ -294,8 +390,14 @@ impl CirculationService {
         }
 
         let (action, outcome) = match req.outcome {
-            ClaimsResolveOutcome::Found => (CirculationAction::ResolveFound, CirculationExceptionOutcome::ClaimsResolvedFound),
-            ClaimsResolveOutcome::NotFound => (CirculationAction::ResolveNotFound, CirculationExceptionOutcome::ClaimsResolvedNotFound),
+            ClaimsResolveOutcome::Found => (
+                CirculationAction::ResolveFound,
+                CirculationExceptionOutcome::ClaimsResolvedFound,
+            ),
+            ClaimsResolveOutcome::NotFound => (
+                CirculationAction::ResolveNotFound,
+                CirculationExceptionOutcome::ClaimsResolvedNotFound,
+            ),
         };
         reject_disallowed_bill(action, req.bill)?;
 
@@ -348,8 +450,10 @@ impl CirculationService {
             }
         }
         if applied.loan_closed {
-            if let (Some(closed_loan_id), Some(closed_user_id)) = (applied.loan_id, applied.user_id) {
-                self.events.loan_returned(closed_loan_id, closed_user_id, applied.item_id);
+            if let (Some(closed_loan_id), Some(closed_user_id)) = (applied.loan_id, applied.user_id)
+            {
+                self.events
+                    .loan_returned(closed_loan_id, closed_user_id, applied.item_id);
             }
         }
 
@@ -364,11 +468,22 @@ impl CirculationService {
     /// `damaged` leaves that charge unchanged: no cancel, no refund, no amount
     /// or status write. Partial relief is an explicit waive (`fine.waived`) with
     /// a reason, never an automatic side effect of this action.
-    pub async fn resolve_lost_found(&self, item_id: i64, req: ResolveLostFoundRequest, actor: Option<i64>, client_ip: Option<String>) -> AppResult<LostFoundResolution> {
-        let mut pending = self.repository.circulation_resolve_lost_found(item_id, req.disposition, req.notes.as_deref()).await?;
+    pub async fn resolve_lost_found(
+        &self,
+        item_id: i64,
+        req: ResolveLostFoundRequest,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+    ) -> AppResult<LostFoundResolution> {
+        let mut pending = self
+            .repository
+            .circulation_resolve_lost_found(item_id, req.disposition, req.notes.as_deref())
+            .await?;
 
         let unchanged_fine_id = if req.disposition == LostFoundDisposition::Damaged {
-            self.repository.fines_linked_replacement_id_tx(&mut pending.tx, item_id).await?
+            self.repository
+                .fines_linked_replacement_id_tx(&mut pending.tx, item_id)
+                .await?
         } else {
             None
         };
@@ -376,24 +491,45 @@ impl CirculationService {
         // Audit rows are immutable. `damaged` writes none of the settlement events.
         if req.disposition != LostFoundDisposition::Damaged {
             if let Some(settlement) = pending.apply.settlement.clone() {
-                self.audit_settlement_tx(&mut pending.tx, actor, client_ip.clone(), item_id, req.disposition, &settlement).await?;
+                self.audit_settlement_tx(
+                    &mut pending.tx,
+                    actor,
+                    client_ip.clone(),
+                    item_id,
+                    req.disposition,
+                    &settlement,
+                )
+                .await?;
             }
         }
         pending.tx.commit().await?;
         let applied = pending.apply;
 
         if let Some(ref hold) = applied.readied_hold {
-            self.notify_resolved_hold(hold, applied.title.as_deref(), applied.barcode.as_deref(), actor, client_ip.clone()).await;
+            self.notify_resolved_hold(
+                hold,
+                applied.title.as_deref(),
+                applied.barcode.as_deref(),
+                actor,
+                client_ip.clone(),
+            )
+            .await;
         }
 
-        let (fine_action, fine_id, refunded_amount, cancelled_amount) = if req.disposition == LostFoundDisposition::Damaged {
-            (LostFineAction::Unchanged, unchanged_fine_id, 0, 0)
-        } else {
-            match applied.settlement {
-                Some(ref settlement) => (settlement.action, Some(settlement.fine_id), settlement.refunded_amount.get(), settlement.cancelled_amount.get()),
-                None => (LostFineAction::None, None, 0, 0),
-            }
-        };
+        let (fine_action, fine_id, refunded_amount, cancelled_amount) =
+            if req.disposition == LostFoundDisposition::Damaged {
+                (LostFineAction::Unchanged, unchanged_fine_id, 0, 0)
+            } else {
+                match applied.settlement {
+                    Some(ref settlement) => (
+                        settlement.action,
+                        Some(settlement.fine_id),
+                        settlement.refunded_amount.get(),
+                        settlement.cancelled_amount.get(),
+                    ),
+                    None => (LostFineAction::None, None, 0, 0),
+                }
+            };
 
         let response = LostFoundResolution {
             item_id: applied.item_id,
@@ -433,8 +569,14 @@ impl CirculationService {
         Ok(response)
     }
 
-    pub async fn list_claims_returned(&self, page: i64, per_page: i64) -> AppResult<(Vec<ClaimsReturnedQueueItem>, i64)> {
-        self.repository.circulation_list_claims_returned(page, per_page).await
+    pub async fn list_claims_returned(
+        &self,
+        page: i64,
+        per_page: i64,
+    ) -> AppResult<(Vec<ClaimsReturnedQueueItem>, i64)> {
+        self.repository
+            .circulation_list_claims_returned(page, per_page)
+            .await
     }
 
     fn audit_deposit_loss(&self, audit_row: DepositLossAudit<'_>) {
@@ -458,11 +600,20 @@ impl CirculationService {
         );
     }
 
-    async fn resolve_bill_amount(&self, item_id: i64, explicit: Option<Decimal>, use_item_price: bool, explicit_label: &str) -> AppResult<Cents> {
+    async fn resolve_bill_amount(
+        &self,
+        item_id: i64,
+        explicit: Option<Decimal>,
+        use_item_price: bool,
+        explicit_label: &str,
+    ) -> AppResult<Cents> {
         if let Some(amount) = explicit {
-            let cents = Cents::try_from_decimal(amount).map_err(|err| AppError::Validation(err.to_string()))?;
+            let cents = Cents::try_from_decimal(amount)
+                .map_err(|err| AppError::Validation(err.to_string()))?;
             if cents.0 == 0 {
-                return Err(AppError::Validation(format!("{explicit_label} must be positive")));
+                return Err(AppError::Validation(format!(
+                    "{explicit_label} must be positive"
+                )));
             }
             return Ok(cents);
         }
@@ -479,7 +630,14 @@ impl CirculationService {
         ))
     }
 
-    async fn notify_resolved_hold(&self, hold: &crate::models::hold::Hold, title: Option<&str>, barcode: Option<&str>, actor: Option<i64>, client_ip: Option<String>) {
+    async fn notify_resolved_hold(
+        &self,
+        hold: &crate::models::hold::Hold,
+        title: Option<&str>,
+        barcode: Option<&str>,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+    ) {
         if let Some(item_id) = hold.item_id {
             self.events.hold_ready(hold.id, hold.user_id, item_id);
         }
@@ -497,12 +655,27 @@ impl CirculationService {
             })),
             AuditLogMeta::success(),
         );
-        let contact = self.repository.users_hold_ready_contact(hold.user_id).await.ok().flatten();
+        let contact = self
+            .repository
+            .users_hold_ready_contact(hold.user_id)
+            .await
+            .ok()
+            .flatten();
         let zone = match self.repository.library_timezone_name().await {
-            Ok(name) => crate::services::calendar::parse_timezone(&name).unwrap_or_else(|_| crate::services::calendar::default_zone()),
+            Ok(name) => crate::services::calendar::parse_timezone(&name)
+                .unwrap_or_else(|_| crate::services::calendar::default_zone()),
             Err(_) => crate::services::calendar::default_zone(),
         };
-        if let Err(e) = crate::hold_email::send_hold_ready_simple(&self.email, contact, hold, title.unwrap_or("(unknown title)"), barcode, zone).await {
+        if let Err(e) = crate::hold_email::send_hold_ready_simple(
+            &self.email,
+            contact,
+            hold,
+            title.unwrap_or("(unknown title)"),
+            barcode,
+            zone,
+        )
+        .await
+        {
             tracing::warn!(
                 target: "circulation",
                 error = %e,
@@ -564,9 +737,24 @@ impl CirculationService {
         Ok(())
     }
 
-    fn audit_exception(&self, event: &'static str, actor: Option<i64>, client_ip: Option<String>, response: &CirculationExceptionResponse, extra: serde_json::Value) {
+    fn audit_exception(
+        &self,
+        event: &'static str,
+        actor: Option<i64>,
+        client_ip: Option<String>,
+        response: &CirculationExceptionResponse,
+        extra: serde_json::Value,
+    ) {
         let payload = exception_audit_payload(response, extra);
-        self.audit.log(event, actor, Some("item"), Some(response.item_id), client_ip, Some(payload), AuditLogMeta::success());
+        self.audit.log(
+            event,
+            actor,
+            Some("item"),
+            Some(response.item_id),
+            client_ip,
+            Some(payload),
+            AuditLogMeta::success(),
+        );
         if let Some(ref charge) = response.charge {
             self.audit.log(
                 audit::event::FINE_CREATED,
@@ -592,7 +780,10 @@ impl CirculationService {
 /// Otherwise a positive copy price (the lender's deposit slip) wins over the staff amount.
 /// A null or zero price does not count. Returns [`None`] when nothing resolves — used by
 /// mark-lost where the amount is optional. The library default replacement rule is never used.
-fn try_resolve_deposit_bill(deposit: &crate::repository::deposits::DepositReplacement, explicit: Option<Decimal>) -> AppResult<Option<Cents>> {
+fn try_resolve_deposit_bill(
+    deposit: &crate::repository::deposits::DepositReplacement,
+    explicit: Option<Decimal>,
+) -> AppResult<Option<Cents>> {
     if let Some(rate) = deposit.replacement_rate_cents {
         if rate.0 > 0 {
             return Ok(Some(rate));
@@ -613,7 +804,10 @@ fn try_resolve_deposit_bill(deposit: &crate::repository::deposits::DepositReplac
 
 /// Same priority as [`try_resolve_deposit_bill`], but a missing amount is
 /// `deposit_replacement_amount_required` (damage path still requires a bill amount).
-fn resolve_deposit_bill(deposit: &crate::repository::deposits::DepositReplacement, explicit: Option<Decimal>) -> AppResult<Cents> {
+fn resolve_deposit_bill(
+    deposit: &crate::repository::deposits::DepositReplacement,
+    explicit: Option<Decimal>,
+) -> AppResult<Cents> {
     try_resolve_deposit_bill(deposit, explicit)?.ok_or_else(|| {
         AppError::coded(
             422,
@@ -623,12 +817,27 @@ fn resolve_deposit_bill(deposit: &crate::repository::deposits::DepositReplacemen
     })
 }
 
-fn exception_audit_payload(response: &CirculationExceptionResponse, mut extra: serde_json::Value) -> serde_json::Value {
+fn exception_audit_payload(
+    response: &CirculationExceptionResponse,
+    mut extra: serde_json::Value,
+) -> serde_json::Value {
     if let Some(obj) = extra.as_object_mut() {
-        obj.insert("loanId".into(), serde_json::json!(response.loan_id.map(|id| id.to_string())));
-        obj.insert("itemId".into(), serde_json::json!(response.item_id.to_string()));
-        obj.insert("userId".into(), serde_json::json!(response.user_id.map(|id| id.to_string())));
-        obj.insert("itemStatus".into(), serde_json::to_value(response.item_status).unwrap_or(serde_json::Value::Null));
+        obj.insert(
+            "loanId".into(),
+            serde_json::json!(response.loan_id.map(|id| id.to_string())),
+        );
+        obj.insert(
+            "itemId".into(),
+            serde_json::json!(response.item_id.to_string()),
+        );
+        obj.insert(
+            "userId".into(),
+            serde_json::json!(response.user_id.map(|id| id.to_string())),
+        );
+        obj.insert(
+            "itemStatus".into(),
+            serde_json::to_value(response.item_status).unwrap_or(serde_json::Value::Null),
+        );
         obj.insert("borrowable".into(), serde_json::json!(response.borrowable));
     }
     extra
@@ -644,7 +853,10 @@ fn reject_disallowed_bill(action: CirculationAction, bill: bool) -> AppResult<()
     Ok(())
 }
 
-fn to_response(outcome: CirculationExceptionOutcome, applied: &crate::repository::circulation::CirculationApplyResult) -> CirculationExceptionResponse {
+fn to_response(
+    outcome: CirculationExceptionOutcome,
+    applied: &crate::repository::circulation::CirculationApplyResult,
+) -> CirculationExceptionResponse {
     CirculationExceptionResponse {
         outcome,
         item_status: applied.item_status,
@@ -688,7 +900,10 @@ mod tests {
         use crate::models::dto::circulation::LostFineAction;
 
         let action = LostFineAction::Unchanged;
-        assert_eq!(serde_json::to_value(action).expect("fine action json"), serde_json::json!("unchanged"));
+        assert_eq!(
+            serde_json::to_value(action).expect("fine action json"),
+            serde_json::json!("unchanged")
+        );
     }
 
     #[test]
@@ -703,15 +918,24 @@ mod tests {
             replacement_rate_cents: Some(Cents(1500)),
             item_price_cents: Some(Cents(2000)),
         };
-        assert_eq!(resolve_deposit_bill(&rated, Some(Decimal::new(850, 2))).unwrap(), Cents(1500));
-        assert_eq!(resolve_deposit_bill(&rated, Some(Decimal::ZERO)).unwrap(), Cents(1500));
+        assert_eq!(
+            resolve_deposit_bill(&rated, Some(Decimal::new(850, 2))).unwrap(),
+            Cents(1500)
+        );
+        assert_eq!(
+            resolve_deposit_bill(&rated, Some(Decimal::ZERO)).unwrap(),
+            Cents(1500)
+        );
 
         let priced = DepositReplacement {
             lender_id: 1,
             replacement_rate_cents: None,
             item_price_cents: Some(Cents(2000)),
         };
-        assert_eq!(resolve_deposit_bill(&priced, Some(Decimal::new(850, 2))).unwrap(), Cents(2000));
+        assert_eq!(
+            resolve_deposit_bill(&priced, Some(Decimal::new(850, 2))).unwrap(),
+            Cents(2000)
+        );
         assert_eq!(resolve_deposit_bill(&priced, None).unwrap(), Cents(2000));
 
         let free = DepositReplacement {
@@ -721,8 +945,15 @@ mod tests {
         };
         assert!(resolve_deposit_bill(&free, None).is_err());
         assert!(resolve_deposit_bill(&free, Some(Decimal::ZERO)).is_err());
-        assert_eq!(resolve_deposit_bill(&free, Some(Decimal::new(850, 2))).unwrap(), Cents(850));
-        assert_eq!(try_resolve_deposit_bill(&free, None).unwrap(), None, "lost path: amount optional");
+        assert_eq!(
+            resolve_deposit_bill(&free, Some(Decimal::new(850, 2))).unwrap(),
+            Cents(850)
+        );
+        assert_eq!(
+            try_resolve_deposit_bill(&free, None).unwrap(),
+            None,
+            "lost path: amount optional"
+        );
 
         let unknown = DepositReplacement {
             lender_id: 1,
@@ -730,7 +961,10 @@ mod tests {
             item_price_cents: None,
         };
         assert!(resolve_deposit_bill(&unknown, None).is_err());
-        assert_eq!(resolve_deposit_bill(&unknown, Some(Decimal::new(850, 2))).unwrap(), Cents(850));
+        assert_eq!(
+            resolve_deposit_bill(&unknown, Some(Decimal::new(850, 2))).unwrap(),
+            Cents(850)
+        );
         assert_eq!(try_resolve_deposit_bill(&unknown, None).unwrap(), None);
     }
 
@@ -740,7 +974,12 @@ mod tests {
         assert!(CirculationStatus::Damaged.blocks_circulation());
         assert!(CirculationStatus::ClaimedReturned.blocks_circulation());
         assert!(CirculationStatus::ToSearch.blocks_circulation());
-        assert_eq!(CirculationStatus::ToSearch.transition(CirculationAction::MarkLost).unwrap(), CirculationStatus::Lost);
+        assert_eq!(
+            CirculationStatus::ToSearch
+                .transition(CirculationAction::MarkLost)
+                .unwrap(),
+            CirculationStatus::Lost
+        );
         assert!(!CirculationStatus::Available.blocks_circulation());
     }
 }

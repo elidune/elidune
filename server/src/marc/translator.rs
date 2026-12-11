@@ -1,8 +1,10 @@
 use chrono::{DateTime, Utc};
 
 use z3950_rs::marc_rs::record::{
-    Agent, BibliographicLevel, Classification, ClassificationScheme, Description, Indexing, Isbn as MarcIsbn, Issn as MarcIssn, Item as MarcItem, LinkType, LinkedRecord, Local, Note, NoteType,
-    Person, Publication, Record as MarcRecord, RecordStatus, RecordType, Relator, Responsibility, SeriesStatement, Subject, SubjectType, TargetAudience, Title,
+    Agent, BibliographicLevel, Classification, ClassificationScheme, Description, Indexing,
+    Isbn as MarcIsbn, Issn as MarcIssn, Item as MarcItem, LinkType, LinkedRecord, Local, Note,
+    NoteType, Person, Publication, Record as MarcRecord, RecordStatus, RecordType, Relator,
+    Responsibility, SeriesStatement, Subject, SubjectType, TargetAudience, Title,
 };
 
 use crate::{
@@ -46,7 +48,11 @@ fn dewey_from_classifications(classifications: &[Classification]) -> Option<Stri
 
 /// Resolve genre using the process-wide [`GenreCatalogSnapshot`] when loaded;
 /// otherwise Dewey / comics fallbacks only.
-fn genre_from_marc(record: &MarcRecord, media_type: &MediaType, dewey: Option<&str>) -> Option<Genre> {
+fn genre_from_marc(
+    record: &MarcRecord,
+    media_type: &MediaType,
+    dewey: Option<&str>,
+) -> Option<Genre> {
     if let Some(snap) = crate::services::genre_catalog::snapshot() {
         return snap.resolve_genre(record, media_type, dewey);
     }
@@ -58,7 +64,8 @@ fn genre_from_marc(record: &MarcRecord, media_type: &MediaType, dewey: Option<&s
 
 /// Localized form heading for MARC 655 from the genre catalog (fallback: English label key).
 fn genre_to_heading(genre: Genre, lang: Option<Language>) -> Option<String> {
-    crate::services::genre_catalog::snapshot().and_then(|snap| snap.label(genre, lang).map(str::to_owned))
+    crate::services::genre_catalog::snapshot()
+        .and_then(|snap| snap.label(genre, lang).map(str::to_owned))
 }
 
 /// Parse "vol. 5", "tome 12", "no. 3", or bare "5" → Some(5). Returns None if no digit found.
@@ -76,11 +83,20 @@ fn extract_volume_number(s: &str) -> Option<i16> {
 /// Reverse of [`MediaType`] as derived from MARC [`RecordType`] in [`From<&RecordType> for MediaType`].
 fn record_type_from_media_type(mt: &MediaType) -> RecordType {
     match mt {
-        MediaType::PrintedText | MediaType::Comics | MediaType::Unknown | MediaType::All => RecordType::LanguageMaterial,
+        MediaType::PrintedText | MediaType::Comics | MediaType::Unknown | MediaType::All => {
+            RecordType::LanguageMaterial
+        }
         MediaType::Periodic => RecordType::LanguageMaterial,
-        MediaType::Video | MediaType::VideoTape | MediaType::VideoDvd => RecordType::ProjectedOrVideo,
-        MediaType::Audio | MediaType::AudioNonMusic | MediaType::AudioNonMusicTape | MediaType::AudioNonMusicCd => RecordType::NonMusicalSound,
-        MediaType::AudioMusic | MediaType::AudioMusicTape | MediaType::AudioMusicCd => RecordType::NotatedMusic,
+        MediaType::Video | MediaType::VideoTape | MediaType::VideoDvd => {
+            RecordType::ProjectedOrVideo
+        }
+        MediaType::Audio
+        | MediaType::AudioNonMusic
+        | MediaType::AudioNonMusicTape
+        | MediaType::AudioNonMusicCd => RecordType::NonMusicalSound,
+        MediaType::AudioMusic | MediaType::AudioMusicTape | MediaType::AudioMusicCd => {
+            RecordType::NotatedMusic
+        }
         MediaType::Multimedia | MediaType::CdRom => RecordType::ElectronicResource,
         MediaType::Images => RecordType::GraphicTwoDimensional,
     }
@@ -117,8 +133,16 @@ fn audience_type_to_target_audience(a: &AudienceType) -> TargetAudience {
 }
 
 fn author_to_marc_agent(author: &Author) -> Option<Agent> {
-    let last = author.lastname.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty());
-    let first = author.firstname.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty());
+    let last = author
+        .lastname
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
+    let first = author
+        .firstname
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
     let (name, forename) = match (last, first) {
         (Some(l), f_opt) => (l.to_string(), f_opt.map(|s| s.to_string())),
         (None, Some(f)) => (f.to_string(), None),
@@ -290,7 +314,11 @@ impl Biblio {
     /// in its MARC copy.
     pub fn from_marc(mut record: MarcRecord, pick: &IsbnPick) -> Self {
         // --- ISBN ---
-        let qualifying = record.identification.isbn.first().and_then(|e| e.qualifying.clone());
+        let qualifying = record
+            .identification
+            .isbn
+            .first()
+            .and_then(|e| e.qualifying.clone());
         let isbn = pick.chosen.as_ref().map(|c| c.isbn.clone());
         record.identification.isbn = isbn
             .iter()
@@ -301,7 +329,12 @@ impl Biblio {
             .collect();
 
         // --- ISSN (MARC 022 / identification.issn) ---
-        let issn = record.identification.issn.first().map(|entry| Isbn::new(&entry.value)).filter(|i| !i.is_empty());
+        let issn = record
+            .identification
+            .issn
+            .first()
+            .map(|entry| Isbn::new(&entry.value))
+            .filter(|i| !i.is_empty());
 
         // --- Title ---
         let title = record.title_main().map(|s| s.to_string());
@@ -331,7 +364,11 @@ impl Biblio {
         let dewey = dewey_from_classifications(&record.indexing.classifications);
         let genre = genre_from_marc(&record, &media_type, dewey.as_deref());
         let kws = record.keywords();
-        let keywords = if kws.is_empty() { None } else { Some(kws.to_vec()) };
+        let keywords = if kws.is_empty() {
+            None
+        } else {
+            Some(kws.to_vec())
+        };
 
         // --- Edition info / publication date ---
         let publication_date = record.publication_date().map(|s| s.to_string());
@@ -365,7 +402,8 @@ impl Biblio {
         let lang_orig = record.lang_original().map(Language::from);
 
         // --- Audience type ---
-        let audience_type: Option<AudienceType> = record.coded.target_audience.clone().map(AudienceType::from);
+        let audience_type: Option<AudienceType> =
+            record.coded.target_audience.clone().map(AudienceType::from);
 
         // --- Series / collection from description / links ---
         let mut series_list: Vec<Serie> = Vec::new();
@@ -374,7 +412,12 @@ impl Biblio {
         // UNIMARC 410 → links.records[link_type=Series]: authority-controlled series.
         // Only used as fallback when no free-text series statement was found (225/490),
         // to avoid creating duplicates from the same bibliographic series.
-        for link in record.links.records.iter().filter(|l| matches!(l.link_type, Some(LinkType::Series))) {
+        for link in record
+            .links
+            .records
+            .iter()
+            .filter(|l| matches!(l.link_type, Some(LinkType::Series)))
+        {
             if let Some(title) = &link.title {
                 series_list.push(Serie {
                     id: None,
@@ -406,7 +449,12 @@ impl Biblio {
         // Collection: UNIMARC 461 → links.records[link_type=SetLevel].
         // Represents the publisher collection (ensemble documentaire) the item belongs to.
         // No direct MARC21 equivalent is mapped in the current dictionary.
-        if let Some(link) = record.links.records.iter().find(|l| matches!(l.link_type, Some(LinkType::SetLevel))) {
+        if let Some(link) = record
+            .links
+            .records
+            .iter()
+            .find(|l| matches!(l.link_type, Some(LinkType::SetLevel)))
+        {
             if let Some(title) = &link.title {
                 collection = Some(Collection {
                     id: None,
@@ -427,7 +475,10 @@ impl Biblio {
         let items: Vec<Item> = record.local.items.iter().map(Item::from).collect();
         record.local.items.clear();
 
-        let collection_volume_numbers: Vec<Option<i16>> = collection.as_ref().map(|c| vec![c.volume_number]).unwrap_or_default();
+        let collection_volume_numbers: Vec<Option<i16>> = collection
+            .as_ref()
+            .map(|c| vec![c.volume_number])
+            .unwrap_or_default();
         let collections_vec: Vec<Collection> = collection.into_iter().collect();
 
         Biblio {
@@ -491,7 +542,8 @@ impl From<&MarcItem> for Item {
             (None, None) => None,
         };
         let weeding_status = crate::models::item::WeedingStatus::OnShelf;
-        let (availability, can_hold_item) = crate::models::item::ItemAvailability::local_pair(false, true, None, weeding_status);
+        let (availability, can_hold_item) =
+            crate::models::item::ItemAvailability::local_pair(false, true, None, weeding_status);
         Item {
             id: None,
             biblio_id: None,
@@ -572,7 +624,11 @@ impl From<&Biblio> for MarcRecord {
             }
         }
 
-        let agents: Vec<Agent> = item.authors.iter().filter_map(author_to_marc_agent).collect();
+        let agents: Vec<Agent> = item
+            .authors
+            .iter()
+            .filter_map(author_to_marc_agent)
+            .collect();
         if !agents.is_empty() {
             let mut it = agents.into_iter();
             record.responsibility = Responsibility {
@@ -634,7 +690,11 @@ impl From<&Biblio> for MarcRecord {
         // Publication
         if item.edition.is_some() || item.publication_date.is_some() {
             let (place, publisher, date) = if let Some(ref ed) = item.edition {
-                (ed.place_of_publication.clone(), ed.publisher_name.clone(), ed.date.clone())
+                (
+                    ed.place_of_publication.clone(),
+                    ed.publisher_name.clone(),
+                    ed.date.clone(),
+                )
             } else {
                 (None, None, item.publication_date.clone())
             };
@@ -651,13 +711,17 @@ impl From<&Biblio> for MarcRecord {
         }
 
         // Physical description
-        if item.page_extent.is_some() || item.format.is_some() || item.accompanying_material.is_some() {
-            record.description.physical_description = Some(z3950_rs::marc_rs::record::PhysicalDescription {
-                extent: item.page_extent.clone(),
-                other_physical_details: None,
-                dimensions: item.format.clone(),
-                accompanying_material: item.accompanying_material.clone(),
-            });
+        if item.page_extent.is_some()
+            || item.format.is_some()
+            || item.accompanying_material.is_some()
+        {
+            record.description.physical_description =
+                Some(z3950_rs::marc_rs::record::PhysicalDescription {
+                    extent: item.page_extent.clone(),
+                    other_physical_details: None,
+                    dimensions: item.format.clone(),
+                    accompanying_material: item.accompanying_material.clone(),
+                });
         }
 
         // Notes (only General / Contents / Summary)
@@ -743,7 +807,12 @@ impl From<&Biblio> for MarcRecord {
 /// `loan_date` and `return_date` are filled (ISO 8601 dates `YYYY-MM-DD`). For active loans,
 /// `return_date` is the due date (`loan_expiry`); when the loan is returned, it is the actual
 /// return date (`returned_at`).
-pub fn biblio_items_to_marc_items(items: &[Item], loan_start: Option<DateTime<Utc>>, loan_expiry: Option<DateTime<Utc>>, returned_at: Option<DateTime<Utc>>) -> Vec<MarcItem> {
+pub fn biblio_items_to_marc_items(
+    items: &[Item],
+    loan_start: Option<DateTime<Utc>>,
+    loan_expiry: Option<DateTime<Utc>>,
+    returned_at: Option<DateTime<Utc>>,
+) -> Vec<MarcItem> {
     let loan_date = loan_start.map(|d| d.format("%Y-%m-%d").to_string());
     let return_date = match returned_at {
         Some(d) => Some(d.format("%Y-%m-%d").to_string()),
@@ -776,12 +845,22 @@ pub fn biblio_items_to_marc_items(items: &[Item], loan_start: Option<DateTime<Ut
 /// Builds a [`MarcRecord`] for loan export: uses stored `biblio.marc_record` when present
 /// (bibliographic notice without local items), otherwise [`MarcRecord::from`] the relational
 /// biblio. Always sets `local.items` to the borrowed copy(ies) in `biblio.items`, with loan dates.
-pub fn marc_record_for_loan_export(biblio: &Biblio, loan_start: DateTime<Utc>, loan_expiry: DateTime<Utc>, returned_at: Option<DateTime<Utc>>) -> MarcRecord {
+pub fn marc_record_for_loan_export(
+    biblio: &Biblio,
+    loan_start: DateTime<Utc>,
+    loan_expiry: DateTime<Utc>,
+    returned_at: Option<DateTime<Utc>>,
+) -> MarcRecord {
     let mut record = match &biblio.marc_record {
         Some(rec) => rec.clone(),
         None => MarcRecord::from(biblio),
     };
-    record.local.items = biblio_items_to_marc_items(&biblio.items, Some(loan_start), Some(loan_expiry), returned_at);
+    record.local.items = biblio_items_to_marc_items(
+        &biblio.items,
+        Some(loan_start),
+        Some(loan_expiry),
+        returned_at,
+    );
     record
 }
 
@@ -822,7 +901,9 @@ pub fn marc_record_with_copies(isbn: &str, title: &str, barcodes: &[&str]) -> Ma
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::genre_catalog::{install_snapshot, GenreCatalogEntry, GenreCatalogSnapshot};
+    use crate::services::genre_catalog::{
+        install_snapshot, GenreCatalogEntry, GenreCatalogSnapshot,
+    };
     use std::collections::HashMap;
     use std::sync::Arc;
     use z3950_rs::marc_rs::record::{Classification, ClassificationScheme, Indexing};
@@ -842,7 +923,10 @@ mod tests {
         ] {
             exact.insert(term.to_string(), g);
         }
-        let contains = vec![("bandes dessinees".into(), Genre::LitteratureComic), ("roman".into(), Genre::LitteratureFiction)];
+        let contains = vec![
+            ("bandes dessinees".into(), Genre::LitteratureComic),
+            ("roman".into(), Genre::LitteratureFiction),
+        ];
         let mut labels_fiction = HashMap::new();
         labels_fiction.insert("fr".into(), "Romans".into());
         labels_fiction.insert("en".into(), "Fiction".into());
@@ -919,22 +1003,45 @@ mod tests {
                 ..Default::default()
             };
             let biblio = Biblio::from(record);
-            assert_eq!(biblio.genre, Some(Genre::LitteratureFiction), "heading={heading}");
+            assert_eq!(
+                biblio.genre,
+                Some(Genre::LitteratureFiction),
+                "heading={heading}"
+            );
         }
         let snap = crate::services::genre_catalog::snapshot().expect("catalog");
         for heading in ["Bandes dessinées", "Comics", "Comic", "Manga"] {
-            assert_eq!(snap.match_heading(heading), Some(Genre::LitteratureComic), "heading={heading}");
+            assert_eq!(
+                snap.match_heading(heading),
+                Some(Genre::LitteratureComic),
+                "heading={heading}"
+            );
         }
     }
 
     #[test]
     fn test_genre_to_heading_follows_biblio_language() {
         install_test_catalog();
-        assert_eq!(genre_to_heading(Genre::LitteratureFiction, Some(Language::French)).as_deref(), Some("Romans"));
-        assert_eq!(genre_to_heading(Genre::LitteratureFiction, Some(Language::English)).as_deref(), Some("Fiction"));
-        assert_eq!(genre_to_heading(Genre::LitteratureFiction, Some(Language::German)).as_deref(), Some("Fiktion"));
-        assert_eq!(genre_to_heading(Genre::LitteratureFiction, Some(Language::Spanish)).as_deref(), Some("Ficción"));
-        assert_eq!(genre_to_heading(Genre::LitteratureFiction, None).as_deref(), Some("Fiction"));
+        assert_eq!(
+            genre_to_heading(Genre::LitteratureFiction, Some(Language::French)).as_deref(),
+            Some("Romans")
+        );
+        assert_eq!(
+            genre_to_heading(Genre::LitteratureFiction, Some(Language::English)).as_deref(),
+            Some("Fiction")
+        );
+        assert_eq!(
+            genre_to_heading(Genre::LitteratureFiction, Some(Language::German)).as_deref(),
+            Some("Fiktion")
+        );
+        assert_eq!(
+            genre_to_heading(Genre::LitteratureFiction, Some(Language::Spanish)).as_deref(),
+            Some("Ficción")
+        );
+        assert_eq!(
+            genre_to_heading(Genre::LitteratureFiction, None).as_deref(),
+            Some("Fiction")
+        );
     }
 
     #[test]
@@ -968,7 +1075,10 @@ mod tests {
             },
             ..Default::default()
         };
-        assert_eq!(genre_from_marc(&record, &MediaType::Comics, None), Some(Genre::LitteratureComic));
+        assert_eq!(
+            genre_from_marc(&record, &MediaType::Comics, None),
+            Some(Genre::LitteratureComic)
+        );
     }
 
     #[test]
@@ -1014,8 +1124,16 @@ mod tests {
         };
 
         let record = MarcRecord::from(&biblio);
-        assert_eq!(dewey_from_classifications(&record.indexing.classifications).as_deref(), Some("843.914"));
-        let genre_heading = record.indexing.subjects.iter().find(|s| matches!(s.heading_type, SubjectType::Genre)).map(|s| s.value.as_str());
+        assert_eq!(
+            dewey_from_classifications(&record.indexing.classifications).as_deref(),
+            Some("843.914")
+        );
+        let genre_heading = record
+            .indexing
+            .subjects
+            .iter()
+            .find(|s| matches!(s.heading_type, SubjectType::Genre))
+            .map(|s| s.value.as_str());
         assert_eq!(genre_heading, Some("Romans"));
 
         let round_trip = Biblio::from(record);
@@ -1038,7 +1156,10 @@ mod tests {
     fn repeated_isbn_fields_are_not_glued_into_one_value() {
         let record = record_with_isbn_values(&["9782070408504", "9780306406157"]);
         let biblio = Biblio::from(record);
-        assert_eq!(biblio.isbn.as_ref().map(Isbn::as_str), Some("9782070408504"));
+        assert_eq!(
+            biblio.isbn.as_ref().map(Isbn::as_str),
+            Some("9782070408504")
+        );
     }
 
     #[test]
@@ -1056,7 +1177,10 @@ mod tests {
         ]
         .concat();
         let biblio = Biblio::from(record_with_isbn_values(&[glued.as_str()]));
-        assert_eq!(biblio.isbn.as_ref().map(Isbn::as_str), Some("9782070408504"));
+        assert_eq!(
+            biblio.isbn.as_ref().map(Isbn::as_str),
+            Some("9782070408504")
+        );
     }
 
     #[test]

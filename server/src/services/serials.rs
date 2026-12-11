@@ -13,10 +13,15 @@ use crate::{
         fine::Cents,
         item::{Item, ReceivedCopy},
         serial::{
-            CounterInners, CounterRule, CounterValues, CreateSerialGift, CreateSerialSupplement, FrequencySpec, FrequencyWrite, NewSerialIssue, NumberingPatternSpec, NumberingPatternWrite,
-            PredictionResponse, PredictionState, ReceiveSerialIssue, SerialFrequency, SerialFrequencyListResponse, SerialGift, SerialGiftListResponse, SerialGiftQuery, SerialIssue,
-            SerialIssueGenerateResponse, SerialIssueStatus, SerialIssuesMarkedLate, SerialListQuery, SerialNumberingPattern, SerialNumberingPatternListResponse, SerialSubscription,
-            SerialSubscriptionListResponse, SerialSubscriptionQuery, SerialSubscriptionStatus, SerialSubscriptionWrite, SetSerialIssueStatus, TestPredictionRequest,
+            CounterInners, CounterRule, CounterValues, CreateSerialGift, CreateSerialSupplement,
+            FrequencySpec, FrequencyWrite, NewSerialIssue, NumberingPatternSpec,
+            NumberingPatternWrite, PredictionResponse, PredictionState, ReceiveSerialIssue,
+            SerialFrequency, SerialFrequencyListResponse, SerialGift, SerialGiftListResponse,
+            SerialGiftQuery, SerialIssue, SerialIssueGenerateResponse, SerialIssueStatus,
+            SerialIssuesMarkedLate, SerialListQuery, SerialNumberingPattern,
+            SerialNumberingPatternListResponse, SerialSubscription, SerialSubscriptionListResponse,
+            SerialSubscriptionQuery, SerialSubscriptionStatus, SerialSubscriptionWrite,
+            SetSerialIssueStatus, TestPredictionRequest,
         },
     },
     repository::SerialsRepository,
@@ -32,10 +37,16 @@ pub struct SerialsService {
 
 impl SerialsService {
     pub fn new(repository: Arc<dyn SerialsRepository>, catalog: CatalogService) -> Self {
-        Self { repository, catalog }
+        Self {
+            repository,
+            catalog,
+        }
     }
 
-    pub async fn list_frequencies(&self, query: &SerialListQuery) -> AppResult<SerialFrequencyListResponse> {
+    pub async fn list_frequencies(
+        &self,
+        query: &SerialListQuery,
+    ) -> AppResult<SerialFrequencyListResponse> {
         let (frequencies, total) = self.repository.frequencies_list(query).await?;
         Ok(SerialFrequencyListResponse { frequencies, total })
     }
@@ -49,7 +60,11 @@ impl SerialsService {
         self.repository.frequencies_create(data).await
     }
 
-    pub async fn update_frequency(&self, id: i64, data: &FrequencyWrite) -> AppResult<SerialFrequency> {
+    pub async fn update_frequency(
+        &self,
+        id: i64,
+        data: &FrequencyWrite,
+    ) -> AppResult<SerialFrequency> {
         validate_frequency_write(data)?;
         self.repository.frequencies_update(id, data).await
     }
@@ -58,7 +73,10 @@ impl SerialsService {
         self.repository.frequencies_delete(id).await
     }
 
-    pub async fn list_patterns(&self, query: &SerialListQuery) -> AppResult<SerialNumberingPatternListResponse> {
+    pub async fn list_patterns(
+        &self,
+        query: &SerialListQuery,
+    ) -> AppResult<SerialNumberingPatternListResponse> {
         let (patterns, total) = self.repository.patterns_list(query).await?;
         Ok(SerialNumberingPatternListResponse { patterns, total })
     }
@@ -67,12 +85,19 @@ impl SerialsService {
         self.repository.patterns_get(id).await
     }
 
-    pub async fn create_pattern(&self, data: &NumberingPatternWrite) -> AppResult<SerialNumberingPattern> {
+    pub async fn create_pattern(
+        &self,
+        data: &NumberingPatternWrite,
+    ) -> AppResult<SerialNumberingPattern> {
         validate_pattern_write(data)?;
         self.repository.patterns_create(data).await
     }
 
-    pub async fn update_pattern(&self, id: i64, data: &NumberingPatternWrite) -> AppResult<SerialNumberingPattern> {
+    pub async fn update_pattern(
+        &self,
+        id: i64,
+        data: &NumberingPatternWrite,
+    ) -> AppResult<SerialNumberingPattern> {
         validate_pattern_write(data)?;
         self.repository.patterns_update(id, data).await
     }
@@ -82,7 +107,10 @@ impl SerialsService {
     }
 
     /// Preview the expected issue list. Nothing is stored.
-    pub async fn test_prediction(&self, request: &TestPredictionRequest) -> AppResult<PredictionResponse> {
+    pub async fn test_prediction(
+        &self,
+        request: &TestPredictionRequest,
+    ) -> AppResult<PredictionResponse> {
         let frequency = self.resolve_frequency(request).await?;
         let pattern = self.resolve_pattern(request).await?;
         let output = prediction::predict(&PredictionInput {
@@ -108,21 +136,34 @@ impl SerialsService {
         match (request.frequency_id, request.frequency) {
             (Some(id), None) => Ok(self.repository.frequencies_get(id).await?.spec()),
             (None, Some(spec)) => Ok(spec),
-            _ => Err(AppError::Validation("Provide exactly one of frequencyId or frequency".into())),
+            _ => Err(AppError::Validation(
+                "Provide exactly one of frequencyId or frequency".into(),
+            )),
         }
     }
 
-    async fn resolve_pattern(&self, request: &TestPredictionRequest) -> AppResult<NumberingPatternSpec> {
+    async fn resolve_pattern(
+        &self,
+        request: &TestPredictionRequest,
+    ) -> AppResult<NumberingPatternSpec> {
         match (request.pattern_id, request.pattern.clone()) {
             (Some(id), None) => Ok(self.repository.patterns_get(id).await?.spec()),
             (None, Some(spec)) => Ok(spec),
-            _ => Err(AppError::Validation("Provide exactly one of patternId or pattern".into())),
+            _ => Err(AppError::Validation(
+                "Provide exactly one of patternId or pattern".into(),
+            )),
         }
     }
 
-    pub async fn list_subscriptions(&self, query: &SerialSubscriptionQuery) -> AppResult<SerialSubscriptionListResponse> {
+    pub async fn list_subscriptions(
+        &self,
+        query: &SerialSubscriptionQuery,
+    ) -> AppResult<SerialSubscriptionListResponse> {
         let (subscriptions, total) = self.repository.subscriptions_list(query).await?;
-        Ok(SerialSubscriptionListResponse { subscriptions, total })
+        Ok(SerialSubscriptionListResponse {
+            subscriptions,
+            total,
+        })
     }
 
     pub async fn get_subscription(&self, id: i64) -> AppResult<SerialSubscription> {
@@ -134,21 +175,33 @@ impl SerialsService {
         self.repository.subscriptions_issues(id).await
     }
 
-    pub async fn create_subscription(&self, data: &SerialSubscriptionWrite) -> AppResult<SerialSubscription> {
+    pub async fn create_subscription(
+        &self,
+        data: &SerialSubscriptionWrite,
+    ) -> AppResult<SerialSubscription> {
         validate_subscription_write(data)?;
         self.repository.periodical_biblio(data.biblio_id).await?;
         let (frequency, pattern) = self.subscription_specs(data).await?;
         let input = input_from_write(data, frequency, pattern, 1);
         let (issues, cursor) = predict_stored_horizon(&input, 0, data.end_date)?;
-        let id = self.repository.subscriptions_insert(data, &cursor, &issues).await?;
+        let id = self
+            .repository
+            .subscriptions_insert(data, &cursor, &issues)
+            .await?;
         self.subscription_detail(id).await
     }
 
-    pub async fn update_subscription(&self, id: i64, data: &SerialSubscriptionWrite) -> AppResult<SerialSubscription> {
+    pub async fn update_subscription(
+        &self,
+        id: i64,
+        data: &SerialSubscriptionWrite,
+    ) -> AppResult<SerialSubscription> {
         validate_subscription_write(data)?;
         let existing = self.repository.subscriptions_get(id).await?;
         if existing.biblio_id != data.biblio_id {
-            return Err(AppError::Validation("The periodical record of a serial subscription cannot change".into()));
+            return Err(AppError::Validation(
+                "The periodical record of a serial subscription cannot change".into(),
+            ));
         }
         self.repository.periodical_biblio(data.biblio_id).await?;
         let (frequency, pattern) = self.subscription_specs(data).await?;
@@ -162,7 +215,9 @@ impl SerialsService {
         } else {
             (cursor_of(&existing), Vec::new())
         };
-        self.repository.subscriptions_update(id, data, &cursor, &new_issues).await?;
+        self.repository
+            .subscriptions_update(id, data, &cursor, &new_issues)
+            .await?;
         self.subscription_detail(id).await
     }
 
@@ -180,23 +235,48 @@ impl SerialsService {
     pub async fn generate_subscription(&self, id: i64) -> AppResult<SerialIssueGenerateResponse> {
         let existing = self.repository.subscriptions_get(id).await?;
         if existing.status != SerialSubscriptionStatus::Active {
-            return Err(AppError::BusinessRule("Only an active serial subscription can generate issues".into()));
+            return Err(AppError::BusinessRule(
+                "Only an active serial subscription can generate issues".into(),
+            ));
         }
-        let frequency = self.repository.frequencies_get(existing.frequency_id).await?.spec();
-        let pattern = self.repository.patterns_get(existing.numbering_pattern_id).await?.spec();
+        let frequency = self
+            .repository
+            .frequencies_get(existing.frequency_id)
+            .await?
+            .spec();
+        let pattern = self
+            .repository
+            .patterns_get(existing.numbering_pattern_id)
+            .await?
+            .spec();
         let input = input_from_subscription(&existing, frequency, pattern);
-        let emitted = emitted_count(self.repository.subscriptions_regular_issue_count(id).await?)?;
+        let emitted = emitted_count(
+            self.repository
+                .subscriptions_regular_issue_count(id)
+                .await?,
+        )?;
         let (new_issues, cursor) = predict_stored_horizon(&input, emitted, existing.end_date)?;
-        let expected_slot = i32::try_from(existing.next_slot).map_err(|_| AppError::Internal("Stored next slot is out of range".to_string()))?;
-        self.repository.subscriptions_append(id, expected_slot, &cursor, &new_issues).await?;
+        let expected_slot = i32::try_from(existing.next_slot)
+            .map_err(|_| AppError::Internal("Stored next slot is out of range".to_string()))?;
+        self.repository
+            .subscriptions_append(id, expected_slot, &cursor, &new_issues)
+            .await?;
         let subscription = self.subscription_detail(id).await?;
         let issues = subscription
             .issues
             .iter()
-            .filter(|issue| !issue.supplement && issue.sequence.is_some_and(|sequence| u64::from(sequence) > u64::from(emitted)))
+            .filter(|issue| {
+                !issue.supplement
+                    && issue
+                        .sequence
+                        .is_some_and(|sequence| u64::from(sequence) > u64::from(emitted))
+            })
             .cloned()
             .collect();
-        Ok(SerialIssueGenerateResponse { subscription, issues })
+        Ok(SerialIssueGenerateResponse {
+            subscription,
+            issues,
+        })
     }
 
     /// Receive an expected or late issue. Other issues keep their status.
@@ -208,15 +288,30 @@ impl SerialsService {
     /// `issue_price_cents` is the item price.
     /// `cost_cents` is not copied. A missing barcode uses
     /// [`crate::services::item_barcode::allocate_local_item_barcode`].
-    pub async fn receive_issue(&self, subscription_id: i64, issue_id: i64, data: &ReceiveSerialIssue) -> AppResult<SerialIssue> {
+    pub async fn receive_issue(
+        &self,
+        subscription_id: i64,
+        issue_id: i64,
+        data: &ReceiveSerialIssue,
+    ) -> AppResult<SerialIssue> {
         let subscription = self.repository.subscriptions_get(subscription_id).await?;
-        let issue = self.repository.subscription_issue(subscription_id, issue_id).await?;
-        if !matches!(issue.status, SerialIssueStatus::Expected | SerialIssueStatus::Late) {
-            return Err(AppError::BusinessRule("Only an expected or late issue can be received".into()));
+        let issue = self
+            .repository
+            .subscription_issue(subscription_id, issue_id)
+            .await?;
+        if !matches!(
+            issue.status,
+            SerialIssueStatus::Expected | SerialIssueStatus::Late
+        ) {
+            return Err(AppError::BusinessRule(
+                "Only an expected or late issue can be received".into(),
+            ));
         }
         let barcode = trimmed(&data.barcode);
         if !subscription.create_items && barcode.is_some() {
-            return Err(AppError::BusinessRule("This serial subscription does not create copies".into()));
+            return Err(AppError::BusinessRule(
+                "This serial subscription does not create copies".into(),
+            ));
         }
         let item = if subscription.create_items {
             let barcode = match barcode {
@@ -232,7 +327,9 @@ impl SerialsService {
                 volume_designation: Some(issue.display_label.clone()),
                 public_note: trimmed(&subscription.public_note),
                 internal_note: item_internal_note(&subscription),
-                price: subscription.issue_price_cents.map(|cents| Cents(i64::from(cents))),
+                price: subscription
+                    .issue_price_cents
+                    .map(|cents| Cents(i64::from(cents))),
                 price_deferred: false,
                 borrowable: None,
             });
@@ -259,8 +356,16 @@ impl SerialsService {
     }
 
     /// Move an unreceived issue to late, missing (claim-ready), claimed, not published, or deleted.
-    pub async fn set_issue_status(&self, subscription_id: i64, issue_id: i64, data: &SetSerialIssueStatus) -> AppResult<SerialIssue> {
-        let issue = self.repository.subscription_issue(subscription_id, issue_id).await?;
+    pub async fn set_issue_status(
+        &self,
+        subscription_id: i64,
+        issue_id: i64,
+        data: &SetSerialIssueStatus,
+    ) -> AppResult<SerialIssue> {
+        let issue = self
+            .repository
+            .subscription_issue(subscription_id, issue_id)
+            .await?;
         let target = data.status.as_issue_status();
         if issue.status == target {
             return Ok(issue);
@@ -273,19 +378,39 @@ impl SerialsService {
             )));
         }
         self.repository
-            .issues_set_status(subscription_id, issue_id, target, data.status.allowed_from())
+            .issues_set_status(
+                subscription_id,
+                issue_id,
+                target,
+                data.status.allowed_from(),
+            )
             .await?
-            .ok_or_else(|| AppError::Conflict("This issue was updated and the status was not changed".into()))
+            .ok_or_else(|| {
+                AppError::Conflict("This issue was updated and the status was not changed".into())
+            })
     }
 
     /// Insert a supplement with a null slot and a null sequence.
-    pub async fn create_supplement(&self, subscription_id: i64, data: &CreateSerialSupplement) -> AppResult<SerialIssue> {
+    pub async fn create_supplement(
+        &self,
+        subscription_id: i64,
+        data: &CreateSerialSupplement,
+    ) -> AppResult<SerialIssue> {
         self.repository.subscriptions_get(subscription_id).await?;
         let label = data.display_label.trim();
         if label.is_empty() {
-            return Err(AppError::Validation("Supplement display label must not be empty".into()));
+            return Err(AppError::Validation(
+                "Supplement display label must not be empty".into(),
+            ));
         }
-        self.repository.issues_insert_supplement(subscription_id, data.planned_date, label, trimmed(&data.notes)).await
+        self.repository
+            .issues_insert_supplement(
+                subscription_id,
+                data.planned_date,
+                label,
+                trimmed(&data.notes),
+            )
+            .await
     }
 
     /// Register a one-off gift copy on a periodical biblio (no subscription).
@@ -293,7 +418,9 @@ impl SerialsService {
         self.repository.periodical_biblio(data.biblio_id).await?;
         let volume_label = data.volume_label.trim();
         if volume_label.is_empty() {
-            return Err(AppError::Validation("Gift volume label must not be empty".into()));
+            return Err(AppError::Validation(
+                "Gift volume label must not be empty".into(),
+            ));
         }
         let barcode = match trimmed(&data.barcode) {
             Some(barcode) => barcode,
@@ -313,8 +440,19 @@ impl SerialsService {
             borrowable: None,
         });
         let created = self.catalog.create_item(data.biblio_id, item).await?;
-        let item_id = created.id.ok_or_else(|| AppError::Internal("Created gift copy has no id".into()))?;
-        let gift_id = self.repository.gifts_insert(item_id, data.biblio_id, data.site_id, volume_label, data.cover_date).await?;
+        let item_id = created
+            .id
+            .ok_or_else(|| AppError::Internal("Created gift copy has no id".into()))?;
+        let gift_id = self
+            .repository
+            .gifts_insert(
+                item_id,
+                data.biblio_id,
+                data.site_id,
+                volume_label,
+                data.cover_date,
+            )
+            .await?;
         self.repository.gifts_get(gift_id).await
     }
 
@@ -330,14 +468,20 @@ impl SerialsService {
     /// An irregular subscription with no grace is left unchanged. Receiving another issue
     /// does not call this. The date is the library timezone (`library_info.timezone`),
     /// the same civil date circulation uses.
-    pub async fn mark_late_issues(&self, subscription_id: i64) -> AppResult<SerialIssuesMarkedLate> {
+    pub async fn mark_late_issues(
+        &self,
+        subscription_id: i64,
+    ) -> AppResult<SerialIssuesMarkedLate> {
         let subscription = self.repository.subscriptions_get(subscription_id).await?;
         let Some(grace_days) = subscription.effective_grace_days else {
             return Ok(SerialIssuesMarkedLate { issues: Vec::new() });
         };
         let zone = self.repository.library_zone().await?;
         let today = crate::services::calendar::local_date(zone, Utc::now());
-        let issues = self.repository.issues_mark_late(subscription_id, grace_days, today).await?;
+        let issues = self
+            .repository
+            .issues_mark_late(subscription_id, grace_days, today)
+            .await?;
         Ok(SerialIssuesMarkedLate { issues })
     }
 
@@ -347,23 +491,38 @@ impl SerialsService {
         Ok(subscription)
     }
 
-    async fn subscription_specs(&self, data: &SerialSubscriptionWrite) -> AppResult<(FrequencySpec, NumberingPatternSpec)> {
-        let frequency = self.repository.frequencies_get(data.frequency_id).await?.spec();
-        let pattern = self.repository.patterns_get(data.numbering_pattern_id).await?.spec();
+    async fn subscription_specs(
+        &self,
+        data: &SerialSubscriptionWrite,
+    ) -> AppResult<(FrequencySpec, NumberingPatternSpec)> {
+        let frequency = self
+            .repository
+            .frequencies_get(data.frequency_id)
+            .await?
+            .spec();
+        let pattern = self
+            .repository
+            .patterns_get(data.numbering_pattern_id)
+            .await?
+            .spec();
         Ok((frequency, pattern))
     }
 }
 
 fn validate_frequency_write(data: &FrequencyWrite) -> AppResult<()> {
     if data.description.trim().is_empty() {
-        return Err(AppError::Validation("Frequency description must not be empty".into()));
+        return Err(AppError::Validation(
+            "Frequency description must not be empty".into(),
+        ));
     }
     prediction::validate_frequency(&data.spec()).map_err(prediction_error)
 }
 
 fn validate_pattern_write(data: &NumberingPatternWrite) -> AppResult<()> {
     if data.label.trim().is_empty() {
-        return Err(AppError::Validation("Numbering pattern label must not be empty".into()));
+        return Err(AppError::Validation(
+            "Numbering pattern label must not be empty".into(),
+        ));
     }
     validate_counter_name(&data.x)?;
     validate_counter_name(&data.y)?;
@@ -372,8 +531,14 @@ fn validate_pattern_write(data: &NumberingPatternWrite) -> AppResult<()> {
 }
 
 fn validate_counter_name(rule: &CounterRule) -> AppResult<()> {
-    if rule.name.as_ref().is_some_and(|name| name.trim().len() > 50) {
-        return Err(AppError::Validation("Counter name must be at most 50 characters".into()));
+    if rule
+        .name
+        .as_ref()
+        .is_some_and(|name| name.trim().len() > 50)
+    {
+        return Err(AppError::Validation(
+            "Counter name must be at most 50 characters".into(),
+        ));
     }
     Ok(())
 }
@@ -394,27 +559,42 @@ fn validate_subscription_write(data: &SerialSubscriptionWrite) -> AppResult<()> 
         )));
     }
     if data.cost_cents.is_some_and(|cents| cents < 0) {
-        return Err(AppError::Validation("Annual cost must not be negative".into()));
+        return Err(AppError::Validation(
+            "Annual cost must not be negative".into(),
+        ));
     }
     if data.issue_price_cents.is_some_and(|cents| cents < 0) {
-        return Err(AppError::Validation("Issue price must not be negative".into()));
+        return Err(AppError::Validation(
+            "Issue price must not be negative".into(),
+        ));
     }
     if data.grace_days.is_some_and(|days| days < 0) {
-        return Err(AppError::Validation("Grace days must not be negative".into()));
+        return Err(AppError::Validation(
+            "Grace days must not be negative".into(),
+        ));
     }
     if let (Some(start), Some(end)) = (data.start_date, data.end_date) {
         if end < start {
-            return Err(AppError::Validation("End date must not be before the start date".into()));
+            return Err(AppError::Validation(
+                "End date must not be before the start date".into(),
+            ));
         }
     }
     if data.irregularities.contains(&0) {
-        return Err(AppError::Validation("Irregularity slots are 1-based".into()));
+        return Err(AppError::Validation(
+            "Irregularity slots are 1-based".into(),
+        ));
     }
     Ok(())
 }
 
-fn predict_stored_horizon(input: &PredictionInput, already_emitted: u32, end_date: Option<chrono::NaiveDate>) -> AppResult<(Vec<NewSerialIssue>, PredictionState)> {
-    let horizon = prediction::horizon_length(input, already_emitted, end_date).map_err(prediction_error)?;
+fn predict_stored_horizon(
+    input: &PredictionInput,
+    already_emitted: u32,
+    end_date: Option<chrono::NaiveDate>,
+) -> AppResult<(Vec<NewSerialIssue>, PredictionState)> {
+    let horizon =
+        prediction::horizon_length(input, already_emitted, end_date).map_err(prediction_error)?;
     let mut trial = input.clone();
     trial.length = horizon;
     let output = prediction::predict(&trial).map_err(prediction_error)?;
@@ -422,16 +602,23 @@ fn predict_stored_horizon(input: &PredictionInput, already_emitted: u32, end_dat
     Ok((issues, output.next_state))
 }
 
-fn to_new_issues(issues: &[crate::models::serial::PredictedIssue], offset: u32) -> AppResult<Vec<NewSerialIssue>> {
+fn to_new_issues(
+    issues: &[crate::models::serial::PredictedIssue],
+    offset: u32,
+) -> AppResult<Vec<NewSerialIssue>> {
     issues
         .iter()
         .map(|issue| {
-            let sequence = offset.checked_add(issue.sequence).ok_or_else(|| AppError::Internal("Issue sequence overflow".into()))?;
+            let sequence = offset
+                .checked_add(issue.sequence)
+                .ok_or_else(|| AppError::Internal("Issue sequence overflow".into()))?;
             Ok(NewSerialIssue {
                 planned_date: issue.planned_date,
                 display_label: issue.display_label.clone(),
-                sequence: i32::try_from(sequence).map_err(|_| AppError::Internal("Issue sequence is out of range".into()))?,
-                slot: i32::try_from(issue.slot).map_err(|_| AppError::Internal("Issue slot is out of range".into()))?,
+                sequence: i32::try_from(sequence)
+                    .map_err(|_| AppError::Internal("Issue sequence is out of range".into()))?,
+                slot: i32::try_from(issue.slot)
+                    .map_err(|_| AppError::Internal("Issue slot is out of range".into()))?,
                 x: issue.x,
                 y: issue.y,
                 z: issue.z,
@@ -456,12 +643,21 @@ fn cursor_of(subscription: &SerialSubscription) -> PredictionState {
     }
 }
 
-fn input_from_write(data: &SerialSubscriptionWrite, frequency: FrequencySpec, pattern: NumberingPatternSpec, start_slot: u32) -> PredictionInput {
+fn input_from_write(
+    data: &SerialSubscriptionWrite,
+    frequency: FrequencySpec,
+    pattern: NumberingPatternSpec,
+    start_slot: u32,
+) -> PredictionInput {
     PredictionInput {
         first_issue_date: data.first_issue_date,
         frequency,
         pattern,
-        starting: CounterValues { x: data.x, y: data.y, z: data.z },
+        starting: CounterValues {
+            x: data.x,
+            y: data.y,
+            z: data.z,
+        },
         inner: CounterInners {
             x: data.inner_x,
             y: data.inner_y,
@@ -475,7 +671,11 @@ fn input_from_write(data: &SerialSubscriptionWrite, frequency: FrequencySpec, pa
     }
 }
 
-fn input_from_subscription(subscription: &SerialSubscription, frequency: FrequencySpec, pattern: NumberingPatternSpec) -> PredictionInput {
+fn input_from_subscription(
+    subscription: &SerialSubscription,
+    frequency: FrequencySpec,
+    pattern: NumberingPatternSpec,
+) -> PredictionInput {
     PredictionInput {
         first_issue_date: subscription.first_issue_date,
         frequency,
@@ -523,7 +723,10 @@ fn slot_set(slots: &[u32]) -> Vec<u32> {
 }
 
 fn trimmed(value: &Option<String>) -> Option<String> {
-    value.as_ref().map(|text| text.trim().to_string()).filter(|text| !text.is_empty())
+    value
+        .as_ref()
+        .map(|text| text.trim().to_string())
+        .filter(|text| !text.is_empty())
 }
 
 fn item_internal_note(subscription: &SerialSubscription) -> Option<String> {
@@ -532,7 +735,10 @@ fn item_internal_note(subscription: &SerialSubscription) -> Option<String> {
 
 fn received_at(received_on: Option<NaiveDate>) -> DateTime<Utc> {
     match received_on {
-        Some(date) => date.and_hms_opt(12, 0, 0).expect("noon is a valid time").and_utc(),
+        Some(date) => date
+            .and_hms_opt(12, 0, 0)
+            .expect("noon is a valid time")
+            .and_utc(),
         None => Utc::now(),
     }
 }

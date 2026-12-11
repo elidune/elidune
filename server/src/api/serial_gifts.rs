@@ -29,7 +29,11 @@ use super::{AuthenticatedUser, ClientIp, ValidatedJson};
         (status = 403, description = "Insufficient serials rights", body = ErrorResponse),
     )
 )]
-pub async fn list_gifts(State(state): State<crate::AppState>, AuthenticatedUser(claims): AuthenticatedUser, Query(query): Query<SerialGiftQuery>) -> AppResult<Json<SerialGiftListResponse>> {
+pub async fn list_gifts(
+    State(state): State<crate::AppState>,
+    AuthenticatedUser(claims): AuthenticatedUser,
+    Query(query): Query<SerialGiftQuery>,
+) -> AppResult<Json<SerialGiftListResponse>> {
     claims.require_read_serials()?;
     Ok(Json(state.services.serials.list_gifts(&query).await?))
 }

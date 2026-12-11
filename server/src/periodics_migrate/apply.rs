@@ -8,12 +8,17 @@ use std::sync::{LazyLock, Mutex};
 use std::collections::HashMap;
 
 use super::corrections::IssueOverride;
-use super::plan::{MigrationPlan, PlannedCluster, PlannedMember, FREQUENCY_IRREGULAR, PATTERN_ISSUE_NUMBER};
+use super::plan::{
+    MigrationPlan, PlannedCluster, PlannedMember, FREQUENCY_IRREGULAR, PATTERN_ISSUE_NUMBER,
+};
 
 static SNOWFLAKE: LazyLock<Mutex<Generator>> = LazyLock::new(|| Mutex::new(Generator::new(14)));
 
 fn next_id() -> i64 {
-    SNOWFLAKE.lock().unwrap_or_else(|err| err.into_inner()).generate::<i64>()
+    SNOWFLAKE
+        .lock()
+        .unwrap_or_else(|err| err.into_inner())
+        .generate::<i64>()
 }
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -26,16 +31,24 @@ pub struct ApplySummary {
     pub skipped: u64,
 }
 
-pub async fn apply_plan(pool: &PgPool, plan: &MigrationPlan, include_review: bool, issue_overrides: &HashMap<i64, IssueOverride>) -> Result<ApplySummary, String> {
+pub async fn apply_plan(
+    pool: &PgPool,
+    plan: &MigrationPlan,
+    include_review: bool,
+    issue_overrides: &HashMap<i64, IssueOverride>,
+) -> Result<ApplySummary, String> {
     let mut summary = ApplySummary::default();
     for cluster in super::plan::clusters_for_apply(plan, include_review) {
         if cluster.site_id.is_none() && cluster.members.iter().all(|m| m.items.is_empty()) {
             summary.skipped += 1;
             continue;
         }
-        let site_id = cluster
-            .site_id
-            .ok_or_else(|| format!("Cluster '{}' has copies on multiple sites or no site; resolve manually", cluster.cluster_key))?;
+        let site_id = cluster.site_id.ok_or_else(|| {
+            format!(
+                "Cluster '{}' has copies on multiple sites or no site; resolve manually",
+                cluster.cluster_key
+            )
+        })?;
         apply_cluster(pool, cluster, site_id, issue_overrides, &mut summary).await?;
     }
     Ok(summary)
@@ -75,7 +88,13 @@ fn resolve_issue(member: &PlannedMember, override_: Option<&IssueOverride>) -> R
     }
 }
 
-async fn apply_cluster(pool: &PgPool, cluster: &PlannedCluster, site_id: i64, issue_overrides: &HashMap<i64, IssueOverride>, summary: &mut ApplySummary) -> Result<(), String> {
+async fn apply_cluster(
+    pool: &PgPool,
+    cluster: &PlannedCluster,
+    site_id: i64,
+    issue_overrides: &HashMap<i64, IssueOverride>,
+    summary: &mut ApplySummary,
+) -> Result<(), String> {
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
 
     let subscription_id = get_or_create_subscription(&mut tx, cluster, site_id).await?;
@@ -87,7 +106,11 @@ async fn apply_cluster(pool: &PgPool, cluster: &PlannedCluster, site_id: i64, is
     members.sort_by(|a, b| {
         let left = resolve_issue(a, issue_overrides.get(&a.biblio_id));
         let right = resolve_issue(b, issue_overrides.get(&b.biblio_id));
-        (left.planned_date, left.issue_number, a.biblio_id).cmp(&(right.planned_date, right.issue_number, b.biblio_id))
+        (left.planned_date, left.issue_number, a.biblio_id).cmp(&(
+            right.planned_date,
+            right.issue_number,
+            b.biblio_id,
+        ))
     });
 
     for member in members {
@@ -111,7 +134,14 @@ async fn apply_cluster(pool: &PgPool, cluster: &PlannedCluster, site_id: i64, is
                 None,
             )
             .await?;
-            record_source(&mut tx, member.biblio_id, cluster.canonical_biblio_id, subscription_id, Some(issue_id)).await?;
+            record_source(
+                &mut tx,
+                member.biblio_id,
+                cluster.canonical_biblio_id,
+                subscription_id,
+                Some(issue_id),
+            )
+            .await?;
             summary.issues_created += 1;
             maybe_archive_biblio(&mut tx, member.biblio_id, cluster.canonical_biblio_id).await?;
             if member.biblio_id != cluster.canonical_biblio_id {
@@ -125,7 +155,11 @@ async fn apply_cluster(pool: &PgPool, cluster: &PlannedCluster, site_id: i64, is
 
         for (index, item) in items.iter().enumerate() {
             let supplement = resolved.supplement || index > 0;
-            let label = if index == 0 { resolved.label.clone() } else { format!("{} (extra copy)", resolved.label) };
+            let label = if index == 0 {
+                resolved.label.clone()
+            } else {
+                format!("{} (extra copy)", resolved.label)
+            };
 
             sqlx::query("UPDATE items SET biblio_id = $1, updated_at = now() WHERE id = $2")
                 .bind(cluster.canonical_biblio_id)
@@ -153,7 +187,14 @@ async fn apply_cluster(pool: &PgPool, cluster: &PlannedCluster, site_id: i64, is
             summary.issues_created += 1;
 
             if index == 0 {
-                record_source(&mut tx, member.biblio_id, cluster.canonical_biblio_id, subscription_id, Some(issue_id)).await?;
+                record_source(
+                    &mut tx,
+                    member.biblio_id,
+                    cluster.canonical_biblio_id,
+                    subscription_id,
+                    Some(issue_id),
+                )
+                .await?;
             }
         }
 
@@ -163,7 +204,12 @@ async fn apply_cluster(pool: &PgPool, cluster: &PlannedCluster, site_id: i64, is
         }
     }
 
-    update_canonical_title(&mut tx, cluster.canonical_biblio_id, &cluster.canonical_title).await?;
+    update_canonical_title(
+        &mut tx,
+        cluster.canonical_biblio_id,
+        &cluster.canonical_title,
+    )
+    .await?;
     refresh_subscription_counters(&mut tx, subscription_id).await?;
 
     tx.commit().await.map_err(|e| e.to_string())?;
@@ -171,7 +217,11 @@ async fn apply_cluster(pool: &PgPool, cluster: &PlannedCluster, site_id: i64, is
     Ok(())
 }
 
-async fn get_or_create_subscription(tx: &mut Transaction<'_, Postgres>, cluster: &PlannedCluster, site_id: i64) -> Result<i64, String> {
+async fn get_or_create_subscription(
+    tx: &mut Transaction<'_, Postgres>,
+    cluster: &PlannedCluster,
+    site_id: i64,
+) -> Result<i64, String> {
     let existing: Option<i64> = sqlx::query_scalar(
         "SELECT id FROM serial_subscriptions \
          WHERE biblio_id = $1 AND site_id = $2 AND status = 'active' \
@@ -186,7 +236,9 @@ async fn get_or_create_subscription(tx: &mut Transaction<'_, Postgres>, cluster:
         return Ok(id);
     }
 
-    let first_date = cluster.first_issue_date.unwrap_or_else(|| Utc::now().date_naive());
+    let first_date = cluster
+        .first_issue_date
+        .unwrap_or_else(|| Utc::now().date_naive());
     let id = next_id();
     sqlx::query(
         "INSERT INTO serial_subscriptions ( \
@@ -257,7 +309,13 @@ async fn insert_arrived_issue(
     Ok(id)
 }
 
-async fn record_source(tx: &mut Transaction<'_, Postgres>, source_biblio_id: i64, canonical_biblio_id: i64, subscription_id: i64, issue_id: Option<i64>) -> Result<(), String> {
+async fn record_source(
+    tx: &mut Transaction<'_, Postgres>,
+    source_biblio_id: i64,
+    canonical_biblio_id: i64,
+    subscription_id: i64,
+    issue_id: Option<i64>,
+) -> Result<(), String> {
     sqlx::query(
         "INSERT INTO periodic_migration_sources \
             (source_biblio_id, canonical_biblio_id, serial_subscription_id, serial_issue_id) \
@@ -274,34 +332,52 @@ async fn record_source(tx: &mut Transaction<'_, Postgres>, source_biblio_id: i64
     Ok(())
 }
 
-async fn already_migrated(tx: &mut Transaction<'_, Postgres>, biblio_id: i64) -> Result<bool, String> {
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM periodic_migration_sources WHERE source_biblio_id = $1)")
-        .bind(biblio_id)
-        .fetch_one(&mut **tx)
-        .await
-        .map_err(|e| e.to_string())?;
+async fn already_migrated(
+    tx: &mut Transaction<'_, Postgres>,
+    biblio_id: i64,
+) -> Result<bool, String> {
+    let exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM periodic_migration_sources WHERE source_biblio_id = $1)",
+    )
+    .bind(biblio_id)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(|e| e.to_string())?;
     Ok(exists)
 }
 
-async fn existing_max_sequence(tx: &mut Transaction<'_, Postgres>, subscription_id: i64) -> Result<i32, String> {
-    let max: Option<i32> = sqlx::query_scalar("SELECT MAX(sequence) FROM serial_issues WHERE serial_subscription_id = $1")
-        .bind(subscription_id)
-        .fetch_one(&mut **tx)
-        .await
-        .map_err(|e| e.to_string())?;
+async fn existing_max_sequence(
+    tx: &mut Transaction<'_, Postgres>,
+    subscription_id: i64,
+) -> Result<i32, String> {
+    let max: Option<i32> = sqlx::query_scalar(
+        "SELECT MAX(sequence) FROM serial_issues WHERE serial_subscription_id = $1",
+    )
+    .bind(subscription_id)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(|e| e.to_string())?;
     Ok(max.unwrap_or(0))
 }
 
-async fn existing_max_slot(tx: &mut Transaction<'_, Postgres>, subscription_id: i64) -> Result<i32, String> {
-    let max: Option<i32> = sqlx::query_scalar("SELECT MAX(slot) FROM serial_issues WHERE serial_subscription_id = $1")
-        .bind(subscription_id)
-        .fetch_one(&mut **tx)
-        .await
-        .map_err(|e| e.to_string())?;
+async fn existing_max_slot(
+    tx: &mut Transaction<'_, Postgres>,
+    subscription_id: i64,
+) -> Result<i32, String> {
+    let max: Option<i32> =
+        sqlx::query_scalar("SELECT MAX(slot) FROM serial_issues WHERE serial_subscription_id = $1")
+            .bind(subscription_id)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(|e| e.to_string())?;
     Ok(max.unwrap_or(0))
 }
 
-async fn reassign_holds(tx: &mut Transaction<'_, Postgres>, from_biblio: i64, to_biblio: i64) -> Result<(), String> {
+async fn reassign_holds(
+    tx: &mut Transaction<'_, Postgres>,
+    from_biblio: i64,
+    to_biblio: i64,
+) -> Result<(), String> {
     sqlx::query("UPDATE holds SET biblio_id = $1 WHERE biblio_id = $2")
         .bind(to_biblio)
         .bind(from_biblio)
@@ -311,7 +387,11 @@ async fn reassign_holds(tx: &mut Transaction<'_, Postgres>, from_biblio: i64, to
     Ok(())
 }
 
-async fn copy_authors(tx: &mut Transaction<'_, Postgres>, from_biblio: i64, to_biblio: i64) -> Result<(), String> {
+async fn copy_authors(
+    tx: &mut Transaction<'_, Postgres>,
+    from_biblio: i64,
+    to_biblio: i64,
+) -> Result<(), String> {
     sqlx::query(
         "INSERT INTO biblio_authors (biblio_id, author_id, function) \
          SELECT $1, author_id, function FROM biblio_authors WHERE biblio_id = $2 \
@@ -325,7 +405,11 @@ async fn copy_authors(tx: &mut Transaction<'_, Postgres>, from_biblio: i64, to_b
     Ok(())
 }
 
-async fn maybe_archive_biblio(tx: &mut Transaction<'_, Postgres>, biblio_id: i64, canonical_biblio_id: i64) -> Result<(), String> {
+async fn maybe_archive_biblio(
+    tx: &mut Transaction<'_, Postgres>,
+    biblio_id: i64,
+    canonical_biblio_id: i64,
+) -> Result<(), String> {
     if biblio_id == canonical_biblio_id {
         return Ok(());
     }
@@ -341,7 +425,11 @@ async fn maybe_archive_biblio(tx: &mut Transaction<'_, Postgres>, biblio_id: i64
     Ok(())
 }
 
-async fn update_canonical_title(tx: &mut Transaction<'_, Postgres>, biblio_id: i64, title: &str) -> Result<(), String> {
+async fn update_canonical_title(
+    tx: &mut Transaction<'_, Postgres>,
+    biblio_id: i64,
+    title: &str,
+) -> Result<(), String> {
     sqlx::query("UPDATE biblios SET title = $1, updated_at = now() WHERE id = $2")
         .bind(title)
         .bind(biblio_id)
@@ -351,7 +439,10 @@ async fn update_canonical_title(tx: &mut Transaction<'_, Postgres>, biblio_id: i
     Ok(())
 }
 
-async fn refresh_subscription_counters(tx: &mut Transaction<'_, Postgres>, subscription_id: i64) -> Result<(), String> {
+async fn refresh_subscription_counters(
+    tx: &mut Transaction<'_, Postgres>,
+    subscription_id: i64,
+) -> Result<(), String> {
     let max_x: Option<i32> = sqlx::query_scalar(
         "SELECT MAX(value_x) FROM serial_issues \
          WHERE serial_subscription_id = $1 AND supplement = false",
@@ -360,11 +451,13 @@ async fn refresh_subscription_counters(tx: &mut Transaction<'_, Postgres>, subsc
     .fetch_one(&mut **tx)
     .await
     .map_err(|e| e.to_string())?;
-    let next_slot: Option<i32> = sqlx::query_scalar("SELECT MAX(slot) + 1 FROM serial_issues WHERE serial_subscription_id = $1")
-        .bind(subscription_id)
-        .fetch_one(&mut **tx)
-        .await
-        .map_err(|e| e.to_string())?;
+    let next_slot: Option<i32> = sqlx::query_scalar(
+        "SELECT MAX(slot) + 1 FROM serial_issues WHERE serial_subscription_id = $1",
+    )
+    .bind(subscription_id)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(|e| e.to_string())?;
     sqlx::query(
         "UPDATE serial_subscriptions SET \
             value_x = $2, next_slot = COALESCE($3, 1), updated_at = now() \
@@ -408,10 +501,11 @@ pub async fn verify(pool: &PgPool) -> Result<VerifyReport, String> {
     .await
     .map_err(|e| e.to_string())?;
 
-    let subscriptions: i64 = sqlx::query_scalar("SELECT COUNT(*)::bigint FROM serial_subscriptions")
-        .fetch_one(pool)
-        .await
-        .map_err(|e| e.to_string())?;
+    let subscriptions: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::bigint FROM serial_subscriptions")
+            .fetch_one(pool)
+            .await
+            .map_err(|e| e.to_string())?;
 
     let without_item: i64 = sqlx::query_scalar(
         "SELECT COUNT(*)::bigint FROM serial_issues \

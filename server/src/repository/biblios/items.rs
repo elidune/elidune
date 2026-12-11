@@ -152,7 +152,12 @@ fn item_short_sql(where_and_order: &str) -> String {
 
 /// Insert one copy. [`Repository::biblios_create_item`] and serials receipt both use this
 /// statement so a received copy does not grow a second insert.
-pub(crate) async fn insert_item_row<'e, E>(executor: E, biblio_id: i64, item: &Item, site_id: Option<i64>) -> AppResult<Item>
+pub(crate) async fn insert_item_row<'e, E>(
+    executor: E,
+    biblio_id: i64,
+    item: &Item,
+    site_id: Option<i64>,
+) -> AppResult<Item>
 where
     E: sqlx::Executor<'e, Database = Postgres>,
 {
@@ -208,7 +213,10 @@ impl Repository {
         .bind(&ids)
         .fetch_all(&self.pool)
         .await?;
-        let captions: HashMap<i64, SerialCopyCaption> = rows.into_iter().map(|(id, label, date)| (id, SerialCopyCaption { label, date })).collect();
+        let captions: HashMap<i64, SerialCopyCaption> = rows
+            .into_iter()
+            .map(|(id, label, date)| (id, SerialCopyCaption { label, date }))
+            .collect();
         for item in items.iter_mut() {
             item.serial_issue = item.id.and_then(|id| captions.get(&id).cloned());
         }
@@ -219,18 +227,24 @@ impl Repository {
     /// Also attaches the serial issue caption used as the copy name.
     async fn fill_expected_return_dates(&self, items: &mut [Item]) -> AppResult<()> {
         self.fill_serial_captions(items).await?;
-        let needs_date = items.iter().any(|item| item.availability == crate::models::item::ItemAvailability::OnLoan && item.due_date.is_some());
+        let needs_date = items.iter().any(|item| {
+            item.availability == crate::models::item::ItemAvailability::OnLoan
+                && item.due_date.is_some()
+        });
         if !needs_date {
             return Ok(());
         }
         let zone = self.library_zone().await?;
         let now = chrono::Utc::now();
         for item in items.iter_mut() {
-            item.expected_return_date = if item.availability == crate::models::item::ItemAvailability::OnLoan {
-                item.due_date.and_then(|due| crate::services::calendar::public_expected_return_date(zone, due, now))
-            } else {
-                None
-            };
+            item.expected_return_date =
+                if item.availability == crate::models::item::ItemAvailability::OnLoan {
+                    item.due_date.and_then(|due| {
+                        crate::services::calendar::public_expected_return_date(zone, due, now)
+                    })
+                } else {
+                    None
+                };
         }
         Ok(())
     }
@@ -238,8 +252,13 @@ impl Repository {
     /// Get items (physical copies) for a biblio (excludes archived items)
     #[tracing::instrument(skip(self), err)]
     pub async fn biblios_get_items(&self, biblio_id: i64) -> AppResult<Vec<Item>> {
-        let sql = item_sql(&format!("WHERE i.biblio_id = $1 AND i.archived_at IS NULL ORDER BY {SERIAL_COPY_ORDER}"));
-        let mut items = sqlx::query_as::<_, Item>(&sql).bind(biblio_id).fetch_all(&self.pool).await?;
+        let sql = item_sql(&format!(
+            "WHERE i.biblio_id = $1 AND i.archived_at IS NULL ORDER BY {SERIAL_COPY_ORDER}"
+        ));
+        let mut items = sqlx::query_as::<_, Item>(&sql)
+            .bind(biblio_id)
+            .fetch_all(&self.pool)
+            .await?;
         self.fill_expected_return_dates(&mut items).await?;
         Ok(items)
     }
@@ -247,41 +266,54 @@ impl Repository {
     /// Get one active item by id (same row shape as [`biblios_get_items`]).
     #[tracing::instrument(skip(self), err)]
     pub async fn items_get_active_by_id(&self, item_id: i64) -> AppResult<Item> {
-        let mut item = sqlx::query_as::<_, Item>(&item_sql("WHERE i.id = $1 AND i.archived_at IS NULL"))
-            .bind(item_id)
-            .fetch_optional(&self.pool)
-            .await?
-            .ok_or_else(|| AppError::NotFound(format!("Item {item_id} not found")))?;
-        self.fill_expected_return_dates(std::slice::from_mut(&mut item)).await?;
+        let mut item =
+            sqlx::query_as::<_, Item>(&item_sql("WHERE i.id = $1 AND i.archived_at IS NULL"))
+                .bind(item_id)
+                .fetch_optional(&self.pool)
+                .await?
+                .ok_or_else(|| AppError::NotFound(format!("Item {item_id} not found")))?;
+        self.fill_expected_return_dates(std::slice::from_mut(&mut item))
+            .await?;
         Ok(item)
     }
 
     /// Get one active item by barcode (same row shape as [`items_get_active_by_id`]).
     #[tracing::instrument(skip(self), err)]
     pub async fn items_get_active_by_barcode(&self, barcode: &str) -> AppResult<Item> {
-        let mut item = sqlx::query_as::<_, Item>(&item_sql("WHERE i.barcode = $1 AND i.archived_at IS NULL"))
-            .bind(barcode)
-            .fetch_optional(&self.pool)
-            .await?
-            .ok_or_else(|| AppError::NotFound(format!("Item with barcode {barcode} not found")))?;
-        self.fill_expected_return_dates(std::slice::from_mut(&mut item)).await?;
+        let mut item =
+            sqlx::query_as::<_, Item>(&item_sql("WHERE i.barcode = $1 AND i.archived_at IS NULL"))
+                .bind(barcode)
+                .fetch_optional(&self.pool)
+                .await?
+                .ok_or_else(|| {
+                    AppError::NotFound(format!("Item with barcode {barcode} not found"))
+                })?;
+        self.fill_expected_return_dates(std::slice::from_mut(&mut item))
+            .await?;
         Ok(item)
     }
 
     /// Get ItemShort for many biblios (excludes archived). Used to attach items to BiblioShort lists.
     #[tracing::instrument(skip(self), err)]
-    pub async fn biblios_get_items_short_by_biblio_ids(&self, biblio_ids: &[i64]) -> AppResult<HashMap<i64, Vec<ItemShort>>> {
+    pub async fn biblios_get_items_short_by_biblio_ids(
+        &self,
+        biblio_ids: &[i64],
+    ) -> AppResult<HashMap<i64, Vec<ItemShort>>> {
         if biblio_ids.is_empty() {
             return Ok(HashMap::new());
         }
-        let rows: Vec<ItemShortRow> = sqlx::query_as(&item_short_sql("WHERE i.biblio_id = ANY($1) AND i.archived_at IS NULL ORDER BY i.biblio_id, i.barcode"))
-            .bind(biblio_ids)
-            .fetch_all(&self.pool)
-            .await?;
+        let rows: Vec<ItemShortRow> = sqlx::query_as(&item_short_sql(
+            "WHERE i.biblio_id = ANY($1) AND i.archived_at IS NULL ORDER BY i.biblio_id, i.barcode",
+        ))
+        .bind(biblio_ids)
+        .fetch_all(&self.pool)
+        .await?;
 
         let mut map: HashMap<i64, Vec<ItemShort>> = HashMap::new();
         for row in rows {
-            map.entry(row.biblio_id).or_default().push(ItemShort::from(row));
+            map.entry(row.biblio_id)
+                .or_default()
+                .push(ItemShort::from(row));
         }
         Ok(map)
     }
@@ -350,10 +382,12 @@ impl Repository {
             .await?;
         } else {
             if let Some(ref barcode) = item.barcode {
-                let existing_id = sqlx::query_scalar::<_, i64>("SELECT id FROM items WHERE barcode = $1 AND archived_at IS NULL")
-                    .bind(barcode)
-                    .fetch_optional(&self.pool)
-                    .await?;
+                let existing_id = sqlx::query_scalar::<_, i64>(
+                    "SELECT id FROM items WHERE barcode = $1 AND archived_at IS NULL",
+                )
+                .bind(barcode)
+                .fetch_optional(&self.pool)
+                .await?;
                 item.id = existing_id;
             }
 
@@ -477,10 +511,11 @@ impl Repository {
         .execute(&self.pool)
         .await?;
 
-        let stored: (Option<String>, Option<String>) = sqlx::query_as("SELECT public_note, internal_note FROM items WHERE id = $1")
-            .bind(item.id.unwrap_or(0))
-            .fetch_one(&self.pool)
-            .await?;
+        let stored: (Option<String>, Option<String>) =
+            sqlx::query_as("SELECT public_note, internal_note FROM items WHERE id = $1")
+                .bind(item.id.unwrap_or(0))
+                .fetch_one(&self.pool)
+                .await?;
         item.public_note = stored.0;
         item.internal_note = stored.1;
 
@@ -519,7 +554,8 @@ impl Repository {
         };
 
         if deposit_batch_id.is_some() {
-            self.items_delete_deposit_copy_tx(&mut tx, id, batch_status.as_deref(), now, force).await?;
+            self.items_delete_deposit_copy_tx(&mut tx, id, batch_status.as_deref(), now, force)
+                .await?;
         } else {
             let _ = force;
             self.items_delete_own_stock_tx(&mut tx, id, now).await?;
@@ -556,14 +592,18 @@ impl Repository {
             }
             Some("active") | None => {}
             Some(other) => {
-                return Err(AppError::Internal(format!("Unknown deposit batch status: {other}")));
+                return Err(AppError::Internal(format!(
+                    "Unknown deposit batch status: {other}"
+                )));
             }
         }
 
-        let on_loan: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM loans WHERE item_id = $1 AND returned_at IS NULL)")
-            .bind(id)
-            .fetch_one(&mut **tx)
-            .await?;
+        let on_loan: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM loans WHERE item_id = $1 AND returned_at IS NULL)",
+        )
+        .bind(id)
+        .fetch_one(&mut **tx)
+        .await?;
         if on_loan {
             return Err(AppError::coded(
                 422,
@@ -601,11 +641,18 @@ impl Repository {
         Ok(())
     }
 
-    async fn items_delete_own_stock_tx(&self, tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, id: i64, now: chrono::DateTime<chrono::Utc>) -> AppResult<()> {
-        let on_loan: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM loans WHERE item_id = $1 AND returned_at IS NULL)")
-            .bind(id)
-            .fetch_one(&mut **tx)
-            .await?;
+    async fn items_delete_own_stock_tx(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        id: i64,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> AppResult<()> {
+        let on_loan: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM loans WHERE item_id = $1 AND returned_at IS NULL)",
+        )
+        .bind(id)
+        .fetch_one(&mut **tx)
+        .await?;
         if on_loan {
             return Err(AppError::coded(
                 422,
@@ -646,10 +693,11 @@ impl Repository {
             ));
         }
 
-        let has_loan_history: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM loans_archives WHERE item_id = $1)")
-            .bind(id)
-            .fetch_one(&mut **tx)
-            .await?;
+        let has_loan_history: bool =
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM loans_archives WHERE item_id = $1)")
+                .bind(id)
+                .fetch_one(&mut **tx)
+                .await?;
         if has_loan_history {
             return Err(AppError::coded(
                 422,
@@ -668,7 +716,11 @@ impl Repository {
         Ok(())
     }
 
-    async fn item_has_unpaid_fine_tx(&self, tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, item_id: i64) -> AppResult<bool> {
+    async fn item_has_unpaid_fine_tx(
+        &self,
+        tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        item_id: i64,
+    ) -> AppResult<bool> {
         let open: bool = sqlx::query_scalar(
             r#"
             SELECT EXISTS (
@@ -695,13 +747,22 @@ impl Repository {
 
     /// Check if item barcode already exists
     #[tracing::instrument(skip(self), err)]
-    pub async fn items_barcode_exists(&self, barcode: &str, exclude_item_id: Option<i64>) -> AppResult<bool> {
-        self.items_barcode_exists_active(barcode, exclude_item_id).await
+    pub async fn items_barcode_exists(
+        &self,
+        barcode: &str,
+        exclude_item_id: Option<i64>,
+    ) -> AppResult<bool> {
+        self.items_barcode_exists_active(barcode, exclude_item_id)
+            .await
     }
 
     /// True when a non-archived copy uses this barcode.
     #[tracing::instrument(skip(self), err)]
-    pub async fn items_barcode_exists_active(&self, barcode: &str, exclude_item_id: Option<i64>) -> AppResult<bool> {
+    pub async fn items_barcode_exists_active(
+        &self,
+        barcode: &str,
+        exclude_item_id: Option<i64>,
+    ) -> AppResult<bool> {
         let exists: bool = if let Some(id) = exclude_item_id {
             sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM items WHERE barcode = $1 AND id != $2 AND archived_at IS NULL)")
                 .bind(barcode)
@@ -709,10 +770,12 @@ impl Repository {
                 .fetch_one(&self.pool)
                 .await?
         } else {
-            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM items WHERE barcode = $1 AND archived_at IS NULL)")
-                .bind(barcode)
-                .fetch_one(&self.pool)
-                .await?
+            sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM items WHERE barcode = $1 AND archived_at IS NULL)",
+            )
+            .bind(barcode)
+            .fetch_one(&self.pool)
+            .await?
         };
         Ok(exists)
     }
@@ -720,24 +783,37 @@ impl Repository {
     /// Active copy id, or none. Second tuple value is always `false` (kept for callers).
     #[tracing::instrument(skip(self), err)]
     pub async fn items_get_by_barcode(&self, barcode: &str) -> AppResult<Option<(i64, bool)>> {
-        Ok(self.items_get_active_id_by_barcode(barcode).await?.map(|id| (id, false)))
+        Ok(self
+            .items_get_active_id_by_barcode(barcode)
+            .await?
+            .map(|id| (id, false)))
     }
 
     /// Get active copy id by barcode.
     #[tracing::instrument(skip(self), err)]
     pub async fn items_get_active_id_by_barcode(&self, barcode: &str) -> AppResult<Option<i64>> {
-        let id: Option<i64> = sqlx::query_scalar("SELECT id FROM items WHERE barcode = $1 AND archived_at IS NULL LIMIT 1")
-            .bind(barcode)
-            .fetch_optional(&self.pool)
-            .await?;
+        let id: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM items WHERE barcode = $1 AND archived_at IS NULL LIMIT 1",
+        )
+        .bind(barcode)
+        .fetch_optional(&self.pool)
+        .await?;
         Ok(id)
     }
 
     /// Reactivate an archived item and update its fields.
     #[tracing::instrument(skip(self), err)]
-    pub async fn items_reactivate(&self, item_id: i64, biblio_id: i64, item: &Item) -> AppResult<Item> {
+    pub async fn items_reactivate(
+        &self,
+        item_id: i64,
+        biblio_id: i64,
+        item: &Item,
+    ) -> AppResult<Item> {
         if let Some(ref barcode) = item.barcode {
-            if self.items_barcode_exists_active(barcode, Some(item_id)).await? {
+            if self
+                .items_barcode_exists_active(barcode, Some(item_id))
+                .await?
+            {
                 return Err(AppError::coded(
                     422,
                     error_code::ITEM_REACTIVATION_BARCODE_TAKEN,
@@ -786,16 +862,32 @@ impl Repository {
         .execute(&self.pool)
         .await?;
 
-        let mut item = sqlx::query_as::<_, Item>(&item_sql("WHERE i.id = $1")).bind(item_id).fetch_one(&self.pool).await?;
-        self.fill_expected_return_dates(std::slice::from_mut(&mut item)).await?;
+        let mut item = sqlx::query_as::<_, Item>(&item_sql("WHERE i.id = $1"))
+            .bind(item_id)
+            .fetch_one(&self.pool)
+            .await?;
+        self.fill_expected_return_dates(std::slice::from_mut(&mut item))
+            .await?;
         Ok(item)
     }
 
     /// Re-attach a returned archived deposit copy to a new batch.
     #[allow(clippy::too_many_arguments)]
     #[tracing::instrument(skip(self, item), err)]
-    pub async fn items_reactivate_deposit_copy(&self, item_id: i64, biblio_id: i64, deposit_batch_id: i64, site_id: i64, barcode: &str, lender_barcode: &str, item: &Item) -> AppResult<Item> {
-        if self.items_barcode_exists_active(barcode, Some(item_id)).await? {
+    pub async fn items_reactivate_deposit_copy(
+        &self,
+        item_id: i64,
+        biblio_id: i64,
+        deposit_batch_id: i64,
+        site_id: i64,
+        barcode: &str,
+        lender_barcode: &str,
+        item: &Item,
+    ) -> AppResult<Item> {
+        if self
+            .items_barcode_exists_active(barcode, Some(item_id))
+            .await?
+        {
             return Err(AppError::coded(
                 422,
                 error_code::ITEM_REACTIVATION_BARCODE_TAKEN,
@@ -844,15 +936,27 @@ impl Repository {
         .execute(&self.pool)
         .await?;
 
-        let mut item = sqlx::query_as::<_, Item>(&item_sql("WHERE i.id = $1")).bind(item_id).fetch_one(&self.pool).await?;
-        self.fill_expected_return_dates(std::slice::from_mut(&mut item)).await?;
+        let mut item = sqlx::query_as::<_, Item>(&item_sql("WHERE i.id = $1"))
+            .bind(item_id)
+            .fetch_one(&self.pool)
+            .await?;
+        self.fill_expected_return_dates(std::slice::from_mut(&mut item))
+            .await?;
         Ok(item)
     }
 
     /// Replace fields on an active copy during deposit MARC import (overwrite duplicate).
     #[allow(clippy::too_many_arguments)]
     #[tracing::instrument(skip(self, item), err)]
-    pub async fn items_deposit_overwrite_from_import(&self, item_id: i64, biblio_id: i64, deposit_batch_id: i64, site_id: i64, lender_barcode: &str, item: &Item) -> AppResult<Item> {
+    pub async fn items_deposit_overwrite_from_import(
+        &self,
+        item_id: i64,
+        biblio_id: i64,
+        deposit_batch_id: i64,
+        site_id: i64,
+        lender_barcode: &str,
+        item: &Item,
+    ) -> AppResult<Item> {
         let now = Utc::now();
         let public_note = note_stored_value(item.public_note.clone());
         let internal_note = note_stored_value(item.internal_note.clone());
@@ -891,25 +995,37 @@ impl Repository {
         .execute(&self.pool)
         .await?;
 
-        let mut item = sqlx::query_as::<_, Item>(&item_sql("WHERE i.id = $1")).bind(item_id).fetch_one(&self.pool).await?;
-        self.fill_expected_return_dates(std::slice::from_mut(&mut item)).await?;
+        let mut item = sqlx::query_as::<_, Item>(&item_sql("WHERE i.id = $1"))
+            .bind(item_id)
+            .fetch_one(&self.pool)
+            .await?;
+        self.fill_expected_return_dates(std::slice::from_mut(&mut item))
+            .await?;
         Ok(item)
     }
 
     /// Find an existing item by barcode and return its short representation.
     #[tracing::instrument(skip(self), err)]
-    pub async fn items_find_short_by_barcode(&self, barcode: &str, exclude_item_id: Option<i64>) -> AppResult<Option<ItemShort>> {
+    pub async fn items_find_short_by_barcode(
+        &self,
+        barcode: &str,
+        exclude_item_id: Option<i64>,
+    ) -> AppResult<Option<ItemShort>> {
         let row: Option<ItemShortRow> = if let Some(eid) = exclude_item_id {
-            sqlx::query_as(&item_short_sql("WHERE i.barcode = $1 AND i.id != $2 AND i.archived_at IS NULL LIMIT 1"))
-                .bind(barcode)
-                .bind(eid)
-                .fetch_optional(&self.pool)
-                .await?
+            sqlx::query_as(&item_short_sql(
+                "WHERE i.barcode = $1 AND i.id != $2 AND i.archived_at IS NULL LIMIT 1",
+            ))
+            .bind(barcode)
+            .bind(eid)
+            .fetch_optional(&self.pool)
+            .await?
         } else {
-            sqlx::query_as(&item_short_sql("WHERE i.barcode = $1 AND i.archived_at IS NULL LIMIT 1"))
-                .bind(barcode)
-                .fetch_optional(&self.pool)
-                .await?
+            sqlx::query_as(&item_short_sql(
+                "WHERE i.barcode = $1 AND i.archived_at IS NULL LIMIT 1",
+            ))
+            .bind(barcode)
+            .fetch_optional(&self.pool)
+            .await?
         };
         Ok(row.map(ItemShort::from))
     }
@@ -918,14 +1034,27 @@ impl Repository {
     /// Withdrawal is a separate event (`POST /items/{id}/withdrawals`).
     /// Does not touch `archived_at` or circulation exceptions.
     #[tracing::instrument(skip(self), err)]
-    pub async fn items_set_weeding(&self, item_id: i64, status: WeedingStatus, reason: Option<String>) -> AppResult<Item> {
-        let reason = reason.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    pub async fn items_set_weeding(
+        &self,
+        item_id: i64,
+        status: WeedingStatus,
+        reason: Option<String>,
+    ) -> AppResult<Item> {
+        let reason = reason
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
         if reason.as_ref().is_some_and(|s| s.chars().count() > 200) {
-            return Err(AppError::Validation("Weeding reason must be at most 200 characters".to_string()));
+            return Err(AppError::Validation(
+                "Weeding reason must be at most 200 characters".to_string(),
+            ));
         }
 
         if status == WeedingStatus::Withdrawn {
-            return Err(AppError::coded(422, error_code::WITHDRAWN_VIA_WITHDRAWAL, "Withdraw a copy with POST /api/v1/items/{id}/withdrawals"));
+            return Err(AppError::coded(
+                422,
+                error_code::WITHDRAWN_VIA_WITHDRAWAL,
+                "Withdraw a copy with POST /api/v1/items/{id}/withdrawals",
+            ));
         }
 
         let mut tx = self.pool.begin().await?;
@@ -937,14 +1066,22 @@ impl Repository {
             return Err(AppError::NotFound(format!("Item {item_id} not found")));
         };
         if deposit_batch_id.is_some() {
-            return Err(AppError::coded(422, error_code::DEPOSIT_ITEM_NOT_OWNED, "A deposit copy is not part of the library's own stock"));
+            return Err(AppError::coded(
+                422,
+                error_code::DEPOSIT_ITEM_NOT_OWNED,
+                "A deposit copy is not part of the library's own stock",
+            ));
         }
         let active_withdrawal: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM item_withdrawals WHERE item_id = $1 AND cancelled_at IS NULL)")
             .bind(item_id)
             .fetch_one(&mut *tx)
             .await?;
         if current == WeedingStatus::Withdrawn || active_withdrawal {
-            return Err(AppError::coded(422, error_code::WITHDRAWAL_USE_CANCEL, "Cancel the active withdrawal before changing weeding status"));
+            return Err(AppError::coded(
+                422,
+                error_code::WITHDRAWAL_USE_CANCEL,
+                "Cancel the active withdrawal before changing weeding status",
+            ));
         }
 
         sqlx::query(

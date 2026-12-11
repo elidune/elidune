@@ -456,8 +456,15 @@ impl AuditService {
 
     /// Export audit log entries for a date range (unbounded, for CSV/JSON export).
     #[tracing::instrument(skip(self), err)]
-    pub async fn export(&self, from_date: Option<DateTime<Utc>>, to_date: Option<DateTime<Utc>>, event_type: Option<&str>) -> AppResult<Vec<AuditLogEntry>> {
-        self.repository.audit_export(from_date, to_date, event_type).await
+    pub async fn export(
+        &self,
+        from_date: Option<DateTime<Utc>>,
+        to_date: Option<DateTime<Utc>>,
+        event_type: Option<&str>,
+    ) -> AppResult<Vec<AuditLogEntry>> {
+        self.repository
+            .audit_export(from_date, to_date, event_type)
+            .await
     }
 
     /// Delete audit log entries older than `retention_days` days.
@@ -472,13 +479,22 @@ fn audit_payload<P: Serialize>(event_type: &str, payload: Option<P>) -> Option<V
     payload.and_then(|p| match serde_json::to_value(p) {
         Ok(v) => Some(mask_sensitive_fields(v)),
         Err(e) => {
-            tracing::warn!("audit log payload serialization failed for '{}': {}", event_type, e);
+            tracing::warn!(
+                "audit log payload serialization failed for '{}': {}",
+                event_type,
+                e
+            );
             None
         }
     })
 }
 
-fn trace_audit(event_type: &str, outcome: &str, http_status: Option<i16>, error_code: Option<&str>) {
+fn trace_audit(
+    event_type: &str,
+    outcome: &str,
+    http_status: Option<i16>,
+    error_code: Option<&str>,
+) {
     tracing::info!(
         target: "audit",
         event_type = %event_type,
@@ -514,8 +530,13 @@ pub fn mask_sensitive_fields(value: Value) -> Value {
 fn is_sensitive_key(key: &str) -> bool {
     const SUFFIXES: &[&str] = &["password", "secret", "token", "database64"];
     const EXACT: &[&str] = &["recoverycodes", "recoverycodesused"];
-    let normalized: String = key.chars().filter(|c| *c != '_' && *c != '-').flat_map(char::to_lowercase).collect();
-    EXACT.contains(&normalized.as_str()) || SUFFIXES.iter().any(|suffix| normalized.ends_with(suffix))
+    let normalized: String = key
+        .chars()
+        .filter(|c| *c != '_' && *c != '-')
+        .flat_map(char::to_lowercase)
+        .collect();
+    EXACT.contains(&normalized.as_str())
+        || SUFFIXES.iter().any(|suffix| normalized.ends_with(suffix))
 }
 
 /// X-Forwarded-For (first IP) → X-Real-IP → optional TCP peer address.
@@ -583,14 +604,22 @@ mod tests {
                 "challengeToken": "d",
                 "logoDataBase64": "e"
             }));
-            for key in ["newPassword", "current_password", "recoveryCodes", "jwtSecret", "challengeToken", "logoDataBase64"] {
+            for key in [
+                "newPassword",
+                "current_password",
+                "recoveryCodes",
+                "jwtSecret",
+                "challengeToken",
+                "logoDataBase64",
+            ] {
                 assert_eq!(masked[key], R, "{key}");
             }
         }
 
         #[test]
         fn keeps_non_sensitive_fields() {
-            let input = json!({ "login": "x", "tokenVersion": 3, "passwordChanged": true, "ids": [1, 2] });
+            let input =
+                json!({ "login": "x", "tokenVersion": 3, "passwordChanged": true, "ids": [1, 2] });
             assert_eq!(mask_sensitive_fields(input.clone()), input);
         }
     }
@@ -601,7 +630,10 @@ mod tests {
         assert_eq!(event::HOLD_READY, "hold.ready");
         assert_eq!(event::TRANSIT_SHIPPED, "transit.shipped");
         assert_eq!(event::TRANSIT_RECEIVED, "transit.received");
-        assert_eq!(event::SYSTEM_HOLD_EXPIRY_BATCH_COMPLETED, "system.hold_expiry_batch_completed");
+        assert_eq!(
+            event::SYSTEM_HOLD_EXPIRY_BATCH_COMPLETED,
+            "system.hold_expiry_batch_completed"
+        );
         assert_eq!(event::IMPORT_MARC_UPLOAD, "import.marc_upload");
         assert_eq!(event::ADMIN_REINDEX_SEARCH, "admin.reindex_search");
         assert_eq!(event::SEARCH_INDEX_SYNC_FAILED, "search.index_sync_failed");
@@ -610,20 +642,50 @@ mod tests {
         assert_eq!(event::PURCHASE_ORDER_RECEIVED, "purchase_order.received");
         assert_eq!(event::VENDOR_CREATED, "vendor.created");
         assert_eq!(event::SERIAL_FREQUENCY_CREATED, "serial_frequency.created");
-        assert_eq!(event::SERIAL_SUBSCRIPTION_CREATED, "serial_subscription.created");
-        assert_eq!(event::SERIAL_SUBSCRIPTION_ISSUES_GENERATED, "serial_subscription.issues_generated");
+        assert_eq!(
+            event::SERIAL_SUBSCRIPTION_CREATED,
+            "serial_subscription.created"
+        );
+        assert_eq!(
+            event::SERIAL_SUBSCRIPTION_ISSUES_GENERATED,
+            "serial_subscription.issues_generated"
+        );
         assert_eq!(event::SERIAL_ISSUE_RECEIVED, "serial_issue.received");
-        assert_eq!(event::SERIAL_ISSUE_STATUS_CHANGED, "serial_issue.status_changed");
-        assert_eq!(event::SERIAL_ISSUE_SUPPLEMENT_CREATED, "serial_issue.supplement_created");
+        assert_eq!(
+            event::SERIAL_ISSUE_STATUS_CHANGED,
+            "serial_issue.status_changed"
+        );
+        assert_eq!(
+            event::SERIAL_ISSUE_SUPPLEMENT_CREATED,
+            "serial_issue.supplement_created"
+        );
         assert_eq!(event::SERIAL_ISSUES_MARKED_LATE, "serial_issue.marked_late");
         assert_eq!(event::FINE_RULE_UPDATED, "fine_rule.updated");
-        assert_eq!(event::LOAN_FINE_THRESHOLD_OVERRIDDEN, "loan.fine_threshold_overridden");
-        assert_eq!(event::LOAN_SUBSCRIPTION_EXPIRED_OVERRIDDEN, "loan.subscription_expired_overridden");
+        assert_eq!(
+            event::LOAN_FINE_THRESHOLD_OVERRIDDEN,
+            "loan.fine_threshold_overridden"
+        );
+        assert_eq!(
+            event::LOAN_SUBSCRIPTION_EXPIRED_OVERRIDDEN,
+            "loan.subscription_expired_overridden"
+        );
         assert_eq!(event::LOAN_RENEWAL_FORCED, "loan.renewal_forced");
-        assert_eq!(event::LOAN_HELD_FOR_OTHER_OVERRIDDEN, "loan.held_for_other_overridden");
+        assert_eq!(
+            event::LOAN_HELD_FOR_OTHER_OVERRIDDEN,
+            "loan.held_for_other_overridden"
+        );
         assert_eq!(event::FINE_ACCRUED, "fine.accrued");
-        assert_eq!(event::SYSTEM_FINES_ACCRUAL_BATCH_COMPLETED, "system.fines_accrual_batch_completed");
-        assert_eq!(event::SYSTEM_PRIVACY_AUTO_ERASURE, "system.privacy_auto_erasure");
-        assert_eq!(event::DEPOSIT_BATCH_RECLASSIFIED, "deposit_batch_reclassified");
+        assert_eq!(
+            event::SYSTEM_FINES_ACCRUAL_BATCH_COMPLETED,
+            "system.fines_accrual_batch_completed"
+        );
+        assert_eq!(
+            event::SYSTEM_PRIVACY_AUTO_ERASURE,
+            "system.privacy_auto_erasure"
+        );
+        assert_eq!(
+            event::DEPOSIT_BATCH_RECLASSIFIED,
+            "deposit_batch_reclassified"
+        );
     }
 }

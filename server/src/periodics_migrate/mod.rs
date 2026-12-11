@@ -122,13 +122,18 @@ pub async fn run(args: &[String]) -> Result<(), MigrateFailure> {
     let parsed = parse_args(args)?;
     if let Some(path) = &parsed.config_path {
         if !Path::new(path).is_file() {
-            return Err(MigrateFailure::invalid(format!("config file not found: {path}")));
+            return Err(MigrateFailure::invalid(format!(
+                "config file not found: {path}"
+            )));
         }
     }
 
     dotenvy::dotenv().ok();
-    let config = AppConfig::load(parsed.config_path.as_deref()).map_err(|err| MigrateFailure::invalid(format!("failed to load configuration: {err}")))?;
-    let pool = connect_database(&config.database).await.map_err(|err| MigrateFailure::failed(err.to_string()))?;
+    let config = AppConfig::load(parsed.config_path.as_deref())
+        .map_err(|err| MigrateFailure::invalid(format!("failed to load configuration: {err}")))?;
+    let pool = connect_database(&config.database)
+        .await
+        .map_err(|err| MigrateFailure::failed(err.to_string()))?;
 
     match parsed.subcommand {
         Subcommand::GenerateCorrections => {
@@ -139,19 +144,30 @@ pub async fn run(args: &[String]) -> Result<(), MigrateFailure> {
         Subcommand::Analyze => {
             let corrections = parsed.corrections.clone().unwrap_or_default();
             let plan = load_plan(&pool, &corrections).await?;
-            let report = AnalyzeReport { dry_run: true, plan };
+            let report = AnalyzeReport {
+                dry_run: true,
+                plan,
+            };
             emit_report(&report, parsed.format, parsed.out.as_deref())?;
         }
         Subcommand::Apply { dry_run } => {
-            let corrections = parsed.corrections.as_ref().ok_or_else(|| MigrateFailure::invalid("apply requires --corrections <path>"))?;
+            let corrections = parsed
+                .corrections
+                .as_ref()
+                .ok_or_else(|| MigrateFailure::invalid("apply requires --corrections <path>"))?;
             let plan = load_plan(&pool, corrections).await?;
             let apply_summary = if dry_run {
                 None
             } else {
                 Some(
-                    apply_plan(&pool, &plan, parsed.include_review, &issue_override_index(&corrections.issue_overrides))
-                        .await
-                        .map_err(MigrateFailure::failed)?,
+                    apply_plan(
+                        &pool,
+                        &plan,
+                        parsed.include_review,
+                        &issue_override_index(&corrections.issue_overrides),
+                    )
+                    .await
+                    .map_err(MigrateFailure::failed)?,
                 )
             };
             let report = ApplyReport {
@@ -186,16 +202,20 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs, MigrateFailure> {
     let mut include_review = false;
     let mut apply_flag = false;
 
-    let subcommand = args
-        .first()
-        .ok_or_else(|| MigrateFailure::invalid("missing subcommand: generate-corrections, apply, verify, or analyze"))?;
+    let subcommand = args.first().ok_or_else(|| {
+        MigrateFailure::invalid(
+            "missing subcommand: generate-corrections, apply, verify, or analyze",
+        )
+    })?;
     let sub = match subcommand.as_str() {
         "generate-corrections" => Subcommand::GenerateCorrections,
         "analyze" => Subcommand::Analyze,
         "apply" => Subcommand::Apply { dry_run: true },
         "verify" => Subcommand::Verify,
         other => {
-            return Err(MigrateFailure::invalid(format!("unknown subcommand '{other}'")));
+            return Err(MigrateFailure::invalid(format!(
+                "unknown subcommand '{other}'"
+            )));
         }
     };
 
@@ -212,7 +232,9 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs, MigrateFailure> {
                     "json" => ReportFormat::Json,
                     "text" => ReportFormat::Text,
                     other => {
-                        return Err(MigrateFailure::invalid(format!("unsupported format '{other}'")));
+                        return Err(MigrateFailure::invalid(format!(
+                            "unsupported format '{other}'"
+                        )));
                     }
                 };
             }
@@ -240,7 +262,9 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs, MigrateFailure> {
     };
 
     let subcommand = match sub {
-        Subcommand::Apply { .. } => Subcommand::Apply { dry_run: !apply_flag },
+        Subcommand::Apply { .. } => Subcommand::Apply {
+            dry_run: !apply_flag,
+        },
         other => other,
     };
 
@@ -255,14 +279,28 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs, MigrateFailure> {
 }
 
 fn next_arg(args: &[String], index: usize, flag: &str) -> Result<String, MigrateFailure> {
-    args.get(index).cloned().ok_or_else(|| MigrateFailure::invalid(format!("{flag} requires a value")))
+    args.get(index)
+        .cloned()
+        .ok_or_else(|| MigrateFailure::invalid(format!("{flag} requires a value")))
 }
 
 async fn connect_database(db: &DatabaseConfig) -> Result<PgPool, sqlx::Error> {
-    PgPoolOptions::new().max_connections(db.max_connections).min_connections(db.min_connections).connect(&db.url).await
+    PgPoolOptions::new()
+        .max_connections(db.max_connections)
+        .min_connections(db.min_connections)
+        .connect(&db.url)
+        .await
 }
 
-async fn fetch_sources(pool: &PgPool) -> Result<(Vec<PeriodicBiblioRow>, std::collections::HashMap<i64, Vec<ItemRow>>), MigrateFailure> {
+async fn fetch_sources(
+    pool: &PgPool,
+) -> Result<
+    (
+        Vec<PeriodicBiblioRow>,
+        std::collections::HashMap<i64, Vec<ItemRow>>,
+    ),
+    MigrateFailure,
+> {
     let biblios: Vec<PeriodicBiblioRow> = sqlx::query_as(
         "SELECT id, title, publication_date FROM biblios \
          WHERE media_type = 'periodic' AND archived_at IS NULL \
@@ -289,22 +327,33 @@ async fn fetch_sources(pool: &PgPool) -> Result<(Vec<PeriodicBiblioRow>, std::co
     .await
     .map_err(|err| MigrateFailure::failed(err.to_string()))?;
 
-    let mut items_by_biblio: std::collections::HashMap<i64, Vec<ItemRow>> = std::collections::HashMap::new();
+    let mut items_by_biblio: std::collections::HashMap<i64, Vec<ItemRow>> =
+        std::collections::HashMap::new();
     for row in items {
-        items_by_biblio.entry(row.biblio_id).or_default().push(ItemRow {
-            id: row.id,
-            site_id: row.site_id,
-            created_at: row.created_at,
-        });
+        items_by_biblio
+            .entry(row.biblio_id)
+            .or_default()
+            .push(ItemRow {
+                id: row.id,
+                site_id: row.site_id,
+                created_at: row.created_at,
+            });
     }
     Ok((biblios, items_by_biblio))
 }
 
-async fn load_plan(pool: &PgPool, corrections: &MigrationCorrectionsFile) -> Result<MigrationPlan, MigrateFailure> {
+async fn load_plan(
+    pool: &PgPool,
+    corrections: &MigrationCorrectionsFile,
+) -> Result<MigrationPlan, MigrateFailure> {
     let (biblios, items_by_biblio) = fetch_sources(pool).await?;
     let overrides = corrections.to_overrides();
 
-    let migrated: i64 = sqlx::query_scalar("SELECT COUNT(*)::bigint FROM periodic_migration_sources").fetch_one(pool).await.unwrap_or_default();
+    let migrated: i64 =
+        sqlx::query_scalar("SELECT COUNT(*)::bigint FROM periodic_migration_sources")
+            .fetch_one(pool)
+            .await
+            .unwrap_or_default();
 
     let mut plan = build_plan(biblios, items_by_biblio, &overrides);
     plan.skipped_already_migrated = migrated;
@@ -313,18 +362,29 @@ async fn load_plan(pool: &PgPool, corrections: &MigrationCorrectionsFile) -> Res
 }
 
 fn issue_override_index(overrides: &[IssueOverride]) -> HashMap<i64, IssueOverride> {
-    overrides.iter().map(|override_| (override_.biblio_id, override_.clone())).collect()
+    overrides
+        .iter()
+        .map(|override_| (override_.biblio_id, override_.clone()))
+        .collect()
 }
 
-fn emit_report<T: Serialize>(report: &T, format: ReportFormat, out_path: Option<&str>) -> Result<(), MigrateFailure> {
+fn emit_report<T: Serialize>(
+    report: &T,
+    format: ReportFormat,
+    out_path: Option<&str>,
+) -> Result<(), MigrateFailure> {
     let body = match format {
-        ReportFormat::Json => serde_json::to_string_pretty(report).map_err(|err| MigrateFailure::failed(err.to_string()))?,
-        ReportFormat::Text => serde_json::to_string_pretty(report).map_err(|err| MigrateFailure::failed(err.to_string()))?,
+        ReportFormat::Json => serde_json::to_string_pretty(report)
+            .map_err(|err| MigrateFailure::failed(err.to_string()))?,
+        ReportFormat::Text => serde_json::to_string_pretty(report)
+            .map_err(|err| MigrateFailure::failed(err.to_string()))?,
     };
     if let Some(path) = out_path {
         fs::write(path, &body).map_err(|err| MigrateFailure::failed(err.to_string()))?;
     }
     println!("{body}");
-    std::io::stdout().flush().map_err(|err| MigrateFailure::failed(err.to_string()))?;
+    std::io::stdout()
+        .flush()
+        .map_err(|err| MigrateFailure::failed(err.to_string()))?;
     Ok(())
 }

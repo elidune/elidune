@@ -127,7 +127,10 @@ impl CirculationStatus {
     /// a return of that open loan still clears it.
     #[must_use]
     pub fn blocks_return_scan(self) -> bool {
-        matches!(self, Self::Lost | Self::Damaged | Self::Missing | Self::ToSearch)
+        matches!(
+            self,
+            Self::Lost | Self::Damaged | Self::Missing | Self::ToSearch
+        )
     }
 
     /// Next item status, or a desk-facing refusal.
@@ -170,14 +173,21 @@ impl CirculationAction {
     pub fn closes_loan(self, disposition: Option<DamageDisposition>) -> bool {
         match self {
             Self::MarkLost | Self::ResolveFound | Self::ResolveNotFound => true,
-            Self::MarkMissing | Self::ClearMissing | Self::ClaimReturned | Self::AcceptFound | Self::AcceptFoundDamaged => false,
+            Self::MarkMissing
+            | Self::ClearMissing
+            | Self::ClaimReturned
+            | Self::AcceptFound
+            | Self::AcceptFoundDamaged => false,
             Self::MarkDamaged => matches!(disposition, Some(DamageDisposition::Return) | None),
         }
     }
 
     #[must_use]
     pub fn notify_holds(self) -> bool {
-        matches!(self, Self::ResolveFound | Self::AcceptFound | Self::ClearMissing)
+        matches!(
+            self,
+            Self::ResolveFound | Self::AcceptFound | Self::ClearMissing
+        )
     }
 
     /// Billing is a lost/damaged *transition effect* only.
@@ -209,14 +219,35 @@ mod tests {
 
     #[test]
     fn from_db_maps_known_and_legacy_values() {
-        assert_eq!(CirculationStatus::from_db(None), CirculationStatus::Available);
-        assert_eq!(CirculationStatus::from_db(Some(0)), CirculationStatus::Available);
+        assert_eq!(
+            CirculationStatus::from_db(None),
+            CirculationStatus::Available
+        );
+        assert_eq!(
+            CirculationStatus::from_db(Some(0)),
+            CirculationStatus::Available
+        );
         assert_eq!(CirculationStatus::from_db(Some(1)), CirculationStatus::Lost);
-        assert_eq!(CirculationStatus::from_db(Some(2)), CirculationStatus::Damaged);
-        assert_eq!(CirculationStatus::from_db(Some(3)), CirculationStatus::ClaimedReturned);
-        assert_eq!(CirculationStatus::from_db(Some(4)), CirculationStatus::ToSearch);
-        assert_eq!(CirculationStatus::from_db(Some(5)), CirculationStatus::Missing);
-        assert_eq!(CirculationStatus::from_db(Some(99)), CirculationStatus::Available);
+        assert_eq!(
+            CirculationStatus::from_db(Some(2)),
+            CirculationStatus::Damaged
+        );
+        assert_eq!(
+            CirculationStatus::from_db(Some(3)),
+            CirculationStatus::ClaimedReturned
+        );
+        assert_eq!(
+            CirculationStatus::from_db(Some(4)),
+            CirculationStatus::ToSearch
+        );
+        assert_eq!(
+            CirculationStatus::from_db(Some(5)),
+            CirculationStatus::Missing
+        );
+        assert_eq!(
+            CirculationStatus::from_db(Some(99)),
+            CirculationStatus::Available
+        );
     }
 
     #[test]
@@ -231,7 +262,9 @@ mod tests {
 
     #[test]
     fn lost_closes_loan_and_blocks_borrow() {
-        let next = CirculationStatus::Available.transition(CirculationAction::MarkLost).expect("lost");
+        let next = CirculationStatus::Available
+            .transition(CirculationAction::MarkLost)
+            .expect("lost");
         assert_eq!(next, CirculationStatus::Lost);
         assert!(next.blocks_circulation());
         assert!(!next.borrowable_after());
@@ -241,7 +274,9 @@ mod tests {
 
     #[test]
     fn damaged_return_closes_loan_keep_does_not() {
-        let next = CirculationStatus::Available.transition(CirculationAction::MarkDamaged).expect("damaged");
+        let next = CirculationStatus::Available
+            .transition(CirculationAction::MarkDamaged)
+            .expect("damaged");
         assert_eq!(next, CirculationStatus::Damaged);
         assert!(!next.borrowable_after());
         assert!(CirculationAction::MarkDamaged.closes_loan(Some(DamageDisposition::Return)));
@@ -251,7 +286,9 @@ mod tests {
 
     #[test]
     fn claimed_returned_keeps_loan_open() {
-        let next = CirculationStatus::Available.transition(CirculationAction::ClaimReturned).expect("claimed");
+        let next = CirculationStatus::Available
+            .transition(CirculationAction::ClaimReturned)
+            .expect("claimed");
         assert_eq!(next, CirculationStatus::ClaimedReturned);
         assert!(!next.borrowable_after());
         assert!(!CirculationAction::ClaimReturned.closes_loan(None));
@@ -262,8 +299,18 @@ mod tests {
     fn claimed_returned_does_not_silently_clear() {
         let status = CirculationStatus::ClaimedReturned;
         assert!(status.transition(CirculationAction::ClaimReturned).is_err());
-        assert_eq!(status.transition(CirculationAction::ResolveFound).expect("found"), CirculationStatus::Available);
-        assert_eq!(status.transition(CirculationAction::ResolveNotFound).expect("not found"), CirculationStatus::Lost);
+        assert_eq!(
+            status
+                .transition(CirculationAction::ResolveFound)
+                .expect("found"),
+            CirculationStatus::Available
+        );
+        assert_eq!(
+            status
+                .transition(CirculationAction::ResolveNotFound)
+                .expect("not found"),
+            CirculationStatus::Lost
+        );
         assert!(CirculationAction::ResolveFound.closes_loan(None));
         assert!(CirculationAction::ResolveFound.notify_holds());
         assert!(CirculationAction::ResolveNotFound.closes_loan(None));
@@ -272,16 +319,31 @@ mod tests {
 
     #[test]
     fn cannot_resolve_available_or_damage_lost_item() {
-        assert!(CirculationStatus::Available.transition(CirculationAction::ResolveFound).is_err());
-        assert!(CirculationStatus::Lost.transition(CirculationAction::MarkDamaged).is_err());
-        assert!(CirculationStatus::Lost.transition(CirculationAction::ClaimReturned).is_err());
-        assert!(CirculationStatus::Damaged.transition(CirculationAction::ClaimReturned).is_err());
-        assert!(CirculationStatus::ClaimedReturned.transition(CirculationAction::MarkDamaged).is_err());
+        assert!(CirculationStatus::Available
+            .transition(CirculationAction::ResolveFound)
+            .is_err());
+        assert!(CirculationStatus::Lost
+            .transition(CirculationAction::MarkDamaged)
+            .is_err());
+        assert!(CirculationStatus::Lost
+            .transition(CirculationAction::ClaimReturned)
+            .is_err());
+        assert!(CirculationStatus::Damaged
+            .transition(CirculationAction::ClaimReturned)
+            .is_err());
+        assert!(CirculationStatus::ClaimedReturned
+            .transition(CirculationAction::MarkDamaged)
+            .is_err());
     }
 
     #[test]
     fn claimed_returned_may_escalate_to_lost() {
-        assert_eq!(CirculationStatus::ClaimedReturned.transition(CirculationAction::MarkLost).expect("escalate"), CirculationStatus::Lost);
+        assert_eq!(
+            CirculationStatus::ClaimedReturned
+                .transition(CirculationAction::MarkLost)
+                .expect("escalate"),
+            CirculationStatus::Lost
+        );
     }
 
     #[test]
@@ -296,34 +358,79 @@ mod tests {
 
     #[test]
     fn mark_missing_from_available_or_to_search_without_loan_or_billing() {
-        assert_eq!(CirculationStatus::Available.transition(CirculationAction::MarkMissing).expect("available"), CirculationStatus::Missing);
-        assert_eq!(CirculationStatus::ToSearch.transition(CirculationAction::MarkMissing).expect("toSearch"), CirculationStatus::Missing);
+        assert_eq!(
+            CirculationStatus::Available
+                .transition(CirculationAction::MarkMissing)
+                .expect("available"),
+            CirculationStatus::Missing
+        );
+        assert_eq!(
+            CirculationStatus::ToSearch
+                .transition(CirculationAction::MarkMissing)
+                .expect("toSearch"),
+            CirculationStatus::Missing
+        );
         assert!(!CirculationStatus::Missing.borrowable_after());
         assert!(!CirculationAction::MarkMissing.closes_loan(None));
         assert!(!CirculationAction::MarkMissing.notify_holds());
-        assert!(CirculationStatus::Missing.transition(CirculationAction::MarkMissing).is_err());
-        assert!(CirculationStatus::Lost.transition(CirculationAction::MarkMissing).is_err());
-        assert_eq!(CirculationStatus::Missing.transition(CirculationAction::MarkLost).expect("escalate"), CirculationStatus::Lost);
+        assert!(CirculationStatus::Missing
+            .transition(CirculationAction::MarkMissing)
+            .is_err());
+        assert!(CirculationStatus::Lost
+            .transition(CirculationAction::MarkMissing)
+            .is_err());
+        assert_eq!(
+            CirculationStatus::Missing
+                .transition(CirculationAction::MarkLost)
+                .expect("escalate"),
+            CirculationStatus::Lost
+        );
     }
 
     #[test]
     fn clear_missing_returns_to_shelf_and_notifies_holds() {
-        assert_eq!(CirculationStatus::Missing.transition(CirculationAction::ClearMissing).expect("missing"), CirculationStatus::Available);
-        assert_eq!(CirculationStatus::ToSearch.transition(CirculationAction::ClearMissing).expect("toSearch"), CirculationStatus::Available);
+        assert_eq!(
+            CirculationStatus::Missing
+                .transition(CirculationAction::ClearMissing)
+                .expect("missing"),
+            CirculationStatus::Available
+        );
+        assert_eq!(
+            CirculationStatus::ToSearch
+                .transition(CirculationAction::ClearMissing)
+                .expect("toSearch"),
+            CirculationStatus::Available
+        );
         assert!(!CirculationAction::ClearMissing.closes_loan(None));
         assert!(CirculationAction::ClearMissing.notify_holds());
         assert!(!CirculationAction::ClearMissing.allows_billing());
-        assert!(CirculationStatus::Lost.transition(CirculationAction::ClearMissing).is_err());
-        assert!(CirculationStatus::Available.transition(CirculationAction::ClearMissing).is_err());
+        assert!(CirculationStatus::Lost
+            .transition(CirculationAction::ClearMissing)
+            .is_err());
+        assert!(CirculationStatus::Available
+            .transition(CirculationAction::ClearMissing)
+            .is_err());
     }
 
     #[test]
     fn lost_found_returns_to_shelf_or_damaged_without_billing() {
-        assert_eq!(CirculationStatus::Lost.transition(CirculationAction::AcceptFound).expect("circulate"), CirculationStatus::Available);
+        assert_eq!(
+            CirculationStatus::Lost
+                .transition(CirculationAction::AcceptFound)
+                .expect("circulate"),
+            CirculationStatus::Available
+        );
         assert!(CirculationStatus::Available.borrowable_after());
-        assert_eq!(CirculationStatus::Lost.transition(CirculationAction::AcceptFoundDamaged).expect("damaged"), CirculationStatus::Damaged);
+        assert_eq!(
+            CirculationStatus::Lost
+                .transition(CirculationAction::AcceptFoundDamaged)
+                .expect("damaged"),
+            CirculationStatus::Damaged
+        );
         assert!(!CirculationStatus::Damaged.borrowable_after());
-        assert!(CirculationStatus::Available.transition(CirculationAction::AcceptFound).is_err());
+        assert!(CirculationStatus::Available
+            .transition(CirculationAction::AcceptFound)
+            .is_err());
         assert!(!CirculationAction::AcceptFound.closes_loan(None));
         assert!(CirculationAction::AcceptFound.notify_holds());
         assert!(!CirculationAction::AcceptFoundDamaged.notify_holds());
