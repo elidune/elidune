@@ -35,6 +35,7 @@ import {
   transitListTitle,
 } from '@/utils/transitDisplay';
 import type { ItemTransit, TransitStatus } from '@/types';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 type TransitFilter = 'active' | TransitStatus | 'all';
 
@@ -189,7 +190,8 @@ export default function TransitsPage() {
             </Button>
           </div>
         )}
-        <div className="p-4 sm:p-6 border-b border-gray-200 dark:border-gray-800 flex-shrink-0">
+        {/* Repeats the page title on phones. */}
+        <div className="p-4 sm:p-6 border-b border-gray-200 dark:border-gray-800 flex-shrink-0 max-lg:hidden">
           <CardHeader title={t('transits.queueTitle')} subtitle={t('transits.subtitle')} />
         </div>
         <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex flex-wrap gap-4 flex-shrink-0">
@@ -232,7 +234,7 @@ export default function TransitsPage() {
                     {emptyMessage}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                  <div className={MOBILE_RECORD_LIST_CLASS}>
                     {rows.map((r) => {
                       const reader = transitListPatron(r);
                       return (

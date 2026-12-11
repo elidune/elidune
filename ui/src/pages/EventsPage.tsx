@@ -24,6 +24,7 @@ import api from '@/services/api';
 import type { Event } from '@/types';
 import { usePublicTypesQuery } from '@/hooks/usePublicTypesQuery';
 import { eventAudienceDisplayLabel } from '@/utils/eventPublicType';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 const EVENTS_PER_PAGE = 20;
 
@@ -294,7 +295,7 @@ export default function EventsPage() {
                   {showPast ? t('events.noPastEvents') : t('events.noCurrentEvents')}
                 </div>
               ) : (
-                <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                <div className={MOBILE_RECORD_LIST_CLASS}>
                   {events.map((event) => {
                     const state = announcementState[event.id];
                     return (

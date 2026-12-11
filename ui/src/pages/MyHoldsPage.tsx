@@ -24,6 +24,7 @@ import { getApiErrorMessage } from '@/utils/apiError';
 import { formControlClass, formLabelClass, formChoiceLabelClass } from '@/utils/formControl';
 import type { MyHold } from '@/types';
 import { canPatronSelfServiceHolds } from '@/types';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 const PAGE_SIZE_DEFAULT = 20;
 
@@ -260,7 +261,7 @@ export default function MyHoldsPage() {
                     {emptyMessage}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                  <div className={MOBILE_RECORD_LIST_CLASS}>
                     {(listData?.items ?? []).map((r) => (
                       <div
                         key={r.id}

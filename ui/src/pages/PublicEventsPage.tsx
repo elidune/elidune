@@ -36,6 +36,19 @@ export default function PublicEventsPage() {
             </Button>
           ) : undefined
         }
+        mobileActions={
+          canManage
+            ? [
+                {
+                  key: 'new',
+                  label: t('events.newEvent'),
+                  icon: Plus,
+                  onClick: () => setShowCreateModal(true),
+                  variant: 'primary',
+                },
+              ]
+            : undefined
+        }
       />
 
       <Card

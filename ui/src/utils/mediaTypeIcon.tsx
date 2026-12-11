@@ -6,8 +6,9 @@ export type LoanMediaTypeBadgeSize = 'table' | 'catalog' | 'comfortable';
 
 const BADGE_SIZES: Record<LoanMediaTypeBadgeSize, { wrap: string; icon: string }> = {
   table: { wrap: 'h-10 w-10 rounded-lg', icon: 'h-5 w-5' },
-  catalog: { wrap: 'h-12 w-12 rounded-lg', icon: 'h-5 w-5' },
-  comfortable: { wrap: 'h-16 w-16 rounded-xl', icon: 'h-8 w-8' },
+  // Phones get one step smaller badges so list rows stay short; desktop sizes unchanged.
+  catalog: { wrap: 'h-12 w-12 max-sm:h-10 max-sm:w-10 rounded-lg', icon: 'h-5 w-5' },
+  comfortable: { wrap: 'h-16 w-16 max-sm:h-11 max-sm:w-11 rounded-xl', icon: 'h-8 w-8 max-sm:h-6 max-sm:w-6' },
 };
 
 const DEPOSIT_OVERLAY_SIZES: Record<

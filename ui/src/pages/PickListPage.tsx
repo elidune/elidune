@@ -33,6 +33,7 @@ import { refreshHoldDeskQueries } from '@/hooks/holds/useRefreshHoldDeskQueries'
 import type { HoldPickListRow } from '@/types';
 import type { PickCheckInBind } from '@/utils/pickCheckInFlow';
 import { useToast } from '@/contexts/ToastContext';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 function browserStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
   try {
@@ -201,6 +202,9 @@ export default function PickListPage() {
             {t('pickList.print')}
           </Button>
         }
+        mobileActions={[
+          { key: 'print', label: t('pickList.print'), icon: Printer, onClick: () => window.print() },
+        ]}
       />
 
       <h1 className="hidden print:block text-xl font-bold">{t('pickList.pageTitle')}</h1>
@@ -225,8 +229,8 @@ export default function PickListPage() {
       </div>
 
       <Card padding="none" className="overflow-hidden">
-        <div className="p-4 sm:p-6 border-b border-gray-200 dark:border-gray-800 space-y-4 print:border-0 print:p-0">
-          <div className="print:hidden">
+        <div className="p-4 max-sm:px-3 max-sm:py-3 sm:p-6 border-b border-gray-200 dark:border-gray-800 space-y-4 print:border-0 print:p-0">
+          <div className="print:hidden max-lg:hidden">
             <CardHeader title={t('pickList.pageTitle')} />
           </div>
           <div className="w-full max-w-xs print:hidden">
@@ -293,16 +297,16 @@ export default function PickListPage() {
                       {t('pickList.empty')}
                     </div>
                   ) : (
-                    <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                    <div className={MOBILE_RECORD_LIST_CLASS}>
                       {rows.map((row) => (
                         <div
                           key={row.holdId}
-                          className="border-b border-gray-100 dark:border-gray-800 last:border-b-0 p-4 space-y-2"
+                          className="border-b border-gray-100 dark:border-gray-800 last:border-b-0 p-4 space-y-2 max-sm:px-3 max-sm:py-2.5"
                         >
                           <p className="font-medium text-gray-900 dark:text-white">
                             {row.title?.trim() || t('pickList.noTitle')}
                           </p>
-                          <dl className="grid grid-cols-1 gap-1 text-sm text-gray-600 dark:text-gray-300">
+                          <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-gray-600 dark:text-gray-300">
                             <div>
                               <dt className="text-xs text-gray-500 dark:text-gray-400">{t('pickList.columnBarcode')}</dt>
                               <dd className="font-mono">{row.barcode || '—'}</dd>

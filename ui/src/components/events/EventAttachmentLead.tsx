@@ -53,7 +53,7 @@ export default function EventAttachmentLead({
         <div
           className={
             card
-              ? 'h-28 w-28 sm:h-32 sm:w-32 flex-shrink-0 rounded-xl border border-transparent bg-gray-100 dark:bg-gray-800 animate-pulse'
+              ? 'h-28 w-28 max-sm:h-16 max-sm:w-16 sm:h-32 sm:w-32 flex-shrink-0 rounded-xl border border-transparent bg-gray-100 dark:bg-gray-800 animate-pulse'
               : listRow
                 ? 'flex flex-1 min-h-0 h-full w-full flex-shrink-0 bg-gray-100 dark:bg-gray-800 animate-pulse border-r border-transparent'
                 : 'w-8 h-11 rounded flex-shrink-0 bg-gray-100 dark:bg-gray-800 animate-pulse border border-transparent'
@@ -64,7 +64,7 @@ export default function EventAttachmentLead({
     if (b64 && mime && isImageMime(mime)) {
       if (card) {
         return (
-          <div className="h-28 w-28 sm:h-32 sm:w-32 flex-shrink-0 overflow-hidden rounded-xl border border-gray-200/90 dark:border-gray-700 shadow-sm">
+          <div className="h-28 w-28 max-sm:h-16 max-sm:w-16 sm:h-32 sm:w-32 flex-shrink-0 overflow-hidden rounded-xl border border-gray-200/90 dark:border-gray-700 shadow-sm">
             <EventFlyerImageBlock
               variant="cardPoster"
               dataBase64={b64}
@@ -112,14 +112,14 @@ export default function EventAttachmentLead({
         title={event.attachmentFileName}
         className={
           card
-            ? `h-28 w-28 sm:h-32 sm:w-32 flex-shrink-0 rounded-xl border flex items-center justify-center transition-colors ${placeholderBorder}`
+            ? `h-28 w-28 max-sm:h-16 max-sm:w-16 sm:h-32 sm:w-32 flex-shrink-0 rounded-xl border flex items-center justify-center transition-colors ${placeholderBorder}`
             : listRow
               ? `flex flex-1 min-h-0 h-full w-full items-center justify-center border-r transition-colors ${placeholderBorder}`
               : `w-8 h-11 rounded flex-shrink-0 flex items-center justify-center border transition-colors ${placeholderBorder}`
         }
       >
         <FileText
-          className={`${card ? 'h-7 w-7' : listRow ? 'h-5 w-5' : 'h-4 w-4'} ${
+          className={`${card ? 'h-7 w-7 max-sm:h-5 max-sm:w-5' : listRow ? 'h-5 w-5' : 'h-4 w-4'} ${
             isSelected ? 'text-amber-600 dark:text-amber-400' : 'text-amber-700 dark:text-amber-500'
           }`}
         />
@@ -131,14 +131,14 @@ export default function EventAttachmentLead({
     <div
       className={
         card
-          ? `h-28 w-28 sm:h-32 sm:w-32 flex-shrink-0 rounded-xl border flex items-center justify-center transition-colors ${placeholderBorder}`
+          ? `h-28 w-28 max-sm:h-16 max-sm:w-16 sm:h-32 sm:w-32 flex-shrink-0 rounded-xl border flex items-center justify-center transition-colors ${placeholderBorder}`
           : listRow
             ? `flex flex-1 min-h-0 h-full w-full items-center justify-center border-r transition-colors ${placeholderBorder}`
             : `w-8 h-11 rounded flex-shrink-0 flex items-center justify-center border transition-colors ${placeholderBorder}`
       }
     >
       <Calendar
-        className={`${card ? 'h-7 w-7' : listRow ? 'h-5 w-5' : 'h-4 w-4'} ${
+        className={`${card ? 'h-7 w-7 max-sm:h-5 max-sm:w-5' : listRow ? 'h-5 w-5' : 'h-4 w-4'} ${
           isSelected ? 'text-amber-600 dark:text-amber-400' : 'text-amber-700 dark:text-amber-500'
         }`}
       />

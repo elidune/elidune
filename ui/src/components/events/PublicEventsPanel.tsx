@@ -104,7 +104,8 @@ function PublicEventCard({
           }}
           className="w-full cursor-pointer rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-50 dark:focus-visible:ring-offset-gray-950"
         >
-          <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-stretch sm:gap-5 sm:p-5">
+          {/* Phones: small thumbnail beside the text instead of a large tile above it. */}
+          <div className="flex flex-col gap-4 p-4 max-sm:flex-row max-sm:items-start max-sm:gap-3 max-sm:p-3 sm:flex-row sm:items-stretch sm:gap-5 sm:p-5">
             <div className="flex shrink-0 justify-center sm:justify-start">
               <EventAttachmentLead
                 event={event}
@@ -216,7 +217,7 @@ export default function PublicEventsPanel({
                 key={i}
                 className="flex animate-pulse gap-4 rounded-2xl border border-gray-200/90 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900/50 sm:p-5"
               >
-                <div className="h-28 w-28 flex-shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 sm:h-32 sm:w-32" />
+                <div className="h-28 w-28 max-sm:h-16 max-sm:w-16 flex-shrink-0 rounded-xl bg-gray-100 dark:bg-gray-800 sm:h-32 sm:w-32" />
                 <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
                   <div className="h-5 rounded-md bg-gray-100 dark:bg-gray-800 sm:w-4/5" />
                   <div className="h-3 rounded-md bg-gray-100 dark:bg-gray-800 sm:w-full" />

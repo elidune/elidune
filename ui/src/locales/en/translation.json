@@ -65,7 +65,8 @@
       "retryLiveCamera": "Retry live camera"
     },
     "filters": "Filters",
-    "activeFiltersCount": "{{count}} active"
+    "activeFiltersCount": "{{count}} active",
+    "moreActions": "More actions"
   },
   "nav": {
     "home": "Home",
@@ -753,7 +754,8 @@
     "shipSuccess": "Copy marked in transit.",
     "receiveSuccess": "Copy received. The hold is ready for pickup.",
     "cancelTransitSuccess": "Transfer cancelled.",
-    "transitActionError": "Could not update the transfer."
+    "transitActionError": "Could not update the transfer.",
+    "newHoldShort": "New hold"
   },
   "transits": {
     "pageTitle": "Inter-site transits",

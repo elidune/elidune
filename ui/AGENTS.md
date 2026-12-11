@@ -76,9 +76,9 @@ These rules apply to **new pages and refactors**. Prefer aligning existing scree
 ### Page chrome (`PageHeading`)
 
 - Every staff/patron **top-level page** uses `PageHeading` in the page body (not in the sticky mobile app bar).
-- **Subtitle is required** — one line explaining what the page is for.
+- **Subtitle is required** — one line explaining what the page is for (hidden below `lg`).
 - **Icon**: pass a lucide icon; default tile is `rounded-xl`, `w-14`, stretches to the title + subtitle block height, glyph `h-8 w-8`, `bg-amber-100 dark:bg-amber-900/40` and amber colors (overridable via `iconTileClassName` / `iconClassName`).
-- **Actions** (create, help, export…): `actions` prop; layout is column on narrow viewports, row on `sm+` to the right of the title block.
+- **Actions** (create, help, export…): `actions` prop; row on `sm+` to the right of the title block. Below `lg`, prefer `mobileActions` (see Mobile).
 - **Mobile app header** (`Layout`): menu + **logo only** (link to `/home`). Do **not** duplicate the page title in the sticky header; the title lives in `PageHeading` below.
 
 ### Tabs & section navigation (`SectionTabBar`)
@@ -128,6 +128,8 @@ Desktop (`lg+`) must stay pixel-identical when you touch mobile behaviour: scope
 - **Shell** (`Layout`): one scroll container (`#app-page-scroll`) between the sticky header and the **bottom tab bar** (`MobileTabBar`). Home + three role-aware shortcuts picked from the sidebar items (`utils/mobileTabItems.ts`, priority `MOBILE_TAB_PRIORITY`) + “Plus” (opens the drawer). Do not add a second bottom bar or fixed footer on pages.
 - **Type & targets**: root font is 16px below `lg` (14px only at exactly 1024px). Form fields render at 16px (no iOS focus zoom) via `index.css`; `formControlClass` is 44px tall, `Button` sizes get `max-lg:min-h-*`. Keep icon-only controls ≥ 40px.
 - **Filters**: secondary filter blocks go inside `MobileFilterDisclosure` (collapsed “Filtres” toggle with active count from `countActiveFilters`). Pass the original container classes so desktop markup is unchanged; inside a grid use `lg:contents`. The search field and primary actions stay visible.
+- **Density first**: phones show content, not chrome. `PageHeading` is compact below `lg` (no icon tile, no subtitle, `text-xl` title). Pass `mobileActions` (`PageAction[]`): the `primary` action stays in the title row (icon + `shortLabel`/label), others go into the “⋯” `MobileActionSheet` (bottom sheet, icon + label). A lone secondary action stays visible. Never icon-only for domain actions (pick list, transits, MARC import…).
+- **Lists**: mobile rows sit in `MOBILE_RECORD_LIST_CLASS` (flush with the list card, no inner frame). Rows are one tap target: title (≤ 2 lines), one meta line, one status line; no destructive icon per row (edit/delete live on the record page). Card titles that repeat the page title are `max-lg:hidden`; search toolbars use `<Card flatOnMobile>`.
 - **Cards & forms**: nested `Card`s flatten on phones automatically. `FORM_FIELD_WIDTH` text fields and `FORM_FIELD_AUTO_GRID*` go full width / single column on phones.
 - **Safe areas**: the viewport uses `viewport-fit=cover`; use `env(safe-area-inset-*)` for anything pinned to a screen edge.
 - **Performance**: pages are lazy route chunks (`App.tsx`), heavy libs load on demand (ZXing in `BarcodeCameraScannerModal`, non-French locales in `locales/index.ts`). Don’t import pages or heavy libs eagerly from shared components.

@@ -65,7 +65,8 @@
       "retryLiveCamera": "Reintentar cámara en directo"
     },
     "filters": "Filtros",
-    "activeFiltersCount": "{{count}} activo(s)"
+    "activeFiltersCount": "{{count}} activo(s)",
+    "moreActions": "Más acciones"
   },
   "nav": {
     "home": "Inicio",
@@ -753,7 +754,8 @@
     "shipSuccess": "Ejemplar marcado en tránsito.",
     "receiveSuccess": "Ejemplar recepcionado. La reserva está lista para recogida.",
     "cancelTransitSuccess": "Transferencia cancelada.",
-    "transitActionError": "No se pudo actualizar la transferencia."
+    "transitActionError": "No se pudo actualizar la transferencia.",
+    "newHoldShort": "Reservar"
   },
   "transits": {
     "pageTitle": "Tránsitos entre sedes",

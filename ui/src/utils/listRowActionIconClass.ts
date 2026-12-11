@@ -16,3 +16,10 @@ export const LIST_ROW_SUBSCRIPTION_EXPIRED =
 
 export const LIST_ROW_DEFAULT =
   'hover:bg-gray-50 focus-visible:bg-gray-50 dark:hover:bg-gray-800/50 dark:focus-visible:bg-gray-800/50';
+
+/**
+ * Container of the stacked mobile rows inside a list `Card` (`ResponsiveRecordList` mobile slot).
+ * Flush with the card — no inner border or side margins — so rows use the full width.
+ */
+export const MOBILE_RECORD_LIST_CLASS = 'overflow-hidden bg-white dark:bg-gray-900';
+export const MOBILE_RECORD_LIST_DIVIDED_CLASS = `${MOBILE_RECORD_LIST_CLASS} divide-y divide-gray-100 dark:divide-gray-800`;

@@ -21,7 +21,7 @@ import { invalidateCirculationCaches } from '@/hooks/loans/invalidateCirculation
 import { invalidateUsersListQueries, userDetailQueryKey } from '@/hooks/users/queryKeys';
 import { usePublicTypesQuery } from '@/hooks/usePublicTypesQuery';
 import { useAccountTypesQuery } from '@/hooks/useAccountTypesQuery';
-import { Card, Button, Badge, Modal, Input, Table, ConfirmDialog, MessageModal, ScrollableListRegion, BarcodeScanField, SectionTabBar, ResponsiveRecordList } from '@/components/common';
+import { Card, Button, Badge, Modal, Input, Table, ConfirmDialog, MessageModal, ScrollableListRegion, BarcodeScanField, SectionTabBar, ResponsiveRecordList, MobileActionSheet } from '@/components/common';
 import ActiveLoanCard from '@/components/loans/ActiveLoanCard';
 import api from '@/services/api';
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError';
@@ -89,6 +89,7 @@ import { formControlClass, formLabelClass } from '@/utils/formControl';
 import { deferFromEffect } from '@/utils/deferFromEffect';
 import LoanDocumentRow from '@/components/loans/LoanDocumentRow';
 import { identifierLabelKey } from '@/utils/isbnCheck';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 const LoansAreaChart = lazy(() => import('@/components/stats/LoansAreaChart'));
 
@@ -983,8 +984,8 @@ export default function UserDetailPage() {
   return (
     <div className="flex flex-col min-h-0 gap-4 lg:h-[calc(100dvh-5.5rem)]">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div className="flex items-start gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 max-lg:gap-3">
+        <div className="flex items-start gap-4 max-lg:items-center max-lg:gap-2">
           <Button
             type="button"
             variant="ghost"
@@ -1023,7 +1024,50 @@ export default function UserDetailPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto sm:justify-end">
+        {/* Phones: borrow + export stay visible, the rest goes to the "⋯" sheet. */}
+        <div className="flex items-center gap-2 lg:hidden">
+          <Button size="sm" onClick={() => setShowBorrowModal(true)} leftIcon={<BookMarked className="h-4 w-4" />}>
+            {t('loans.borrow')}
+          </Button>
+          {canReadLoans(currentUser, api.getToken()) && <LoansMarcExportButton userId={user.id} />}
+          <div className="ml-auto">
+            <MobileActionSheet
+              actions={[
+                ...(user.expiryAt != null && isSubscriptionExpired(user.expiryAt)
+                  ? [
+                      {
+                        key: 'renew',
+                        label: t('users.renewSubscription'),
+                        icon: RefreshCw,
+                        onClick: () => setShowRenewSubscriptionModal(true),
+                      },
+                    ]
+                  : []),
+                ...(canUnlockSignIn
+                  ? [
+                      {
+                        key: 'unlock',
+                        label: t('users.unlockSignIn'),
+                        icon: LockOpen,
+                        onClick: () => {
+                          setUnlockSignInError(null);
+                          setShowUnlockSignIn(true);
+                        },
+                      },
+                    ]
+                  : []),
+                {
+                  key: 'delete',
+                  label: t('common.delete'),
+                  icon: Trash2,
+                  variant: 'danger' as const,
+                  onClick: () => setShowDeleteModal(true),
+                },
+              ]}
+            />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto sm:justify-end max-lg:hidden">
           <Button variant="secondary" onClick={() => setShowBorrowModal(true)} leftIcon={<BookMarked className="h-4 w-4" />}>
             {t('loans.borrow')}
           </Button>
@@ -1184,7 +1228,7 @@ export default function UserDetailPage() {
                           {t('loans.noLoans')}
                         </div>
                       ) : (
-                        <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                        <div className={MOBILE_RECORD_LIST_CLASS}>
                           {activeLoans.map((loan) => {
                             const claimed = isClaimedReturnedLoan(loan, claimedLoanIds);
                             const busy = loanAction?.loanId === loan.id ? loanAction.op : null;
@@ -1268,7 +1312,7 @@ export default function UserDetailPage() {
                           {t('loans.noLoans')}
                         </div>
                       ) : (
-                        <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                        <div className={MOBILE_RECORD_LIST_CLASS}>
                           {pastLoans.map((loan) => (
                             <div
                               key={loan.id}
@@ -1368,7 +1412,7 @@ export default function UserDetailPage() {
                           {t('holds.noHolds')}
                         </div>
                       ) : (
-                        <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                        <div className={MOBILE_RECORD_LIST_CLASS}>
                           {holds.map((h) => (
                             <div
                               key={h.id}

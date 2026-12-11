@@ -85,7 +85,7 @@ export default function MyLoansPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-lg:space-y-4">
       <PageHeading
         icon={BookMarked}
         title={t('loans.myLoans')}
@@ -106,7 +106,7 @@ export default function MyLoansPage() {
 
       <AccountRenewalBanner code={accountRefusal} />
 
-      <Card>
+      <Card flatOnMobile>
         <CardHeader
           title={t('loans.activeLoans')}
           subtitle={t('items.count', { count: loansTotal })}
@@ -119,7 +119,7 @@ export default function MyLoansPage() {
             <p>{t('loans.noLoans')}</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-3 max-sm:space-y-2">
             {loansSorted.map((loan) => (
               <LoanCard key={loan.id} loan={loan} onRenew={handleRenewLoan} isOverdue={loan.isOverdue} />
             ))}
@@ -183,7 +183,7 @@ function LoanCard({ loan, onRenew, isOverdue = false }: LoanCardProps) {
   );
   return (
     <div
-      className={`flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl border ${
+      className={`flex flex-col sm:flex-row sm:items-center gap-4 p-4 max-sm:gap-2 max-sm:p-3 rounded-xl border ${
         isOverdue
           ? 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/10'
           : 'border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50'
@@ -200,8 +200,8 @@ function LoanCard({ loan, onRenew, isOverdue = false }: LoanCardProps) {
           }
           details={
             <>
-              <p className="text-sm text-gray-500 dark:text-gray-400 font-mono">{loan.barcode || '-'}</p>
-              <div className="flex items-center gap-4 mt-2 text-sm">
+              <p className="text-sm text-gray-500 dark:text-gray-400 font-mono max-sm:hidden">{loan.barcode || '-'}</p>
+              <div className="flex items-center gap-4 mt-2 text-sm max-sm:mt-0.5 max-sm:text-xs">
                 <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
                   <Calendar className="h-4 w-4" />
                   <span>
@@ -214,7 +214,8 @@ function LoanCard({ loan, onRenew, isOverdue = false }: LoanCardProps) {
         />
       </div>
 
-      <div className="flex flex-col sm:items-end gap-2">
+      {/* Phones: due badge and renew button share one row. */}
+      <div className="flex flex-col sm:items-end gap-2 max-sm:flex-row max-sm:flex-wrap max-sm:items-center max-sm:justify-between">
         <div className="flex items-center gap-2">
           {isOverdue ? (
             <Badge variant="danger">{t('loans.overdueDays', { count: Math.abs(daysUntilDue) })}</Badge>

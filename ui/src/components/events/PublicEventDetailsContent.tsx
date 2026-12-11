@@ -61,12 +61,12 @@ export default function PublicEventDetailsContent({
   return (
     <div className={`relative flex min-w-0 flex-col ${isOverlay ? 'gap-4' : 'gap-2'}`}>
       <div
-        className={`flex items-start gap-3 ${hideTitle ? 'flex-wrap' : 'justify-between'}`}
+        className={`flex items-start gap-3 ${hideTitle ? 'flex-wrap' : 'justify-between max-sm:flex-col max-sm:gap-1.5'}`}
       >
         {!hideTitle && (
           <TitleTag
             className={`min-w-0 flex-1 pr-1 font-bold leading-snug tracking-tight text-gray-900 dark:text-white ${
-              isOverlay ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl'
+              isOverlay ? 'text-2xl sm:text-3xl' : 'text-lg max-sm:text-base sm:text-xl'
             }`}
           >
             {event.name}
@@ -74,7 +74,7 @@ export default function PublicEventDetailsContent({
         )}
         <div
           className={`flex flex-wrap items-start gap-2 ${
-            hideTitle ? '' : 'max-w-[min(100%,14rem)] shrink-0 justify-end sm:max-w-[55%]'
+            hideTitle ? '' : 'max-w-[min(100%,14rem)] shrink-0 justify-end sm:max-w-[55%] max-sm:order-first max-sm:max-w-full max-sm:justify-start'
           }`}
         >
           <span

@@ -60,7 +60,7 @@ export default function HoldPickCheckInPanel({
   const ready = lastNotice?.kind === 'ready';
   const shell =
     variant === 'prominent'
-      ? 'rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 sm:p-5 dark:border-emerald-900/40 dark:bg-emerald-950/20'
+      ? 'rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-4 max-sm:p-3 sm:p-5 dark:border-emerald-900/40 dark:bg-emerald-950/20'
       : 'space-y-3';
 
   return (
@@ -70,7 +70,10 @@ export default function HoldPickCheckInPanel({
           <Check className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
           {t('holds.checkInSectionTitle')}
         </h3>
-        <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+        {/* Generic how-to hidden on phones (the field placeholder says it); the bound hint stays. */}
+        <p
+          className={`text-sm text-gray-600 dark:text-gray-400 leading-relaxed ${bind ? '' : 'max-lg:hidden'}`}
+        >
           {bind
             ? t('holds.checkInBoundHint', {
                 title: bind.title?.trim() || t('pickList.noTitle'),

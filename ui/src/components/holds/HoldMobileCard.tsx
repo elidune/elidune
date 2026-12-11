@@ -40,7 +40,7 @@ export default function HoldMobileCard({
   const showCancel = hold.status === 'pending' || hold.status === 'ready';
 
   return (
-    <div className="p-4 border-b border-gray-100 dark:border-gray-800 last:border-b-0 space-y-2">
+    <div className="px-3 py-2.5 border-b border-gray-100 dark:border-gray-800 last:border-b-0 space-y-1">
       <div className="flex items-start justify-between gap-2">
         {showUser ? (
           <HoldPatronLabel
@@ -60,38 +60,39 @@ export default function HoldMobileCard({
           <HoldDocumentCell hold={hold} />
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-300">
-        <div>
-          <span className="text-gray-500 block">{t('holds.position')}</span>
-          {t('holds.queuePosition', { position: hold.position })}
-        </div>
-        <div>
-          <span className="text-gray-500 block">{t('holds.createdAt')}</span>
-          {new Date(hold.createdAt).toLocaleString(i18n.language)}
-        </div>
-        <div className="col-span-2">
+      {/* One meta line: queue position · created · expiry (only when set). */}
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-gray-600 dark:text-gray-300">
+        <span>{t('holds.queuePosition', { position: hold.position })}</span>
+        <span aria-hidden className="text-gray-300 dark:text-gray-600">·</span>
+        <span>
+          <span className="text-gray-500">{t('holds.createdAt')}</span>{' '}
+          {new Date(hold.createdAt).toLocaleDateString(i18n.language)}
+        </span>
+      </div>
+      {hold.expiresAt ? (
+        <div className="text-xs text-gray-600 dark:text-gray-300">
           <HoldExpiresCell hold={hold} emphasizePickup={emphasizePickup} showLabel />
         </div>
-        {(hold.pickupSiteId || transit) && (
-          <div className="col-span-2">
-            <span className="text-gray-500 block">{t('holds.columnPickup')}</span>
-            <HoldPickupCell hold={hold} sites={pickupSources} transit={transit} />
-          </div>
-        )}
-      </div>
+      ) : null}
+      {(hold.pickupSiteId || transit) && (
+        <div className="text-xs text-gray-600 dark:text-gray-300">
+          <span className="text-gray-500">{t('holds.columnPickup')} : </span>
+          <HoldPickupCell hold={hold} sites={pickupSources} transit={transit} />
+        </div>
+      )}
       {(extraActions || showCancel) && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           {extraActions}
           {showCancel && (
-        <Button
-          size="sm"
-          variant="secondary"
-          leftIcon={<Ban className="h-4 w-4" />}
-          isLoading={cancelPending}
-          onClick={onCancel}
-        >
-            {t('holds.cancelHold')}
-          </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              leftIcon={<Ban className="h-4 w-4" />}
+              isLoading={cancelPending}
+              onClick={onCancel}
+            >
+              {t('holds.cancelHold')}
+            </Button>
           )}
         </div>
       )}

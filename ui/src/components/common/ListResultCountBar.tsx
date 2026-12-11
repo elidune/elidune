@@ -10,7 +10,7 @@ export default function ListResultCountBar({ children, className = '' }: ListRes
   return (
     <div
       className={[
-        'flex shrink-0 justify-end border-b border-gray-200 px-4 py-2 text-right text-sm text-gray-600 dark:border-gray-800 dark:text-gray-300',
+        'flex shrink-0 justify-end border-b border-gray-200 px-4 py-2 max-lg:px-3 max-lg:py-1.5 max-lg:text-xs text-right text-sm text-gray-600 dark:border-gray-800 dark:text-gray-300',
         className,
       ]
         .filter(Boolean)

@@ -392,7 +392,7 @@ function LayoutShell({ children }: LayoutProps) {
       {/* Main content */}
       <div className="flex h-svh min-h-0 flex-col lg:pl-64 print:h-auto print:pl-0">
         {/* Mobile header */}
-        <header className="print:hidden sticky top-0 z-30 flex items-center h-16 px-4 max-lg:h-[calc(4rem+env(safe-area-inset-top))] max-lg:pt-[env(safe-area-inset-top)] max-lg:pl-[max(1rem,env(safe-area-inset-left))] bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 lg:hidden">
+        <header className="print:hidden sticky top-0 z-30 flex items-center h-16 px-4 max-lg:h-[calc(3.5rem+env(safe-area-inset-top))] max-lg:pt-[env(safe-area-inset-top)] max-lg:pl-[max(1rem,env(safe-area-inset-left))] bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 lg:hidden">
           <button
             type="button"
             onClick={() => setSidebarOpen(true)}

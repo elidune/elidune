@@ -43,6 +43,7 @@ import HoldStatusBadge from '@/components/holds/HoldStatusBadge';
 import { HoldNoteFields, HoldNotes } from '@/components/holds/HoldNotes';
 import { indexTransitsByHoldId } from '@/utils/transitDisplay';
 import { isItemWithdrawn, isTitleWithdrawn } from '@/utils/weeding';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 function statusBadge(_t: (k: string) => string, status: Hold['status']) {
   return <HoldStatusBadge status={status} />;
@@ -426,7 +427,7 @@ export default function HoldsPage() {
   const emptyMessage = statusFilter === 'all' ? t('holds.noActiveHolds') : t('holds.noMatchingHolds');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-lg:space-y-4">
       <PageHeading
         icon={Bookmark}
         title={t('holds.pageTitle')}
@@ -452,6 +453,18 @@ export default function HoldsPage() {
             </Button>
           </div>
         }
+        mobileActions={[
+          {
+            key: 'new',
+            label: t('holds.newHoldButton'),
+            shortLabel: t('holds.newHoldShort'),
+            icon: Plus,
+            onClick: () => setShowCreateModal(true),
+            variant: 'primary',
+          },
+          { key: 'pick-list', label: t('holds.openPickList'), icon: PackageSearch, to: '/pick-list' },
+          { key: 'transits', label: t('transits.openQueue'), icon: Truck, to: '/transits' },
+        ]}
       />
 
       <Card padding="none" className="flex flex-col min-h-0">
@@ -466,12 +479,13 @@ export default function HoldsPage() {
             </Button>
           </div>
         )}
-        <div className="p-4 sm:p-6 border-b border-gray-200 dark:border-gray-800 flex-shrink-0">
+        {/* Card title repeats the page title on phones. */}
+        <div className="p-4 sm:p-6 border-b border-gray-200 dark:border-gray-800 flex-shrink-0 max-lg:hidden">
           <CardHeader title={t('holds.activeHoldsTitle')} />
         </div>
         <div
           id="hold-pick-check-in"
-          className="px-4 sm:px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex-shrink-0"
+          className="px-4 sm:px-6 py-4 max-sm:px-3 max-sm:py-3 border-b border-gray-200 dark:border-gray-800 flex-shrink-0"
         >
           <HoldPickCheckInPanel
             bind={checkInBind}
@@ -489,7 +503,7 @@ export default function HoldsPage() {
             </p>
           ) : null}
         </div>
-        <div className="px-4 sm:px-6 py-3 border-b border-gray-200 dark:border-gray-800 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 flex-shrink-0">
+        <div className="px-4 sm:px-6 py-3 max-sm:px-3 max-sm:py-2 border-b border-gray-200 dark:border-gray-800 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 flex-shrink-0">
           <div className="flex items-center gap-2 min-w-0 max-sm:flex-1">
             <label className={formLabelClass({ marginBottom: false })} htmlFor="staff-holds-filter">
               {t('holds.status')}
@@ -561,7 +575,7 @@ export default function HoldsPage() {
                     {emptyMessage}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                  <div className={MOBILE_RECORD_LIST_CLASS}>
                     {pageHolds.map((r) => (
                       <HoldMobileCard
                         key={r.id}

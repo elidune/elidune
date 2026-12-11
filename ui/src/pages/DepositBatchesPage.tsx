@@ -20,6 +20,7 @@ import { formatCatalogDate } from '@/utils/deposits';
 import DepositGlobalReturnScan from '@/components/deposits/DepositGlobalReturnScan';
 import { DEPOSIT_BATCHES_QUERY_ROOT } from '@/hooks/catalog/queryKeys';
 import { formControlClass, formLabelClass } from '@/utils/formControl';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 const STATUSES: Array<DepositBatchStatus | ''> = ['', 'active', 'returning', 'closed'];
 
@@ -204,7 +205,7 @@ export function DepositBatchesPanel() {
                 {t('deposits.batches.empty')}
               </div>
             ) : (
-              <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+              <div className={MOBILE_RECORD_LIST_CLASS}>
                 {batches.map((batch) => (
                   <button
                     key={batch.id}

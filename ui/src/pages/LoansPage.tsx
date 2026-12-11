@@ -115,6 +115,7 @@ import { deskNameSearchVisible, deskPatronIdentity, patronFromCardScan, presentC
 import { readerIdentifierText, type BorrowerRef } from '@/utils/readerIdentifier';
 import { checkoutRecap, deskBorrower } from '@/utils/loanListAccess';
 import { identifierLabelKey } from '@/utils/isbnCheck';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 type TabType = 'borrow' | 'return' | 'overdue' | 'claims';
 
@@ -1616,7 +1617,7 @@ export default function LoansPage() {
                             {t('loans.noLoans')}
                           </div>
                         ) : (
-                          <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                          <div className={MOBILE_RECORD_LIST_CLASS}>
                             {loansSortedByStart.map((loan) => (
                               <ActiveLoanCard
                                 key={loan.id}

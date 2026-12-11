@@ -18,7 +18,12 @@ import { PUBLIC_TYPE_OPTIONS } from '@/utils/codeLabels';
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError';
 import { isCatalogDeletionRefusal } from '@/utils/withdrawals';
 import { getListScrollRoot } from '@/utils/listScrollRoot';
-import { LIST_ROW_ICON_BTN, LIST_ROW_ICON_BTN_DANGER } from '@/utils/listRowActionIconClass';
+import {
+  LIST_ROW_ICON_BTN,
+  LIST_ROW_ICON_BTN_DANGER,
+  MOBILE_RECORD_LIST_DIVIDED_CLASS,
+  MOBILE_RECORD_LIST_CLASS,
+} from '@/utils/listRowActionIconClass';
 import { formatIsbnDisplay } from '@/utils/isbnDisplay';
 import { LoanMediaTypeBadge } from '@/utils/mediaTypeIcon';
 import { formControlClass, formLabelClass } from '@/utils/formControl';
@@ -510,6 +515,22 @@ export default function BibliosPage() {
           icon={LibraryBig}
           title={t('catalog.pageTitle')}
           subtitle={t('catalog.pageSubtitle')}
+          mobileActions={
+            activeTab === 'catalog' && canManage
+              ? [
+                  { key: 'new', label: t('items.add'), icon: Plus, to: '/biblios/new', variant: 'primary' },
+                  {
+                    key: 'batch-delete',
+                    label: t('items.batchDeleteScan.openButton'),
+                    icon: ScanLine,
+                    onClick: () => setShowBatchDeleteSpecimens(true),
+                  },
+                  ...(importIsoEnabled
+                    ? [{ key: 'import', label: t('nav.importIso'), icon: Upload, onClick: () => setActiveTab('import') }]
+                    : []),
+                ]
+              : undefined
+          }
         />
         {canManage && activeTab !== 'import' ? (
           <SectionTabBar
@@ -592,8 +613,8 @@ export default function BibliosPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex shrink-0 flex-col sm:flex-row sm:items-center sm:justify-end gap-4">
+      {/* Header — on mobile these actions live in the PageHeading title row. */}
+      <div className="flex shrink-0 flex-col sm:flex-row sm:items-center sm:justify-end gap-4 max-lg:hidden">
         {canManageItems(user, api.getToken()) && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -621,7 +642,7 @@ export default function BibliosPage() {
 
       {/* Search and filters — hidden while a serie/collection filter is active */}
       {!(activeFilterSerieId || activeFilterCollectionId) && (
-      <Card className="shrink-0">
+      <Card className="shrink-0" flatOnMobile>
         <div className="flex flex-row items-stretch gap-2 min-w-0 sm:items-end">
           <div className="min-w-0 flex-1">
             <SearchInput
@@ -794,7 +815,7 @@ export default function BibliosPage() {
                       {t('items.noItems')}
                     </div>
                   ) : (
-                    <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                    <div className={MOBILE_RECORD_LIST_CLASS}>
                       {visibleItems.map((item) => (
                         <BiblioCatalogItemCard
                           key={item.id}
@@ -803,26 +824,6 @@ export default function BibliosPage() {
                           notSpecified={t('items.notSpecified')}
                           statusBadge={getCatalogRowStatusBadge(item)}
                           onOpen={() => handleRowClick(item)}
-                          canManage={canManage}
-                          editLabel={t('common.edit')}
-                          deleteLabel={t('common.delete')}
-                          actionsAriaLabel={t('common.actions')}
-                          onEdit={
-                            canManage
-                              ? () =>
-                                  navigate(`/biblios/${item.id}/edit`, {
-                                    state: { savedSearch: getSavedSearch() },
-                                  })
-                              : undefined
-                          }
-                          onDelete={
-                            canManage
-                              ? () => {
-                                  setCatalogDeleteBorrowedError(false);
-                                  setCatalogBiblioToDelete(item);
-                                }
-                              : undefined
-                          }
                         />
                       ))}
                     </div>
@@ -1098,7 +1099,7 @@ function CollectionsTab({ canManage, onSelect }: CollectionsTabProps) {
                     {t('catalog.noCollections')}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2 divide-y divide-gray-100 dark:divide-gray-800">
+                  <div className={MOBILE_RECORD_LIST_DIVIDED_CLASS}>
                     {(data?.items ?? []).map((c, idx) => (
                       <div
                         key={c.id ?? `collection-${idx}`}
@@ -1467,7 +1468,7 @@ function SeriesTab({ canManage, onSelect }: SeriesTabProps) {
                     {t('catalog.noSeries')}
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2 divide-y divide-gray-100 dark:divide-gray-800">
+                  <div className={MOBILE_RECORD_LIST_DIVIDED_CLASS}>
                     {(data?.items ?? []).map((s, idx) => (
                       <div
                         key={s.id ?? `serie-${idx}`}

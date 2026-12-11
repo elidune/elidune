@@ -32,7 +32,7 @@ export default function MobileTabBar({ items, onOpenMenu, menuOpen }: MobileTabB
       aria-label={t('nav.mobileTabBar')}
       className="print:hidden lg:hidden shrink-0 border-t border-gray-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85 dark:border-gray-800 dark:bg-gray-900/95 dark:supports-[backdrop-filter]:bg-gray-900/85 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
     >
-      <ul className="flex h-16 items-stretch">
+      <ul className="flex h-14 items-stretch">
         {all.map(({ name, href, icon: Icon }) => (
           <li key={href} className="flex min-w-0 flex-1">
             <NavLink
@@ -46,7 +46,7 @@ export default function MobileTabBar({ items, onOpenMenu, menuOpen }: MobileTabB
                     aria-hidden
                     className={`absolute inset-x-4 top-0 h-0.5 rounded-full ${isActive ? 'bg-amber-500' : 'bg-transparent'}`}
                   />
-                  <Icon className="h-6 w-6 shrink-0" aria-hidden />
+                  <Icon className="h-[1.375rem] w-[1.375rem] shrink-0" aria-hidden />
                   <span className="max-w-full truncate">{name}</span>
                 </>
               )}
@@ -61,7 +61,7 @@ export default function MobileTabBar({ items, onOpenMenu, menuOpen }: MobileTabB
             aria-expanded={menuOpen}
             className={tabClass(false)}
           >
-            <Menu className="h-6 w-6 shrink-0" aria-hidden />
+            <Menu className="h-[1.375rem] w-[1.375rem] shrink-0" aria-hidden />
             <span className="max-w-full truncate">{t('nav.more')}</span>
           </button>
         </li>

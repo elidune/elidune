@@ -1,37 +1,32 @@
-import { BookMarked, ChevronRight, RefreshCw, Trash2 } from 'lucide-react';
+import { BookMarked, ChevronRight, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { AccountTypeDefinition, PublicType, UserShort } from '@/types';
 import { isSubscriptionExpired } from '@/utils/userSubscription';
 import {
-  LIST_ROW_ICON_BTN_DANGER,
   LIST_ROW_RENEW_BTN,
   LIST_ROW_SUBSCRIPTION_EXPIRED,
 } from '@/utils/listRowActionIconClass';
 import UserListAvatar from './UserListAvatar';
-import UserListProfileBadges from './UserListProfileBadges';
+import { localizedPublicTypeById } from '@/utils/publicTypeDisplay';
 
 interface UserListCardProps {
   user: UserShort;
   publicTypes: PublicType[];
   accountTypes: AccountTypeDefinition[];
   onOpen: () => void;
-  onDelete: () => void;
   onRenew: () => void;
-  deleteLabel: string;
   renewLabel: string;
-  actionsAriaLabel: string;
 }
+
+/** Mobile reader row — deleting a reader is done from the reader page, not from the list. */
 
 export default function UserListCard({
   user,
   publicTypes,
   accountTypes,
   onOpen,
-  onDelete,
   onRenew,
-  deleteLabel,
   renewLabel,
-  actionsAriaLabel,
 }: UserListCardProps) {
   const { t } = useTranslation();
   const loanCount = user.nbLoans ?? 0;
@@ -44,6 +39,7 @@ export default function UserListCard({
     ? 'text-red-600 dark:text-red-400'
     : 'text-gray-600 dark:text-gray-300';
   const showRenewSubscription = isSubscriptionExpired(user.expiryAt);
+  const publicLabel = localizedPublicTypeById(t, publicTypes, user.publicType);
 
   return (
     <div
@@ -55,21 +51,22 @@ export default function UserListCard({
       <button
         type="button"
         onClick={onOpen}
-        className="flex-1 min-w-0 text-left flex items-center gap-3 py-2 pl-3 pr-2"
+        className="flex-1 min-w-0 text-left flex items-center gap-3 py-2 pl-3 pr-2 active:bg-gray-50 dark:active:bg-gray-800/50"
       >
         <UserListAvatar
-          size="lg"
+          size="md"
           firstname={user.firstname}
           lastname={user.lastname}
           accountType={user.accountType}
           accountTypes={accountTypes}
         />
-        <div className="flex-1 min-w-0 space-y-0.5">
+        <div className="flex-1 min-w-0">
           <p className="font-medium text-gray-900 dark:text-white truncate">
             {user.firstname} {user.lastname}
           </p>
-          <UserListProfileBadges user={user} publicTypes={publicTypes} />
+          {/* Profile and loan count on one line to keep rows short. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 dark:text-gray-300">
+            {publicLabel ? <span className="text-gray-600 dark:text-gray-400">{publicLabel}</span> : null}
             <span
               className="inline-flex items-center gap-1"
               title={
@@ -100,24 +97,6 @@ export default function UserListCard({
           </button>
         </div>
       ) : null}
-      <div
-        className="flex items-center gap-1.5 px-2 border-l border-gray-100 dark:border-gray-800 shrink-0"
-        role="group"
-        aria-label={actionsAriaLabel}
-      >
-        <button
-          type="button"
-          className={LIST_ROW_ICON_BTN_DANGER}
-          title={deleteLabel}
-          aria-label={deleteLabel}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete();
-          }}
-        >
-          <Trash2 className="h-4 w-4" aria-hidden />
-        </button>
-      </div>
     </div>
   );
 }

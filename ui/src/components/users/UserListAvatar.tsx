@@ -24,7 +24,8 @@ const SIZE = {
     overlayIcon: 'h-3 w-3',
   },
   xl: {
-    circle: 'h-16 w-16 text-xl font-bold',
+    // Phones: record header avatar shrinks so name + actions fit the first screen.
+    circle: 'h-16 w-16 max-sm:h-12 max-sm:w-12 text-xl max-sm:text-base font-bold',
     overlay: 'h-6 w-6 -bottom-0.5 -right-0.5',
     overlayIcon: 'h-3.5 w-3.5',
   },

@@ -26,6 +26,7 @@ import { formatIsbnDisplay } from '@/utils/isbnDisplay';
 import { formControlClass, formLabelClass } from '@/utils/formControl';
 import type { AxiosError } from 'axios';
 import { identifierLabelKey } from '@/utils/isbnCheck';
+import { MOBILE_RECORD_LIST_DIVIDED_CLASS } from '@/utils/listRowActionIconClass';
 
 function getDuplicateConfirmationRequired(error: unknown): DuplicateConfirmationRequired | null {
   const ax = error as AxiosError<unknown>;
@@ -505,7 +506,7 @@ export default function Z3950SearchPage() {
                       {t('z3950.noResults')}
                     </div>
                   ) : (
-                    <div className="rounded-lg border border-gray-200 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                    <div className={MOBILE_RECORD_LIST_DIVIDED_CLASS}>
                       {results.map((item) => (
                         <div key={item.id || `${item.isbn ?? ''}-${item.title ?? ''}`} className="p-4 space-y-3">
                           <div className="flex gap-3">

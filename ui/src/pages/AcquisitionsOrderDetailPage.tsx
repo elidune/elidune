@@ -50,6 +50,7 @@ import { formControlClass, formLabelClass, formTextareaClass } from '@/utils/for
 import { getApiErrorMessage } from '@/utils/apiError';
 import { navigateBack } from '@/utils/navigateBack';
 import { isReadyToCirculate } from '@/utils/circulationReadiness';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 export default function AcquisitionsOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -465,7 +466,7 @@ export default function AcquisitionsOrderDetailPage() {
                 {t('acquisitions.lines.empty')}
               </div>
             ) : (
-              <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+              <div className={MOBILE_RECORD_LIST_CLASS}>
                 {lines.map((line) => (
                   <div
                     key={line.id}

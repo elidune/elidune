@@ -65,7 +65,8 @@
       "retryLiveCamera": "Live-Kamera erneut versuchen"
     },
     "filters": "Filter",
-    "activeFiltersCount": "{{count}} aktiv"
+    "activeFiltersCount": "{{count}} aktiv",
+    "moreActions": "Weitere Aktionen"
   },
   "nav": {
     "home": "Startseite",
@@ -753,7 +754,8 @@
     "shipSuccess": "Exemplar als unterwegs markiert.",
     "receiveSuccess": "Exemplar empfangen. Die Vorbestellung ist abholbereit.",
     "cancelTransitSuccess": "Transfer storniert.",
-    "transitActionError": "Der Transfer konnte nicht aktualisiert werden."
+    "transitActionError": "Der Transfer konnte nicht aktualisiert werden.",
+    "newHoldShort": "Vormerken"
   },
   "transits": {
     "pageTitle": "Standortübergreifende Transporte",

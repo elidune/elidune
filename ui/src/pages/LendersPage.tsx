@@ -17,6 +17,7 @@ import {
   replacementRateInputValue,
 } from '@/utils/deposits';
 import { formChoiceControlClass } from '@/utils/formControl';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 
 const LENDERS_KEY = ['lenders'] as const;
 
@@ -197,7 +198,7 @@ export function LendersPanel() {
                 {t('deposits.lenders.empty')}
               </div>
             ) : (
-              <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+              <div className={MOBILE_RECORD_LIST_CLASS}>
                 {lenders.map((lender) => (
                   <div
                     key={lender.id}

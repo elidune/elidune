@@ -30,6 +30,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { localizedAccountTypeLabel } from '@/utils/accountTypeDisplay';
 import { localizedPublicTypeLabel } from '@/utils/publicTypeDisplay';
 import { formControlClass, formLabelClass } from '@/utils/formControl';
+import { MOBILE_RECORD_LIST_CLASS } from '@/utils/listRowActionIconClass';
 const USERS_PER_PAGE = 20;
 
 const CIRCULATION_FILTERS = ['subscriptionExpired', 'overdueLoans', 'unpaidFines'] as const;
@@ -184,11 +185,15 @@ export default function UsersPage() {
               {t('users.newUser')}
             </Button>
           ) : undefined
+        }        mobileActions={
+          canCreateUser
+            ? [{ key: 'new', label: t('users.newUser'), icon: Plus, to: '/users/new', variant: 'primary' }]
+            : undefined
         }
       />
 
-      <Card className="shrink-0">
-        <div className="space-y-4">
+      <Card className="shrink-0" flatOnMobile>
+        <div className="space-y-4 max-sm:space-y-2">
           <SearchInput
             value={searchDraft}
             onChange={setSearchDraft}
@@ -198,7 +203,7 @@ export default function UsersPage() {
             submitLabel={t('common.search')}
           />
           <MobileFilterDisclosure
-            className="mt-4 rounded-lg border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-700 dark:bg-gray-800/40"
+            className="mt-4 max-sm:mt-0 rounded-lg border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-700 dark:bg-gray-800/40"
             activeCount={
               (listFilters.accountType ? 1 : 0) +
               (listFilters.publicType ? 1 : 0) +
@@ -314,7 +319,7 @@ export default function UsersPage() {
                       {t('users.noUsers')}
                     </div>
                   ) : (
-                    <div className="rounded-lg border border-gray-200 dark:border-gray-800 overflow-hidden bg-white dark:bg-gray-900 mx-2 sm:mx-4 mb-2">
+                    <div className={MOBILE_RECORD_LIST_CLASS}>
                       {users.map((user) => (
                         <UserListCard
                           key={user.id}
@@ -322,11 +327,8 @@ export default function UsersPage() {
                           publicTypes={publicTypes}
                           accountTypes={accountTypes}
                           onOpen={() => handleRowClick(user)}
-                          onDelete={() => openDeleteModal(user)}
                           onRenew={() => openRenewModal(user)}
-                          deleteLabel={t('common.delete')}
                           renewLabel={t('users.renewSubscriptionListAction')}
-                          actionsAriaLabel={t('common.actions')}
                         />
                       ))}
                     </div>

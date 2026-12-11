@@ -65,7 +65,8 @@
       "retryLiveCamera": "Réessayer la caméra en direct"
     },
     "filters": "Filtres",
-    "activeFiltersCount": "{{count}} actif(s)"
+    "activeFiltersCount": "{{count}} actif(s)",
+    "moreActions": "Plus d’actions"
   },
   "nav": {
     "home": "Accueil",
@@ -753,7 +754,8 @@
     "shipSuccess": "Exemplaire marqué en transit.",
     "receiveSuccess": "Exemplaire réceptionné. La réservation est prête au retrait.",
     "cancelTransitSuccess": "Transfert annulé.",
-    "transitActionError": "Impossible de mettre à jour le transfert."
+    "transitActionError": "Impossible de mettre à jour le transfert.",
+    "newHoldShort": "Réserver"
   },
   "transits": {
     "pageTitle": "Transits inter-sites",

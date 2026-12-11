@@ -26,6 +26,8 @@ export { default as ScrollableListRegion, APP_LIST_SCROLL_ROOT_CLASS } from './S
 export { default as ResponsiveRecordList } from './ResponsiveRecordList';
 export { default as MobileFilterDisclosure } from './MobileFilterDisclosure';
 export { default as MobileTabBar } from './MobileTabBar';
+export { default as MobileActionSheet } from './MobileActionSheet';
+export type { PageAction } from './MobileActionSheet';
 export { default as StatTileBody } from './StatTileBody';
 export { default as ListSkeleton } from './ListSkeleton';
 export { default as BackgroundTasksPanel, BackgroundTasksNavItem, BackgroundTasksDrawer } from './BackgroundTasksPanel';
