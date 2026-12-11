@@ -23,3 +23,10 @@ export const LIST_ROW_DEFAULT =
  */
 export const MOBILE_RECORD_LIST_CLASS = 'overflow-hidden bg-white dark:bg-gray-900';
 export const MOBILE_RECORD_LIST_DIVIDED_CLASS = `${MOBILE_RECORD_LIST_CLASS} divide-y divide-gray-100 dark:divide-gray-800`;
+
+/**
+ * Desktop: row actions stay out of the way until the row is hovered or focused
+ * (keyboard users reach them with Tab). Touch layouts always show them.
+ */
+export const LIST_ROW_HOVER_ACTIONS =
+  'lg:opacity-0 lg:transition-opacity lg:group-hover/row:opacity-100 lg:group-focus-within/row:opacity-100';

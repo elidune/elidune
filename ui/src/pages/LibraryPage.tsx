@@ -306,7 +306,7 @@ function GeneralTab() {
             </label>
             <button
               onClick={addPhone}
-              className="flex items-center gap-1 text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400 hover:underline"
             >
               <Plus className="h-3 w-3" />
               {t('library.general.addPhone')}

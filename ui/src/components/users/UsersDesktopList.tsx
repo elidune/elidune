@@ -1,23 +1,15 @@
-import { BookMarked, RefreshCw, Trash2 } from 'lucide-react';
+import { MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
+import { Badge, DropdownMenu, Table } from '@/components/common';
 import type { AccountTypeDefinition, PublicType, UserShort } from '@/types';
 import { isSubscriptionExpired } from '@/utils/userSubscription';
+import { localizedPublicTypeById } from '@/utils/publicTypeDisplay';
 import {
-  LIST_ROW_DEFAULT,
-  LIST_ROW_ICON_BTN_DANGER,
+  LIST_ROW_HOVER_ACTIONS,
+  LIST_ROW_ICON_BTN,
   LIST_ROW_RENEW_BTN,
-  LIST_ROW_SUBSCRIPTION_EXPIRED,
 } from '@/utils/listRowActionIconClass';
 import UserListAvatar from './UserListAvatar';
-import UserListProfileBadges from './UserListProfileBadges';
-
-const RIGHT_GRID =
-  'grid shrink-0 grid-cols-[minmax(0,max-content)_minmax(0,max-content)_5.75rem] items-center gap-x-8';
-
-function rowFromActionTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  return Boolean(target.closest('button, a, input, select, textarea, [data-row-action]'));
-}
 
 type UsersDesktopListProps = {
   users: UserShort[];
@@ -25,134 +17,135 @@ type UsersDesktopListProps = {
   publicTypes: PublicType[];
   emptyMessage: string;
   t: TFunction;
+  /** Locale for dates (`i18n.language`). */
+  language: string;
   onRowClick: (user: UserShort) => void;
   onDelete: (user: UserShort) => void;
   onRenew: (user: UserShort) => void;
 };
 
+/**
+ * Readers as a data table (md+): card, public, loans, overdue, subscription end and status
+ * at a glance. Row actions (« ⋯ » with delete) appear on hover / focus on desktop.
+ */
 export default function UsersDesktopList({
   users,
   accountTypes,
   publicTypes,
   emptyMessage,
   t,
+  language,
   onRowClick,
   onDelete,
   onRenew,
 }: UsersDesktopListProps) {
-  if (users.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-12 text-gray-500 dark:text-gray-400">
-        <p>{emptyMessage}</p>
-      </div>
-    );
-  }
+  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(language);
 
   return (
-    <div className="min-w-0 divide-y divide-gray-100 dark:divide-gray-800">
-        {users.map((user) => {
-          const showRenewSubscription = isSubscriptionExpired(user.expiryAt);
-          const loanCount = user.nbLoans ?? 0;
-          const lateLoanCount = user.nbLateLoans || 0;
-          const hasLateLoans = lateLoanCount > 0;
-          const loanToneClass = hasLateLoans
-            ? 'text-red-600 dark:text-red-400'
-            : 'text-gray-400 dark:text-gray-500';
-          const loanCountClass = hasLateLoans
-            ? 'text-red-600 dark:text-red-400'
-            : 'text-gray-900 dark:text-gray-100';
-          return (
-            <div
-              key={user.id}
-              role="button"
-              tabIndex={0}
-              onClick={(event) => {
-                if (rowFromActionTarget(event.target)) return;
-                onRowClick(user);
-              }}
-              onKeyDown={(event) => {
-                if (event.target !== event.currentTarget) return;
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  onRowClick(user);
-                }
-              }}
-              className={[
-                'flex cursor-pointer items-center gap-3 px-3 py-2 text-sm text-gray-900 transition-colors dark:text-gray-100',
-                showRenewSubscription ? LIST_ROW_SUBSCRIPTION_EXPIRED : LIST_ROW_DEFAULT,
-              ].join(' ')}
-            >
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <UserListAvatar
-                  firstname={user.firstname}
-                  lastname={user.lastname}
-                  accountType={user.accountType}
-                  accountTypes={accountTypes}
-                />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p
-                    className="truncate font-medium"
-                    title={`${user.firstname ?? ''} ${user.lastname ?? ''}`.trim()}
-                  >
-                    {user.firstname} {user.lastname}
-                  </p>
-                  <UserListProfileBadges user={user} publicTypes={publicTypes} />
-                </div>
-              </div>
-
-              <div className={RIGHT_GRID}>
-                <div
-                  className="flex items-center justify-end gap-1.5"
-                  data-row-action={showRenewSubscription ? true : undefined}
-                  onClick={showRenewSubscription ? (e) => e.stopPropagation() : undefined}
-                  onKeyDown={showRenewSubscription ? (e) => e.stopPropagation() : undefined}
-                >
-                  {showRenewSubscription ? (
-                    <button
-                      type="button"
-                      className={LIST_ROW_RENEW_BTN}
-                      onClick={() => onRenew(user)}
-                    >
-                      <RefreshCw className="h-4 w-4 shrink-0" aria-hidden />
-                      <span>{t('users.renewSubscriptionListAction')}</span>
-                    </button>
-                  ) : null}
-                </div>
-                <div className="flex justify-end">
-                  <div
-                    className="inline-flex items-center gap-2 whitespace-nowrap"
-                    title={
-                      hasLateLoans
-                        ? t('loans.overdueCount', { count: lateLoanCount })
-                        : undefined
-                    }
-                  >
-                    <BookMarked className={['h-4 w-4 shrink-0', loanToneClass].join(' ')} />
-                    <span className={loanCountClass}>{loanCount}</span>
-                  </div>
-                </div>
-                <div
-                  className="flex justify-end gap-1.5"
-                  data-row-action
-                  role="group"
-                  aria-label={t('common.actions')}
-                  onClick={(e) => e.stopPropagation()}
-                  onKeyDown={(e) => e.stopPropagation()}
-                >
-                  <button
-                    type="button"
-                    className={LIST_ROW_ICON_BTN_DANGER}
-                    title={t('common.delete')}
-                    aria-label={t('common.delete')}
-                    onClick={() => onDelete(user)}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                  </button>
-                </div>
+    <Table
+      data={users}
+      keyExtractor={(u) => u.id}
+      onRowClick={onRowClick}
+      emptyMessage={emptyMessage}
+      rowClassName={(u) => (isSubscriptionExpired(u.expiryAt) ? 'bg-red-50/60 dark:bg-red-950/20' : '')}
+      columns={[
+        {
+          key: 'name',
+          header: t('users.reader'),
+          render: (u) => (
+            <div className="flex min-w-0 items-center gap-3">
+              <UserListAvatar firstname={u.firstname} lastname={u.lastname} accountType={u.accountType} accountTypes={accountTypes} />
+              <div className="min-w-0">
+                <p className="truncate font-medium" title={`${u.firstname ?? ''} ${u.lastname ?? ''}`.trim()}>
+                  {u.firstname} {u.lastname}
+                </p>
+                {u.login ? <p className="truncate text-xs text-gray-500 dark:text-gray-400">{u.login}</p> : null}
               </div>
             </div>
-          );
-        })}
-    </div>
+          ),
+        },
+        {
+          key: 'barcode',
+          header: t('users.columnCard'),
+          className: 'whitespace-nowrap',
+          render: (u) => <span className="font-mono text-[0.8125rem]">{u.barcode || '—'}</span>,
+        },
+        {
+          key: 'public',
+          header: t('users.publicType'),
+          className: 'whitespace-nowrap',
+          render: (u) => localizedPublicTypeById(t, publicTypes, u.publicType) ?? '—',
+        },
+        {
+          key: 'loans',
+          header: t('users.loans'),
+          align: 'right',
+          className: 'tabular-nums',
+          render: (u) => u.nbLoans ?? 0,
+        },
+        {
+          key: 'late',
+          header: t('loans.overdue'),
+          align: 'right',
+          className: 'tabular-nums',
+          render: (u) =>
+            u.nbLateLoans ? (
+              <span className="font-semibold text-red-600 dark:text-red-400">{u.nbLateLoans}</span>
+            ) : (
+              <span className="text-gray-400">0</span>
+            ),
+        },
+        {
+          key: 'expiry',
+          header: t('users.subscriptionExpiry'),
+          className: 'whitespace-nowrap',
+          render: (u) =>
+            isSubscriptionExpired(u.expiryAt) ? (
+              <button type="button" className={LIST_ROW_RENEW_BTN} onClick={() => onRenew(u)}>
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                {t('users.renewSubscriptionListAction')}
+              </button>
+            ) : u.expiryAt ? (
+              <span className="text-gray-600 dark:text-gray-300">{formatDate(u.expiryAt)}</span>
+            ) : (
+              <span className="text-gray-500 dark:text-gray-400">{t('users.expiryUnlimited')}</span>
+            ),
+        },
+        {
+          key: 'status',
+          header: t('users.columnStatus'),
+          className: 'whitespace-nowrap',
+          render: (u) =>
+            u.status === 'blocked' ? (
+              <Badge variant="warning">{t('users.statusBlocked')}</Badge>
+            ) : u.nbLateLoans ? (
+              <Badge variant="danger">{t('users.statusOverdue')}</Badge>
+            ) : (
+              <Badge variant="success">{t('users.statusUpToDate')}</Badge>
+            ),
+        },
+        {
+          key: 'actions',
+          header: <span className="sr-only">{t('common.actions')}</span>,
+          align: 'right',
+          className: 'w-14',
+          render: (u) => (
+            <div data-row-action className={`flex justify-end ${LIST_ROW_HOVER_ACTIONS}`}>
+              <DropdownMenu
+                label={t('common.moreActions')}
+                trigger={<MoreHorizontal className="h-4 w-4" />}
+                triggerClassName={LIST_ROW_ICON_BTN}
+                items={[
+                  ...(isSubscriptionExpired(u.expiryAt)
+                    ? [{ key: 'renew', label: t('users.renewSubscription'), icon: RefreshCw, onClick: () => onRenew(u) }]
+                    : []),
+                  { key: 'delete', label: t('common.delete'), icon: Trash2, variant: 'danger' as const, onClick: () => onDelete(u) },
+                ]}
+              />
+            </div>
+          ),
+        },
+      ]}
+    />
   );
 }

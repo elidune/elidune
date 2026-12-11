@@ -192,17 +192,7 @@ export default function PickListPage() {
         icon={PackageSearch}
         title={t('pickList.pageTitle')}
         subtitle={t('pickList.subtitle')}
-        actions={
-          <Button
-            type="button"
-            variant="secondary"
-            leftIcon={<Printer className="h-4 w-4" />}
-            onClick={() => window.print()}
-          >
-            {t('pickList.print')}
-          </Button>
-        }
-        mobileActions={[
+        pageActions={[
           { key: 'print', label: t('pickList.print'), icon: Printer, onClick: () => window.print() },
         ]}
       />

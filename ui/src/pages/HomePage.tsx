@@ -13,6 +13,9 @@ import { effectiveStaffAccess, isFeatureEnabled } from '@/utils/featureAccess';
 import { getApiErrorMessage } from '@/utils/apiError';
 import { sortLoansByStartDateAsc } from '@/utils/sortLoans';
 import { LoanMediaTypeBadge } from '@/utils/mediaTypeIcon';
+import { useMatchMedia } from '@/hooks/common/useMatchMedia';
+import StaffDashboard from '@/components/home/StaffDashboard';
+import { canManageUsers } from '@/types';
 
 export default function HomePage() {
   const { t, i18n } = useTranslation();
@@ -42,6 +45,22 @@ export default function HomePage() {
 
   const greetingName =
     [user?.firstname, user?.lastname].filter(Boolean).join(' ').trim() || user?.username?.trim() || '';
+
+  // Desktop staff get a task-oriented dashboard; phones and patrons keep the page below.
+  const isDesktop = useMatchMedia('(min-width: 1024px)');
+  if (staff && isDesktop) {
+    return (
+      <StaffDashboard
+        greetingName={greetingName}
+        libraryName={libraryName ?? null}
+        stats={stats}
+        statsError={statsQuery.isError ? statsQuery.error : null}
+        onRetryStats={() => void statsQuery.refetch()}
+        access={access}
+        canCreateUser={canManageUsers(user, api.getToken())}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6 min-h-full">

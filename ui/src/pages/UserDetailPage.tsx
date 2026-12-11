@@ -15,13 +15,14 @@ import {
   Loader2,
   AlertCircle,
   LockOpen,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateCirculationCaches } from '@/hooks/loans/invalidateCirculationCaches';
 import { invalidateUsersListQueries, userDetailQueryKey } from '@/hooks/users/queryKeys';
 import { usePublicTypesQuery } from '@/hooks/usePublicTypesQuery';
 import { useAccountTypesQuery } from '@/hooks/useAccountTypesQuery';
-import { Card, Button, Badge, Modal, Input, Table, ConfirmDialog, MessageModal, ScrollableListRegion, BarcodeScanField, SectionTabBar, ResponsiveRecordList, MobileActionSheet, MobileFormActionBar } from '@/components/common';
+import { Card, Button, Badge, Modal, Input, Table, ConfirmDialog, MessageModal, ScrollableListRegion, BarcodeScanField, SectionTabBar, ResponsiveRecordList, MobileActionSheet, MobileFormActionBar, DropdownMenu, type PageAction } from '@/components/common';
 import ActiveLoanCard from '@/components/loans/ActiveLoanCard';
 import api from '@/services/api';
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError';
@@ -661,7 +662,7 @@ export default function UserDetailPage() {
         e.stopPropagation();
         setLoanDetails(loan);
       }}
-      className="text-left font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+      className="text-left font-medium text-amber-700 dark:text-amber-400 hover:underline"
     >
       {loan.biblio.title || t('items.noTitle')}
     </button>
@@ -981,8 +982,42 @@ export default function UserDetailPage() {
     </div>
   );
 
+  /** Secondary reader actions: « ⋯ » menu on desktop, bottom sheet on mobile. */
+  const userMenuActions: PageAction[] = [
+    ...(user.expiryAt != null && isSubscriptionExpired(user.expiryAt)
+      ? [
+          {
+            key: 'renew',
+            label: t('users.renewSubscription'),
+            icon: RefreshCw,
+            onClick: () => setShowRenewSubscriptionModal(true),
+          },
+        ]
+      : []),
+    ...(canUnlockSignIn
+      ? [
+          {
+            key: 'unlock',
+            label: t('users.unlockSignIn'),
+            icon: LockOpen,
+            onClick: () => {
+              setUnlockSignInError(null);
+              setShowUnlockSignIn(true);
+            },
+          },
+        ]
+      : []),
+    {
+      key: 'delete',
+      label: t('common.delete'),
+      icon: Trash2,
+      variant: 'danger' as const,
+      onClick: () => setShowDeleteModal(true),
+    },
+              ];
+
   return (
-    <div className="flex flex-col min-h-0 gap-4 lg:h-[calc(100dvh-5.5rem)]">
+    <div className="flex flex-col min-h-0 gap-4 lg:flex-1">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 max-lg:gap-3">
         <div className="flex items-start gap-4 max-lg:items-center max-lg:gap-2">
@@ -1032,72 +1067,22 @@ export default function UserDetailPage() {
           {canReadLoans(currentUser, api.getToken()) && <LoansMarcExportButton userId={user.id} />}
           <div className="ml-auto">
             <MobileActionSheet
-              actions={[
-                ...(user.expiryAt != null && isSubscriptionExpired(user.expiryAt)
-                  ? [
-                      {
-                        key: 'renew',
-                        label: t('users.renewSubscription'),
-                        icon: RefreshCw,
-                        onClick: () => setShowRenewSubscriptionModal(true),
-                      },
-                    ]
-                  : []),
-                ...(canUnlockSignIn
-                  ? [
-                      {
-                        key: 'unlock',
-                        label: t('users.unlockSignIn'),
-                        icon: LockOpen,
-                        onClick: () => {
-                          setUnlockSignInError(null);
-                          setShowUnlockSignIn(true);
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  key: 'delete',
-                  label: t('common.delete'),
-                  icon: Trash2,
-                  variant: 'danger' as const,
-                  onClick: () => setShowDeleteModal(true),
-                },
-              ]}
+              actions={userMenuActions}
             />
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto sm:justify-end max-lg:hidden">
-          <Button variant="secondary" onClick={() => setShowBorrowModal(true)} leftIcon={<BookMarked className="h-4 w-4" />}>
+        {/* Desktop: borrow (primary) + export, everything else in « ⋯ » (delete last). */}
+        <div className="flex items-center gap-2 max-lg:hidden">
+          {canReadLoans(currentUser, api.getToken()) && <LoansMarcExportButton userId={user.id} />}
+          <Button onClick={() => setShowBorrowModal(true)} leftIcon={<BookMarked className="h-4 w-4" />}>
             {t('loans.borrow')}
           </Button>
-          {canReadLoans(currentUser, api.getToken()) && <LoansMarcExportButton userId={user.id} />}
-          {user.expiryAt != null && isSubscriptionExpired(user.expiryAt) && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setShowRenewSubscriptionModal(true)}
-              leftIcon={<RefreshCw className="h-4 w-4" />}
-            >
-              {t('users.renewSubscription')}
-            </Button>
-          )}
-          {canUnlockSignIn && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                setUnlockSignInError(null);
-                setShowUnlockSignIn(true);
-              }}
-              leftIcon={<LockOpen className="h-4 w-4" />}
-            >
-              {t('users.unlockSignIn')}
-            </Button>
-          )}
-          <Button variant="danger" onClick={() => setShowDeleteModal(true)} leftIcon={<Trash2 className="h-4 w-4" />}>
-            {t('common.delete')}
-          </Button>
+          <DropdownMenu
+            label={t('common.moreActions')}
+            trigger={<MoreHorizontal className="h-4 w-4" />}
+            items={userMenuActions}
+            triggerClassName="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-900 transition-colors hover:bg-gray-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 aria-expanded:bg-amber-100 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+          />
         </div>
       </div>
 

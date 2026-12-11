@@ -21,6 +21,7 @@ import { getListScrollRoot } from '@/utils/listScrollRoot';
 import {
   LIST_ROW_ICON_BTN,
   LIST_ROW_ICON_BTN_DANGER,
+  LIST_ROW_HOVER_ACTIONS,
   MOBILE_RECORD_LIST_DIVIDED_CLASS,
   MOBILE_RECORD_LIST_CLASS,
 } from '@/utils/listRowActionIconClass';
@@ -475,7 +476,7 @@ export default function BibliosPage() {
             className: 'w-[1%] whitespace-nowrap',
             render: (item: BiblioShort) => (
               <div
-                className="flex justify-end gap-1.5"
+                className={`flex justify-end gap-1.5 ${LIST_ROW_HOVER_ACTIONS}`}
                 onClick={(e) => e.stopPropagation()}
                 role="group"
                 aria-label={t('common.actions')}
@@ -515,7 +516,7 @@ export default function BibliosPage() {
           icon={LibraryBig}
           title={t('catalog.pageTitle')}
           subtitle={t('catalog.pageSubtitle')}
-          mobileActions={
+          pageActions={
             activeTab === 'catalog' && canManage
               ? [
                   { key: 'new', label: t('items.add'), icon: Plus, to: '/biblios/new', variant: 'primary' },
@@ -613,33 +614,6 @@ export default function BibliosPage() {
         </div>
       )}
 
-      {/* Header — on mobile these actions live in the PageHeading title row. */}
-      <div className="flex shrink-0 flex-col sm:flex-row sm:items-center sm:justify-end gap-4 max-lg:hidden">
-        {canManageItems(user, api.getToken()) && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => setShowBatchDeleteSpecimens(true)}
-              leftIcon={<ScanLine className="h-4 w-4" />}
-            >
-              {t('items.batchDeleteScan.openButton')}
-            </Button>
-            {importIsoEnabled ? (
-              <Button
-                variant="secondary"
-                onClick={() => setActiveTab('import')}
-                leftIcon={<Upload className="h-4 w-4" />}
-              >
-                {t('nav.importIso')}
-              </Button>
-            ) : null}
-            <Button onClick={() => navigate('/biblios/new')} leftIcon={<Plus className="h-4 w-4" />}>
-              {t('items.add')}
-            </Button>
-          </div>
-        )}
-      </div>
-
       {/* Search and filters — hidden while a serie/collection filter is active */}
       {!(activeFilterSerieId || activeFilterCollectionId) && (
       <Card className="shrink-0" flatOnMobile>
@@ -656,9 +630,9 @@ export default function BibliosPage() {
           </div>
           <button
             type="button"
-            className={`shrink-0 self-stretch inline-flex items-center justify-center rounded-lg border px-3 max-lg:min-w-11 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
+            className={`shrink-0 self-stretch inline-flex items-center justify-center rounded-lg border px-3 max-lg:min-w-11 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900 ${
               showFilters
-                ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/50 dark:text-indigo-200'
+                ? 'border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-950/50 dark:text-amber-200'
                 : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800'
             }`}
             aria-label={t('items.advancedSearch')}

@@ -34,7 +34,7 @@ function ClaimPatronLink({ userId, linkReader }: { userId: string; linkReader: b
   return (
     <PatronLink
       userId={id}
-      className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+      className="font-medium text-amber-700 dark:text-amber-400 hover:underline"
     >
       {name || '—'}
     </PatronLink>

@@ -49,7 +49,7 @@ const emptyUsersListFilters = (): UsersListFilters => ({
 });
 
 export default function UsersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
@@ -179,13 +179,7 @@ export default function UsersPage() {
         icon={Users}
         title={t('users.title')}
         subtitle={t('users.pageSubtitle')}
-        actions={
-          canCreateUser ? (
-            <Button onClick={() => navigate('/users/new')} leftIcon={<Plus className="h-4 w-4" />}>
-              {t('users.newUser')}
-            </Button>
-          ) : undefined
-        }        mobileActions={
+       pageActions={
           canCreateUser
             ? [{ key: 'new', label: t('users.newUser'), icon: Plus, to: '/users/new', variant: 'primary' }]
             : undefined
@@ -193,25 +187,28 @@ export default function UsersPage() {
       />
 
       <Card className="shrink-0" flatOnMobile>
-        <div className="space-y-4 max-sm:space-y-2">
-          <SearchInput
-            value={searchDraft}
-            onChange={setSearchDraft}
-            placeholder={t('users.searchPlaceholder')}
-            submitMode
-            onSubmit={handleSearch}
-            submitLabel={t('common.search')}
-          />
+        {/* Desktop: search and filters share one toolbar row (P7). */}
+        <div className="space-y-4 max-sm:space-y-2 lg:flex lg:items-end lg:gap-3 lg:space-y-0">
+          <div className="lg:min-w-0 lg:flex-1">
+            <SearchInput
+              value={searchDraft}
+              onChange={setSearchDraft}
+              placeholder={t('users.searchPlaceholder')}
+              submitMode
+              onSubmit={handleSearch}
+              submitLabel={t('common.search')}
+            />
+          </div>
           <MobileFilterDisclosure
-            className="mt-4 max-sm:mt-0 rounded-lg border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-700 dark:bg-gray-800/40"
+            className="mt-4 max-sm:mt-0 rounded-lg border border-gray-200 bg-gray-50/80 p-4 dark:border-gray-700 dark:bg-gray-800/40 lg:mt-0 lg:shrink-0 lg:border-0 lg:bg-transparent lg:p-0 dark:lg:bg-transparent"
             activeCount={
               (listFilters.accountType ? 1 : 0) +
               (listFilters.publicType ? 1 : 0) +
               listFilters.circulation.length
             }
           >
-            <div className="flex flex-col gap-4 xl:flex-row xl:flex-wrap xl:items-end">
-              <div className="flex flex-col gap-1.5 w-full sm:w-[13rem] shrink-0">
+            <div className="flex flex-col gap-4 xl:flex-row xl:flex-wrap xl:items-end lg:flex-row lg:items-end lg:gap-3">
+              <div className="flex flex-col gap-1.5 w-full sm:w-[13rem] lg:w-[11rem] shrink-0">
                 <label
                   htmlFor="users-filter-account-type"
                   className={formLabelClass({ marginBottom: false })}
@@ -234,7 +231,7 @@ export default function UsersPage() {
                   ))}
                 </select>
               </div>
-              <div className="flex flex-col gap-1.5 w-full sm:w-[13rem] shrink-0">
+              <div className="flex flex-col gap-1.5 w-full sm:w-[13rem] lg:w-[11rem] shrink-0">
                 <label
                   htmlFor="users-filter-public-type"
                   className={formLabelClass({ marginBottom: false })}
@@ -257,7 +254,7 @@ export default function UsersPage() {
                   ))}
                 </select>
               </div>
-              <div className="min-w-0 flex-1 w-full xl:min-w-[16rem]">
+              <div className="min-w-0 flex-1 w-full xl:min-w-[16rem] lg:w-[15rem] lg:flex-none">
                 <MultiSelect
                   id="users-filter-circulation"
                   label={t('users.listFilters.statusHeading')}
@@ -308,6 +305,7 @@ export default function UsersPage() {
                     publicTypes={publicTypes}
                     emptyMessage={t('users.noUsers')}
                     t={t}
+                    language={i18n.language}
                     onRowClick={handleRowClick}
                     onDelete={openDeleteModal}
                     onRenew={openRenewModal}

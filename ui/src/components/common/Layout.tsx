@@ -1,6 +1,6 @@
 import { Suspense, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { rateLimitWaitMessage } from '@/utils/apiError';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import LegalModalLink from '@/components/legal/LegalModalLink';
 import { useTranslation } from 'react-i18next';
 import {
@@ -45,6 +45,8 @@ import { noModalDialogOpen, useFocusTrap } from '@/hooks/common/useFocusTrap';
 import { MobilePageTitleProvider } from '@/contexts/MobilePageTitleContext';
 import { MobileBottomBarProvider, useMobileBottomBar } from '@/contexts/MobileBottomBarContext';
 import MobileTabBar from './MobileTabBar';
+import DesktopTopBar from './DesktopTopBar';
+import { isWideContentRoute } from '@/utils/contentWidth';
 import { pickMobileTabItems } from '@/utils/mobileTabItems';
 
 interface LayoutProps {
@@ -71,6 +73,7 @@ function LayoutShell({ children }: LayoutProps) {
   const showSerials = access.serials && isFeatureEnabled(features, 'serials');
   const showWeeding = access.weeding;
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     api.getHealth()
@@ -289,18 +292,19 @@ function LayoutShell({ children }: LayoutProps) {
       >
         <div className="flex flex-col h-full">
           {/* Logo / title */}
-          <div className="relative flex flex-col items-center justify-center py-4 px-4 border-b border-gray-200 dark:border-gray-800">
+          {/* Desktop: one compact 56px row (logo + name) aligned with the top bar. */}
+          <div className="relative flex flex-col items-center justify-center py-4 px-4 border-b border-gray-200 dark:border-gray-800 lg:h-14 lg:shrink-0 lg:flex-row lg:justify-start lg:py-0">
             <Link
               to="/home"
-              className="flex flex-col items-center gap-1.5 text-center w-full"
+              className="flex flex-col items-center gap-1.5 text-center w-full lg:flex-row lg:gap-2.5 lg:text-left"
               onClick={() => setSidebarOpen(false)}
             >
               <img
                 src="/elidune_logo.png"
                 alt="Elidune"
-                className="h-25 w-25 object-contain shrink-0"
+                className="h-25 w-25 object-contain shrink-0 lg:h-8 lg:w-8"
               />
-              <span className="text-sm font-semibold text-gray-900 dark:text-white leading-tight">
+              <span className="text-sm font-semibold text-gray-900 dark:text-white leading-tight lg:line-clamp-2">
                 {libraryName ?? 'Elidune'}
               </span>
             </Link>
@@ -344,7 +348,7 @@ function LayoutShell({ children }: LayoutProps) {
           {access.backgroundTasks && (
             <div
               className={[
-                'shrink-0 px-3 pb-2',
+                'shrink-0 px-3 pb-2 lg:hidden',
                 navScrollable ? 'border-t border-gray-200 pt-2 dark:border-gray-800' : '',
               ]
                 .filter(Boolean)
@@ -415,6 +419,15 @@ function LayoutShell({ children }: LayoutProps) {
           <span className="min-w-0 flex-1" aria-hidden />
         </header>
 
+        <DesktopTopBar
+          sections={navSectionsWithPatronHeader}
+          canSearchUsers={access.usersRead}
+          internalCatalog={access.internalCatalog}
+          showTasks={access.backgroundTasks}
+          uiVersion={uiVersion}
+          serverVersion={serverVersion}
+        />
+
         <div className="print:hidden">
           <BackgroundTasksDrawer />
         </div>
@@ -459,12 +472,21 @@ function LayoutShell({ children }: LayoutProps) {
                   </div>
                 ) : null}
                 {/* Lazy route chunks suspend here, so the shell (sidebar, tab bar) stays put. */}
-                <Suspense fallback={<PageLoadingFallback />}>{children}</Suspense>
+                {/* Desktop: forms, records and dashboards are capped at 80rem; list pages use the full width. */}
+                <div
+                  className={
+                    isWideContentRoute(location.pathname)
+                      ? 'max-lg:contents lg:flex lg:min-h-0 lg:flex-1 lg:flex-col'
+                      : 'max-lg:contents lg:mx-auto lg:flex lg:w-full lg:max-w-7xl lg:min-h-0 lg:flex-1 lg:flex-col'
+                  }
+                >
+                  <Suspense fallback={<PageLoadingFallback />}>{children}</Suspense>
+                </div>
               </div>
             </main>
 
             {/* Footer — pinned to bottom when content is short; follows content when tall */}
-            <footer className="print:hidden mt-auto shrink-0 border-t border-gray-200 dark:border-gray-800 py-3 px-4 lg:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:pb-3 text-xs text-gray-400 dark:text-gray-500">
+            <footer className="print:hidden lg:hidden mt-auto shrink-0 border-t border-gray-200 dark:border-gray-800 py-3 px-4 lg:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:pb-3 text-xs text-gray-400 dark:text-gray-500">
               <div className="grid grid-cols-1 items-center gap-y-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-x-4 sm:gap-y-0">
                 <div className="flex flex-wrap items-center justify-center gap-x-4 sm:justify-start">
                   <span className="font-mono">UI v{uiVersion}</span>

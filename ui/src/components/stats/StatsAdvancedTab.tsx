@@ -842,7 +842,7 @@ export default function StatsAdvancedTab() {
                 <button
                   type="button"
                   onClick={addSelect}
-                  className="text-xs text-indigo-600 hover:underline"
+                  className="text-xs text-amber-700 hover:underline"
                 >
                   + {t('stats.advanced.addRow')}
                 </button>
@@ -888,7 +888,7 @@ export default function StatsAdvancedTab() {
                   type="button"
                   onClick={addAgg}
                   disabled={fieldOptsPhysical.length === 0}
-                  className="text-xs text-indigo-600 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="text-xs text-amber-700 hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   + {t('stats.advanced.addRow')}
                 </button>
@@ -936,7 +936,7 @@ export default function StatsAdvancedTab() {
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                   {t('stats.advanced.stepFilters')}
                 </h3>
-                <button type="button" onClick={addFilter} className="text-xs text-indigo-600 hover:underline">
+                <button type="button" onClick={addFilter} className="text-xs text-amber-700 hover:underline">
                   + {t('stats.advanced.addRow')}
                 </button>
               </div>
@@ -996,7 +996,7 @@ export default function StatsAdvancedTab() {
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                   {t('stats.advanced.stepFilterGroups')}
                 </h3>
-                <button type="button" onClick={addFilterGroup} className="text-xs text-indigo-600 hover:underline">
+                <button type="button" onClick={addFilterGroup} className="text-xs text-amber-700 hover:underline">
                   + {t('stats.advanced.addOrGroup')}
                 </button>
               </div>
@@ -1020,7 +1020,7 @@ export default function StatsAdvancedTab() {
                       <button
                         type="button"
                         onClick={() => addFilterInGroup(gi)}
-                        className="text-xs text-indigo-600 hover:underline"
+                        className="text-xs text-amber-700 hover:underline"
                       >
                         + {t('stats.advanced.addRow')}
                       </button>
@@ -1100,7 +1100,7 @@ export default function StatsAdvancedTab() {
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                   {t('stats.advanced.stepGroupBy')}
                 </h3>
-                <button type="button" onClick={addGroupBy} className="text-xs text-indigo-600 hover:underline">
+                <button type="button" onClick={addGroupBy} className="text-xs text-amber-700 hover:underline">
                   + {t('stats.advanced.addRow')}
                 </button>
               </div>
@@ -1227,7 +1227,7 @@ export default function StatsAdvancedTab() {
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
                   {t('stats.advanced.stepOrderBy')}
                 </h3>
-                <button type="button" onClick={addOrderBy} className="text-xs text-indigo-600 hover:underline">
+                <button type="button" onClick={addOrderBy} className="text-xs text-amber-700 hover:underline">
                   + {t('stats.advanced.addRow')}
                 </button>
               </div>

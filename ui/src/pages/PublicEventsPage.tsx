@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays, Plus } from 'lucide-react';
-import { Button, Card, PageHeading } from '@/components/common';
+import { Card, PageHeading } from '@/components/common';
 import PublicEventsPanel from '@/components/events/PublicEventsPanel';
 import EventManageDialogs from '@/components/events/EventManageDialogs';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,18 +25,7 @@ export default function PublicEventsPage() {
         icon={CalendarDays}
         title={t('events.title')}
         subtitle={t('home.upcomingEventsSubtitle')}
-        actions={
-          canManage ? (
-            <Button
-              type="button"
-              leftIcon={<Plus className="h-4 w-4" />}
-              onClick={() => setShowCreateModal(true)}
-            >
-              {t('events.newEvent')}
-            </Button>
-          ) : undefined
-        }
-        mobileActions={
+        pageActions={
           canManage
             ? [
                 {

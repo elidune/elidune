@@ -92,7 +92,7 @@ export default function GuardianPicker({
           {showFileLink && (
             <PatronLink
               userId={value.id}
-              className="shrink-0 text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
+              className="shrink-0 text-sm text-amber-700 dark:text-amber-400 hover:underline"
             >
               {t('users.openPatronFile')}
             </PatronLink>

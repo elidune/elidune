@@ -201,7 +201,7 @@ export default function AboutModal({ isOpen, onClose }: AboutModalProps) {
                   href={SOURCE_CODE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:underline font-mono"
+                  className="inline-flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400 hover:underline font-mono"
                 >
                   {SOURCE_CODE_LABEL}
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -216,7 +216,7 @@ export default function AboutModal({ isOpen, onClose }: AboutModalProps) {
                   href={bugsUrl.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm text-amber-700 dark:text-amber-400 hover:underline"
                 >
                   {t('about.admin.bugReportLink')}
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -249,7 +249,7 @@ export default function AboutModal({ isOpen, onClose }: AboutModalProps) {
                   href={`https://spdx.org/licenses/${uiLicense}.html`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-mono"
+                  className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 hover:underline font-mono"
                 >
                   {uiLicense}
                   <ExternalLink className="h-3 w-3" />

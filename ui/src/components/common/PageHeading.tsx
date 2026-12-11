@@ -2,10 +2,12 @@ import { type ComponentType, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Button from './Button';
 import MobileActionSheet, { type PageAction } from './MobileActionSheet';
+import PageActionBar from './PageActionBar';
 
 export type PageHeadingProps = {
   title: ReactNode;
   subtitle: ReactNode;
+  /** Kept for call-site compatibility: the heading no longer draws an icon tile (sidebar + breadcrumb show the section). */
   icon?: ComponentType<{ className?: string }>;
   iconClassName?: string;
   iconTileClassName?: string;
@@ -14,35 +16,31 @@ export type PageHeadingProps = {
   titleClassName?: string;
   subtitleClassName?: string;
   /**
-   * Mobile (< lg) replacement for `actions`: the `primary` one stays in the title row
-   * (icon + label), the others go into a "⋯" bottom sheet. Desktop keeps `actions`.
+   * Page actions described once for every screen size (preferred over `actions`):
+   * - desktop: up to two outline buttons, the primary button, then « ⋯ » (destructive last);
+   * - mobile: the primary stays in the title row, the others go into a bottom sheet.
    */
-  mobileActions?: PageAction[];
+  pageActions?: PageAction[];
 };
 
 const defaultSubtitleClass = 'mt-1 text-sm text-gray-500 dark:text-gray-400';
-const defaultIconTileClass = 'bg-amber-100 dark:bg-amber-900/40';
-const defaultIconClass = 'text-amber-700 dark:text-amber-300';
 
 export default function PageHeading({
   title,
   subtitle,
-  icon: Icon,
-  iconClassName = defaultIconClass,
-  iconTileClassName = defaultIconTileClass,
   actions,
   className = '',
   titleClassName = '',
   subtitleClassName = defaultSubtitleClass,
-  mobileActions,
+  pageActions,
 }: PageHeadingProps) {
   const navigate = useNavigate();
   // A lone secondary action stays visible as a button; a menu for one entry would hide it for nothing.
   const mobilePrimary =
-    mobileActions?.find((a) => a.variant === 'primary') ??
-    (mobileActions?.length === 1 ? mobileActions[0] : undefined);
-  const mobileOverflow = mobileActions?.filter((a) => a !== mobilePrimary) ?? [];
-  const hasMobileActions = Boolean(mobileActions && mobileActions.length > 0);
+    pageActions?.find((a) => a.variant === 'primary') ??
+    (pageActions?.length === 1 ? pageActions[0] : undefined);
+  const mobileOverflow = pageActions?.filter((a) => a !== mobilePrimary) ?? [];
+  const hasPageActions = Boolean(pageActions && pageActions.length > 0);
 
   return (
     <div
@@ -54,19 +52,6 @@ export default function PageHeading({
         .join(' ')}
     >
       <div className="flex min-w-0 flex-1 items-stretch gap-3 max-lg:items-center">
-        {Icon ? (
-          <div
-            className={[
-              // Phones/tablets: compact heading — the bottom bar already shows where you are.
-              'flex w-14 shrink-0 items-center justify-center rounded-xl max-lg:hidden',
-              iconTileClassName,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
-            <Icon className={['h-8 w-8', iconClassName].join(' ')} aria-hidden />
-          </div>
-        ) : null}
         <div className="min-w-0 max-lg:flex-1">
           <h1
             className={[
@@ -83,7 +68,7 @@ export default function PageHeading({
             <div className={[subtitleClassName, 'max-lg:hidden'].join(' ')}>{subtitle}</div>
           ) : null}
         </div>
-        {hasMobileActions ? (
+        {hasPageActions ? (
           <div className="flex shrink-0 items-center gap-2 lg:hidden">
             {mobilePrimary ? (
               <Button
@@ -102,17 +87,10 @@ export default function PageHeading({
           </div>
         ) : null}
       </div>
-      {actions ? (
-        <div
-          className={[
-            'flex w-full shrink-0 flex-wrap gap-2 sm:w-auto sm:justify-end',
-            hasMobileActions ? 'max-lg:hidden' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
-        >
-          {actions}
-        </div>
+      {hasPageActions && pageActions ? (
+        <PageActionBar actions={pageActions} className="max-lg:hidden" />
+      ) : actions ? (
+        <div className="flex w-full shrink-0 flex-wrap gap-2 sm:w-auto sm:justify-end">{actions}</div>
       ) : null}
     </div>
   );

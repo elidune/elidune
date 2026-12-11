@@ -112,8 +112,8 @@ export function AcquisitionsOrdersPanel() {
       </div>
 
       <Card className="overflow-hidden">
-        <div className="grid gap-3 p-4 md:grid-cols-4">
-          <div className="md:col-span-2">
+        <div className="grid gap-3 p-4 md:grid-cols-4 lg:grid-cols-12">
+          <div className="md:col-span-2 lg:col-span-5">
             <SearchInput
               value={q}
               onChange={(value) => {
@@ -129,7 +129,7 @@ export function AcquisitionsOrdersPanel() {
             activeCount={(status ? 1 : 0) + (vendorId ? 1 : 0) + (fundId ? 1 : 0)}
           >
           <select
-            className={formControlClass()}
+            className={formControlClass({ className: 'lg:col-span-2' })}
             value={status}
             onChange={(e) => {
               setStatus(e.target.value as PurchaseOrderStatus | '');
@@ -145,7 +145,7 @@ export function AcquisitionsOrdersPanel() {
             ))}
           </select>
           <select
-            className={formControlClass()}
+            className={formControlClass({ className: 'lg:col-span-2' })}
             value={vendorId}
             onChange={(e) => {
               setVendorId(e.target.value);
@@ -161,7 +161,7 @@ export function AcquisitionsOrdersPanel() {
               ))}
           </select>
           <select
-            className={`${formControlClass()} md:col-span-2`}
+            className={`${formControlClass()} md:col-span-2 lg:col-span-3`}
             value={fundId}
             onChange={(e) => {
               setFundId(e.target.value);

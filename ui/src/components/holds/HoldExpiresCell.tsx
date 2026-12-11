@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { HoldListItem } from '@/types';
+import { formatLocaleDateTimeShort } from '@/utils/localeDate';
 
 interface HoldExpiresCellProps {
   hold: HoldListItem;
@@ -15,7 +16,7 @@ export default function HoldExpiresCell({
   showLabel = false,
 }: HoldExpiresCellProps) {
   const { t, i18n } = useTranslation();
-  const line = hold.expiresAt ? new Date(hold.expiresAt).toLocaleString(i18n.language) : '—';
+  const line = hold.expiresAt ? formatLocaleDateTimeShort(hold.expiresAt, i18n.language) : '—';
   const readyPickup = emphasizePickup && hold.status === 'ready' && Boolean(hold.expiresAt);
 
   return (

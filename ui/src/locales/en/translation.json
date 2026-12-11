@@ -66,7 +66,9 @@
     },
     "filters": "Filters",
     "activeFiltersCount": "{{count}} active",
-    "moreActions": "More actions"
+    "moreActions": "More actions",
+    "moreFilters": "More filters",
+    "fewerFilters": "Fewer filters"
   },
   "nav": {
     "home": "Home",
@@ -115,7 +117,10 @@
     "more": "More",
     "mobileTabBar": "Shortcuts",
     "tabMyLoans": "Loans",
-    "tabMyHolds": "Holds"
+    "tabMyHolds": "Holds",
+    "breadcrumb": "Breadcrumb",
+    "breadcrumbDetail": "Record",
+    "helpMenu": "Help and information"
   },
   "deposits": {
     "pageTitle": "Deposits",
@@ -289,7 +294,24 @@
     "upcomingEvents": "Upcoming events",
     "upcomingEventsSubtitle": "Library programme and flyers",
     "statsLoadError": "Could not load library statistics.",
-    "openSection": "Open {{section}}"
+    "openSection": "Open {{section}}",
+    "dashboardGreeting": "Hello {{name}}",
+    "quickCirculation": "Check out / in",
+    "todoTitle": "To do today",
+    "todoOverdueLink": "See overdue list",
+    "todoToPick": "Copies to pick",
+    "todoActiveHolds": "Active holds",
+    "todoHoldsLink": "Manage holds",
+    "todoTransits": "Transits in progress",
+    "oldestOverdue": "Oldest overdue loans",
+    "allOverdue": "All overdue ({{count}})",
+    "noOverdue": "No overdue loans.",
+    "lateBy": "Late by",
+    "daysShort": "{{count}} d",
+    "figuresTitle": "Collection at a glance",
+    "upcomingEventsCount": "Upcoming events",
+    "agenda": "Calendar",
+    "noUpcomingEvents": "No upcoming events."
   },
   "library": {
     "general": {
@@ -1043,7 +1065,8 @@
     "addCopyNow": "Add a copy now",
     "addCopyNowHint": "Optional. You can also add copies later from the record page.",
     "createNotice": "Create record",
-    "createNoticeAndCopy": "Create record and copy"
+    "createNoticeAndCopy": "Create record and copy",
+    "deleteRecord": "Delete record…"
   },
   "weeding": {
     "label": "Weeding",
@@ -1276,7 +1299,12 @@
       "samePatron": "A patron cannot be their own legal guardian.",
       "notFound": "That guardian was not found. Choose an existing adult patron.",
       "inactive": "The guardian must be an active patron."
-    }
+    },
+    "columnCard": "Card no.",
+    "columnStatus": "Status",
+    "statusUpToDate": "Up to date",
+    "statusOverdue": "Overdue",
+    "statusBlocked": "Blocked"
   },
   "z3950": {
     "dataFound": "Data found and fields prefilled!",
@@ -3382,5 +3410,15 @@
     "ean": "EAN",
     "upc": "UPC",
     "list": "ISBN / EAN"
+  },
+  "commandPalette": {
+    "title": "Global search",
+    "trigger": "Search readers, records, pages…",
+    "placeholder": "Name, card number, title, ISBN or page",
+    "groupUsers": "Readers",
+    "groupBiblios": "Records",
+    "groupPages": "Pages",
+    "empty": "No results",
+    "searchCatalog": "Search the catalogue for “{{query}}”"
   }
 }

@@ -15,7 +15,7 @@ export default function HoldDocumentCell({ hold }: { hold: HoldListItem }) {
       <div
         className={
           biblioId
-            ? 'font-medium text-indigo-600 dark:text-indigo-400 group-hover:underline'
+            ? 'font-medium text-amber-700 dark:text-amber-400 group-hover:underline'
             : 'font-medium text-gray-900 dark:text-white'
         }
       >

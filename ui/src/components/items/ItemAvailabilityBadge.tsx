@@ -62,7 +62,7 @@ export function ItemHoldPatronLine({
         user={holdFor}
         linked={linked}
         cardLabelKey="holds.readerCardNo"
-        className="text-indigo-600 dark:text-indigo-400 hover:underline"
+        className="text-amber-700 dark:text-amber-400 hover:underline"
       />
     </p>
   );

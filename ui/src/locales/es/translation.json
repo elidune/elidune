@@ -66,7 +66,9 @@
     },
     "filters": "Filtros",
     "activeFiltersCount": "{{count}} activo(s)",
-    "moreActions": "Más acciones"
+    "moreActions": "Más acciones",
+    "moreFilters": "Más filtros",
+    "fewerFilters": "Menos filtros"
   },
   "nav": {
     "home": "Inicio",
@@ -115,7 +117,10 @@
     "more": "Más",
     "mobileTabBar": "Accesos rápidos",
     "tabMyLoans": "Préstamos",
-    "tabMyHolds": "Reservas"
+    "tabMyHolds": "Reservas",
+    "breadcrumb": "Ruta de navegación",
+    "breadcrumbDetail": "Ficha",
+    "helpMenu": "Ayuda e información"
   },
   "deposits": {
     "pageTitle": "Depósitos",
@@ -289,7 +294,24 @@
     "upcomingEvents": "Próximos eventos",
     "upcomingEventsSubtitle": "Programa y folletos de la biblioteca",
     "statsLoadError": "No se pudieron cargar las estadísticas.",
-    "openSection": "Abrir {{section}}"
+    "openSection": "Abrir {{section}}",
+    "dashboardGreeting": "Hola {{name}}",
+    "quickCirculation": "Préstamo / devolución",
+    "todoTitle": "Pendiente hoy",
+    "todoOverdueLink": "Ver retrasos",
+    "todoToPick": "Ejemplares por recoger",
+    "todoActiveHolds": "Reservas en curso",
+    "todoHoldsLink": "Gestionar reservas",
+    "todoTransits": "Tránsitos en curso",
+    "oldestOverdue": "Retrasos más antiguos",
+    "allOverdue": "Todos los retrasos ({{count}})",
+    "noOverdue": "Ningún préstamo con retraso.",
+    "lateBy": "Retraso",
+    "daysShort": "{{count}} d",
+    "figuresTitle": "Fondo en cifras",
+    "upcomingEventsCount": "Próximos eventos",
+    "agenda": "Agenda",
+    "noUpcomingEvents": "No hay eventos próximos."
   },
   "library": {
     "general": {
@@ -1043,7 +1065,8 @@
     "addCopyNow": "Añadir un ejemplar ahora",
     "addCopyNowHint": "Opcional. También puede añadir ejemplares más tarde desde la ficha del registro.",
     "createNotice": "Crear registro",
-    "createNoticeAndCopy": "Crear registro y ejemplar"
+    "createNoticeAndCopy": "Crear registro y ejemplar",
+    "deleteRecord": "Eliminar registro…"
   },
   "weeding": {
     "label": "Expurgo",
@@ -1276,7 +1299,12 @@
       "samePatron": "Un usuario no puede ser su propio tutor legal.",
       "notFound": "No se encontró ese tutor. Elija un usuario mayor de edad existente.",
       "inactive": "El tutor debe ser un usuario activo."
-    }
+    },
+    "columnCard": "N.º de carné",
+    "columnStatus": "Estado",
+    "statusUpToDate": "Al día",
+    "statusOverdue": "Con retrasos",
+    "statusBlocked": "Bloqueado"
   },
   "z3950": {
     "dataFound": "¡Datos encontrados y campos rellenados!",
@@ -3382,5 +3410,15 @@
     "ean": "EAN",
     "upc": "UPC",
     "list": "ISBN / EAN"
+  },
+  "commandPalette": {
+    "title": "Búsqueda global",
+    "trigger": "Buscar lectores, registros, páginas…",
+    "placeholder": "Nombre, n.º de carné, título, ISBN o página",
+    "groupUsers": "Lectores",
+    "groupBiblios": "Registros",
+    "groupPages": "Páginas",
+    "empty": "Sin resultados",
+    "searchCatalog": "Buscar «{{query}}» en el catálogo"
   }
 }

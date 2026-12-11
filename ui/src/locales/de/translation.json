@@ -66,7 +66,9 @@
     },
     "filters": "Filter",
     "activeFiltersCount": "{{count}} aktiv",
-    "moreActions": "Weitere Aktionen"
+    "moreActions": "Weitere Aktionen",
+    "moreFilters": "Weitere Filter",
+    "fewerFilters": "Weniger Filter"
   },
   "nav": {
     "home": "Startseite",
@@ -115,7 +117,10 @@
     "more": "Mehr",
     "mobileTabBar": "Schnellzugriff",
     "tabMyLoans": "Ausleihen",
-    "tabMyHolds": "Vormerk."
+    "tabMyHolds": "Vormerk.",
+    "breadcrumb": "Brotkrumen",
+    "breadcrumbDetail": "Datensatz",
+    "helpMenu": "Hilfe und Informationen"
   },
   "deposits": {
     "pageTitle": "Depots",
@@ -289,7 +294,24 @@
     "upcomingEvents": "Kommende Veranstaltungen",
     "upcomingEventsSubtitle": "Programm und Flyer der Bibliothek",
     "statsLoadError": "Statistiken konnten nicht geladen werden.",
-    "openSection": "{{section}} öffnen"
+    "openSection": "{{section}} öffnen",
+    "dashboardGreeting": "Hallo {{name}}",
+    "quickCirculation": "Ausleihe / Rückgabe",
+    "todoTitle": "Heute zu erledigen",
+    "todoOverdueLink": "Überfällige anzeigen",
+    "todoToPick": "Zu holende Exemplare",
+    "todoActiveHolds": "Aktive Vormerkungen",
+    "todoHoldsLink": "Vormerkungen verwalten",
+    "todoTransits": "Laufende Transporte",
+    "oldestOverdue": "Älteste Überfälligkeiten",
+    "allOverdue": "Alle Überfälligen ({{count}})",
+    "noOverdue": "Keine überfälligen Ausleihen.",
+    "lateBy": "Verzug",
+    "daysShort": "{{count}} T",
+    "figuresTitle": "Bestand in Zahlen",
+    "upcomingEventsCount": "Kommende Veranstaltungen",
+    "agenda": "Kalender",
+    "noUpcomingEvents": "Keine kommenden Veranstaltungen."
   },
   "library": {
     "general": {
@@ -1043,7 +1065,8 @@
     "addCopyNow": "Jetzt ein Exemplar hinzufügen",
     "addCopyNowHint": "Optional. Exemplare können später auch auf der Titelseite hinzugefügt werden.",
     "createNotice": "Titel anlegen",
-    "createNoticeAndCopy": "Titel und Exemplar anlegen"
+    "createNoticeAndCopy": "Titel und Exemplar anlegen",
+    "deleteRecord": "Titel löschen…"
   },
   "weeding": {
     "label": "Aussonderung",
@@ -1276,7 +1299,12 @@
       "samePatron": "Eine Person kann nicht die eigene erziehungsberechtigte Person sein.",
       "notFound": "Diese Person wurde nicht gefunden. Wählen Sie eine vorhandene volljährige Person.",
       "inactive": "Die erziehungsberechtigte Person muss ein aktives Konto haben."
-    }
+    },
+    "columnCard": "Ausweis-Nr.",
+    "columnStatus": "Status",
+    "statusUpToDate": "Ohne Rückstand",
+    "statusOverdue": "Überfällig",
+    "statusBlocked": "Gesperrt"
   },
   "z3950": {
     "dataFound": "Daten gefunden und Felder ausgefüllt!",
@@ -3382,5 +3410,15 @@
     "ean": "EAN",
     "upc": "UPC",
     "list": "ISBN / EAN"
+  },
+  "commandPalette": {
+    "title": "Globale Suche",
+    "trigger": "Leser, Titel, Seiten suchen…",
+    "placeholder": "Name, Ausweisnr., Titel, ISBN oder Seite",
+    "groupUsers": "Leser",
+    "groupBiblios": "Titel",
+    "groupPages": "Seiten",
+    "empty": "Keine Ergebnisse",
+    "searchCatalog": "Im Katalog nach „{{query}}“ suchen"
   }
 }

@@ -22,6 +22,8 @@ interface TableProps<T> {
   hideHeader?: boolean;
   tableClassName?: string;
   colgroup?: React.ReactNode;
+  /** Extra classes per row (e.g. a status tint). */
+  rowClassName?: (item: T) => string;
 }
 
 export default function Table<T>({
@@ -34,11 +36,12 @@ export default function Table<T>({
   hideHeader = false,
   tableClassName = '',
   colgroup,
+  rowClassName,
 }: TableProps<T>) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="h-8 w-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
+        <div className="h-8 w-8 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -61,7 +64,7 @@ export default function Table<T>({
               {columns.map((column) => (
                 <th
                   key={column.key}
-                  className={`px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider ${
+                  className={`px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider lg:bg-gray-50 lg:py-2.5 lg:text-[0.8125rem] lg:font-medium lg:normal-case lg:tracking-normal dark:lg:bg-gray-900 ${
                     column.align === 'right' ? 'text-right' : 'text-left'
                   } ${column.className || ''}`}
                 >
@@ -89,16 +92,16 @@ export default function Table<T>({
               }}
               tabIndex={onRowClick ? 0 : undefined}
               role={onRowClick ? 'button' : undefined}
-              className={`${
+              className={`group/row ${
                 onRowClick
                   ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 focus-visible:bg-gray-50 dark:focus-visible:bg-gray-800/50'
                   : ''
-              } transition-colors`}
+              } transition-colors ${rowClassName?.(item) ?? ''}`}
             >
               {columns.map((column) => (
                 <td
                   key={column.key}
-                  className={`px-4 py-3 text-sm text-gray-900 dark:text-gray-100 ${
+                  className={`px-4 py-3 lg:py-2.5 text-sm text-gray-900 dark:text-gray-100 ${
                     column.align === 'right' ? 'text-right' : 'text-left'
                   } ${column.className || ''}`}
                 >

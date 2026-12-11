@@ -46,7 +46,7 @@ export default function HoldMobileCard({
           <HoldPatronLabel
             user={hold.user}
             linked={linked}
-            className="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline min-w-0"
+            className="text-sm font-medium text-amber-700 dark:text-amber-400 hover:underline min-w-0"
           />
         ) : (
           <div className="text-sm min-w-0 flex-1">

@@ -102,7 +102,7 @@ export default function MyHoldsPage() {
         <div>
           <Link
             to={`/biblios/${r.biblioId}`}
-            className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+            className="font-medium text-amber-700 dark:text-amber-400 hover:underline"
           >
             {r.title || t('items.notSpecified')}
           </Link>

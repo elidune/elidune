@@ -66,7 +66,9 @@
     },
     "filters": "Filtres",
     "activeFiltersCount": "{{count}} actif(s)",
-    "moreActions": "Plus d’actions"
+    "moreActions": "Plus d’actions",
+    "moreFilters": "Plus de filtres",
+    "fewerFilters": "Moins de filtres"
   },
   "nav": {
     "home": "Accueil",
@@ -115,7 +117,10 @@
     "more": "Plus",
     "mobileTabBar": "Raccourcis",
     "tabMyLoans": "Mes prêts",
-    "tabMyHolds": "Résas"
+    "tabMyHolds": "Résas",
+    "breadcrumb": "Fil d’Ariane",
+    "breadcrumbDetail": "Fiche",
+    "helpMenu": "Aide et informations"
   },
   "deposits": {
     "pageTitle": "Dépôts",
@@ -289,7 +294,24 @@
     "upcomingEvents": "Prochains événements",
     "upcomingEventsSubtitle": "Affiche et flyer de la bibliothèque",
     "statsLoadError": "Impossible de charger les statistiques.",
-    "openSection": "Ouvrir {{section}}"
+    "openSection": "Ouvrir {{section}}",
+    "dashboardGreeting": "Bonjour {{name}}",
+    "quickCirculation": "Prêt / retour",
+    "todoTitle": "À traiter aujourd’hui",
+    "todoOverdueLink": "Voir la liste des retards",
+    "todoToPick": "Exemplaires à prélever",
+    "todoActiveHolds": "Réservations en cours",
+    "todoHoldsLink": "Gérer les réservations",
+    "todoTransits": "Transits en cours",
+    "oldestOverdue": "Retards les plus anciens",
+    "allOverdue": "Tous les retards ({{count}})",
+    "noOverdue": "Aucun prêt en retard.",
+    "lateBy": "Retard",
+    "daysShort": "{{count}} j",
+    "figuresTitle": "Fonds en chiffres",
+    "upcomingEventsCount": "Événements à venir",
+    "agenda": "Agenda",
+    "noUpcomingEvents": "Aucun événement à venir."
   },
   "library": {
     "general": {
@@ -1043,7 +1065,8 @@
     "addCopyNow": "Ajouter un exemplaire maintenant",
     "addCopyNowHint": "Facultatif. Vous pourrez aussi ajouter des exemplaires depuis la fiche notice.",
     "createNotice": "Créer la notice",
-    "createNoticeAndCopy": "Créer la notice et l’exemplaire"
+    "createNoticeAndCopy": "Créer la notice et l’exemplaire",
+    "deleteRecord": "Supprimer la notice…"
   },
   "weeding": {
     "label": "Désherbage",
@@ -1276,7 +1299,12 @@
       "samePatron": "Un lecteur ne peut pas être son propre responsable légal.",
       "notFound": "Ce responsable est introuvable. Choisissez un lecteur majeur existant.",
       "inactive": "Le responsable doit être un lecteur actif."
-    }
+    },
+    "columnCard": "N° de carte",
+    "columnStatus": "Statut",
+    "statusUpToDate": "À jour",
+    "statusOverdue": "Retards",
+    "statusBlocked": "Bloqué"
   },
   "z3950": {
     "dataFound": "Données trouvées et champs préremplis !",
@@ -3382,5 +3410,15 @@
     "ean": "EAN",
     "upc": "UPC",
     "list": "ISBN / EAN"
+  },
+  "commandPalette": {
+    "title": "Recherche globale",
+    "trigger": "Rechercher un lecteur, une notice, une page…",
+    "placeholder": "Nom, n° de carte, titre, ISBN ou page",
+    "groupUsers": "Lecteurs",
+    "groupBiblios": "Notices",
+    "groupPages": "Pages",
+    "empty": "Aucun résultat",
+    "searchCatalog": "Chercher « {{query}} » dans le catalogue"
   }
 }

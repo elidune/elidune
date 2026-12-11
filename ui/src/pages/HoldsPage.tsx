@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, Bookmark, Check, Plus, Search, AlertCircle, Truck, PackageSearch } from 'lucide-react';
@@ -19,6 +18,7 @@ import { refreshHoldDeskQueries } from '@/hooks/holds/useRefreshHoldDeskQueries'
 import { useTransitActions } from '@/hooks/holds/useTransitActions';
 import api from '@/services/api';
 import { getApiErrorMessage } from '@/utils/apiError';
+import { formatLocaleDateTimeShort } from '@/utils/localeDate';
 import { holdWriteErrorMessage } from '@/utils/holdNotes';
 import type { BiblioShort, BiblioStaffView, Hold, HoldListItem, UserShort } from '@/types';
 import { canReadUsers, canWriteHolds } from '@/types';
@@ -339,16 +339,19 @@ export default function HoldsPage() {
     );
   };
 
-  const cancelCell = (r: HoldListItem) =>
+  /** Table row: compact « Annuler » (full label for screen readers / tooltip). */
+  const cancelTableCell = (r: HoldListItem) =>
     r.status === 'pending' || r.status === 'ready' ? (
       <Button
         size="sm"
-        variant="secondary"
+        variant="ghost"
+        title={t('holds.cancelHold')}
+        aria-label={t('holds.cancelHold')}
         leftIcon={<Ban className="h-4 w-4" />}
         isLoading={cancelMutation.isPending && cancelMutation.variables === r.id}
         onClick={() => setCancelHoldId(r.id)}
       >
-        {t('holds.cancelHold')}
+        {t('common.cancel')}
       </Button>
     ) : null;
 
@@ -356,7 +359,7 @@ export default function HoldsPage() {
     <div className="flex flex-wrap justify-end gap-2">
       {pickCheckInCell(r)}
       <HoldTransitActions hold={r} transit={transitByHoldId.get(r.id)} actions={transitActions} />
-      {includeCancel ? cancelCell(r) : null}
+      {includeCancel ? cancelTableCell(r) : null}
     </div>
   );
 
@@ -370,7 +373,7 @@ export default function HoldsPage() {
         <HoldPatronLabel
           user={r.user}
           linked={canOpenReader}
-          className="text-indigo-600 dark:text-indigo-400 hover:underline"
+          className="text-amber-700 dark:text-amber-400 hover:underline"
         />
       ),
     },
@@ -396,12 +399,17 @@ export default function HoldsPage() {
     {
       key: 'position',
       header: t('holds.position'),
-      render: (r: HoldListItem) => t('holds.queuePosition', { position: r.position }),
+      align: 'right' as const,
+      className: 'tabular-nums',
+      render: (r: HoldListItem) => (
+        <span title={t('holds.queuePosition', { position: r.position })}>{r.position}</span>
+      ),
     },
     {
       key: 'created',
       header: t('holds.createdAt'),
-      render: (r: HoldListItem) => new Date(r.createdAt).toLocaleString(i18n.language),
+      className: 'whitespace-nowrap',
+      render: (r: HoldListItem) => formatLocaleDateTimeShort(r.createdAt, i18n.language),
     },
     {
       key: 'expires',
@@ -432,28 +440,7 @@ export default function HoldsPage() {
         icon={Bookmark}
         title={t('holds.pageTitle')}
         subtitle={t('holds.subtitle')}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link to="/pick-list">
-              <Button variant="secondary" leftIcon={<PackageSearch className="h-4 w-4" />}>
-                {t('holds.openPickList')}
-              </Button>
-            </Link>
-            <Link to="/transits">
-              <Button variant="secondary" leftIcon={<Truck className="h-4 w-4" />}>
-                {t('transits.openQueue')}
-              </Button>
-            </Link>
-            <Button
-              variant="primary"
-              leftIcon={<Plus className="h-4 w-4" />}
-              onClick={() => setShowCreateModal(true)}
-            >
-              {t('holds.newHoldButton')}
-            </Button>
-          </div>
-        }
-        mobileActions={[
+        pageActions={[
           {
             key: 'new',
             label: t('holds.newHoldButton'),

@@ -20,7 +20,7 @@ import {
   Bookmark,
   RefreshCw,
 } from 'lucide-react';
-import { Card, CardHeader, Button, Badge, Modal, Input, BarcodeScanField } from '@/components/common';
+import { Card, CardHeader, Button, Badge, Modal, Input, BarcodeScanField, PageActionBar } from '@/components/common';
 import CallNumberField from '@/components/specimen/CallNumberField';
 import {
   buildCallNumberOptions,
@@ -449,7 +449,52 @@ export default function BiblioDetailPage() {
         </div>
 
         {(canPlaceTitleHold || canManageItems(user, api.getToken())) && (
-          <div className="flex flex-wrap gap-2">
+          <PageActionBar
+            className="max-lg:hidden"
+            actions={[
+              ...(canManageItems(user, api.getToken())
+                ? [
+                    {
+                      key: 'edit',
+                      label: t('common.edit'),
+                      icon: Edit,
+                      onClick: () =>
+                        navigate(`/biblios/${item.id}/edit`, {
+                          state: savedSearch !== undefined ? { savedSearch } : undefined,
+                        }),
+                    },
+                  ]
+                : []),
+              ...(canPlaceTitleHold
+                ? [
+                    {
+                      key: 'reserve',
+                      label: t('holds.reserve'),
+                      icon: Bookmark,
+                      variant: 'primary' as const,
+                      onClick: () => {
+                        setReserveSpecimen(null);
+                        setHoldDialogOpen(true);
+                      },
+                    },
+                  ]
+                : []),
+              ...(canManageItems(user, api.getToken()) && canDeleteBiblio
+                ? [
+                    {
+                      key: 'delete',
+                      label: t('items.deleteRecord'),
+                      icon: Trash2,
+                      variant: 'danger' as const,
+                      onClick: () => setShowDeleteModal(true),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        )}
+        {(canPlaceTitleHold || canManageItems(user, api.getToken())) && (
+          <div className="flex flex-wrap gap-2 lg:hidden">
             {canPlaceTitleHold && (
               <Button
                 variant="primary"
@@ -551,7 +596,7 @@ export default function BiblioDetailPage() {
           {item.abstract && (
             <Card>
               <CardHeader title={t('items.abstract')} />
-              <p className="text-gray-600 dark:text-gray-300 whitespace-pre-wrap">
+              <p className="text-gray-600 dark:text-gray-300 whitespace-pre-wrap lg:max-w-[72ch] lg:leading-relaxed">
                 {item.abstract}
               </p>
             </Card>

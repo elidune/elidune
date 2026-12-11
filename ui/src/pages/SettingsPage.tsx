@@ -13,7 +13,7 @@ import HoldsPolicySettings from '@/components/settings/HoldsPolicySettings';
 import ModulesSettings from '@/components/settings/ModulesSettings';
 import OverdueRemindersSettings from '@/components/settings/OverdueRemindersSettings';
 import { isFeatureEnabled } from '@/utils/featureAccess';
-import { Card, CardHeader, Button, Input, Badge, ConfirmDialog, SectionTabBar, PageHeading, PageTabLeadGroup } from '@/components/common';
+import { Card, CardHeader, Button, Input, Badge, ConfirmDialog, SectionTabBar, PageHeading, PageTabLeadGroup, VerticalTabNav } from '@/components/common';
 import api from '@/services/api';
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError';
 import { deferFromEffect } from '@/utils/deferFromEffect';
@@ -808,7 +808,7 @@ function UseGlobalValueButton({ show, onClear }: { show: boolean; onClear: () =>
     <button
       type="button"
       onClick={onClear}
-      className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+      className="text-xs font-medium text-amber-700 hover:underline dark:text-amber-400"
     >
       {t('settings.publicTypes.useGlobalValue')}
     </button>
@@ -1935,13 +1935,26 @@ export default function SettingsPage() {
             ) : undefined
           }
         />
-        <SectionTabBar
-          ariaLabel={t('settings.title')}
-          activeTab={activeTab}
-          onSelectTab={selectTab}
-          tabs={tabs.map((tab) => ({ id: tab.id, label: tab.label, icon: tab.icon }))}
-        />
+        <div className="lg:hidden">
+          <SectionTabBar
+            ariaLabel={t('settings.title')}
+            activeTab={activeTab}
+            onSelectTab={selectTab}
+            tabs={tabs.map((tab) => ({ id: tab.id, label: tab.label, icon: tab.icon }))}
+          />
+        </div>
       </PageTabLeadGroup>
+
+      {/* Desktop: sections listed vertically beside the content (P6). */}
+      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <VerticalTabNav
+        className="hidden lg:block lg:sticky lg:top-0"
+        ariaLabel={t('settings.title')}
+        activeTab={activeTab}
+        onSelectTab={selectTab}
+        tabs={tabs.map((tab) => ({ id: tab.id, label: tab.label, icon: tab.icon }))}
+      />
+      <div className="space-y-6 min-w-0">
 
       {/* Library (identity, hours) */}
       {activeTab === 'library' && (
@@ -2344,6 +2357,8 @@ export default function SettingsPage() {
           <AuditLogViewer />
         </Suspense>
       )}
+      </div>
+      </div>
     </div>
   );
 }

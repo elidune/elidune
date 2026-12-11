@@ -14,6 +14,8 @@ import {
   PageHeading,
   ListResultCountBar,
   MobileFilterDisclosure,
+  DesktopMoreFiltersGroup,
+  DesktopMoreFiltersButton,
 } from '@/components/common';
 import { APP_PAGE_CLASS } from '@/utils/appPageLayout';
 import { useAuth } from '@/contexts/AuthContext';
@@ -67,6 +69,12 @@ export default function WeedingPage() {
   const canDispose = canManageWeeding(user, token);
   const canSeeCandidates = canViewWeeding(user, token);
   const [filters, setFilters] = useState<WithdrawalListFilters>(emptyWithdrawalFilters);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
+  const advancedFilterCount =
+    (filters.destination ? 1 : 0) +
+    (filters.disposed !== 'all' ? 1 : 0) +
+    (filters.collectionId ? 1 : 0) +
+    (filters.callNumber ? 1 : 0);
   const [candidatePage, setCandidatePage] = useState(1);
   const [candidateWithdrawId, setCandidateWithdrawId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
@@ -207,7 +215,7 @@ export default function WeedingPage() {
           <CardHeader title={t('weeding.filtersTitle')} />
         </div>
         <MobileFilterDisclosure
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-lg:mt-3"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 max-lg:mt-3"
           activeCount={countActiveFilters(filters, emptyWithdrawalFilters(), ['page', 'perPage'])}
         >
           <FilterField label={t('weeding.filterFrom')} id="weeding-from">
@@ -258,6 +266,7 @@ export default function WeedingPage() {
               ))}
             </select>
           </FilterField>
+          <DesktopMoreFiltersGroup open={moreFiltersOpen}>
           <FilterField label={t('weeding.destinationLabel')} id="weeding-destination">
             <select
               id="weeding-destination"
@@ -324,6 +333,12 @@ export default function WeedingPage() {
               onChange={(e) => patchFilters({ callNumber: e.target.value })}
             />
           </FilterField>
+          </DesktopMoreFiltersGroup>
+          <DesktopMoreFiltersButton
+            open={moreFiltersOpen}
+            onToggle={() => setMoreFiltersOpen((v) => !v)}
+            activeCount={advancedFilterCount}
+          />
         </MobileFilterDisclosure>
         <label className={`${formChoiceLabelClass('mt-3')} `}>
           <input

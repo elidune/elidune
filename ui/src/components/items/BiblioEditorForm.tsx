@@ -693,6 +693,7 @@ export default function BiblioEditorForm({
           />
           <Input
             label={t('items.titleField')}
+            wrapperClassName="w-full min-w-0 lg:col-span-2"
             id={fieldAnchorId(formId, 'title')}
             value={formData.title}
             error={fieldErrors.title}

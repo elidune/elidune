@@ -20,13 +20,6 @@ html {
   font-size: 16px;
 }
 
-/* Small laptops in desktop layout (lg = 1024px) keep the denser 14px scale. */
-@media (min-width: 1024px) and (max-width: 1024px) {
-  html {
-    font-size: 14px;
-  }
-}
-
 /*
  * Mobile & tablet layout (< lg): 16px root so body text stays legible (text-sm = 14px)
  * and touch targets scale with it. Desktop (lg+) is untouched.

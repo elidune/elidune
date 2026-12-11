@@ -75,7 +75,7 @@ export default function EventsConsentFields({
           {guardianLinkId ? (
             <PatronLink
               userId={guardianLinkId}
-              className="inline-flex text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+              className="inline-flex text-sm font-medium text-amber-700 hover:underline dark:text-amber-400"
             >
               {t('eventsConsent.openGuardianFile')}
             </PatronLink>

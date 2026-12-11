@@ -91,7 +91,7 @@ export default function PrivacyModal({ isOpen, onClose }: PrivacyModalProps) {
                       <Mail className="h-4 w-4 text-gray-400 flex-shrink-0" />
                       <a
                         href={`mailto:${libraryInfo.email}`}
-                        className="text-indigo-600 dark:text-indigo-400 hover:underline"
+                        className="text-amber-700 dark:text-amber-400 hover:underline"
                       >
                         {libraryInfo.email}
                       </a>
@@ -155,7 +155,7 @@ export default function PrivacyModal({ isOpen, onClose }: PrivacyModalProps) {
               {!loading && libraryInfo?.email && (
                 <a
                   href={`mailto:${libraryInfo.email}`}
-                  className="inline-flex items-center gap-1.5 mt-2 text-indigo-600 dark:text-indigo-400 hover:underline"
+                  className="inline-flex items-center gap-1.5 mt-2 text-amber-700 dark:text-amber-400 hover:underline"
                 >
                   <Mail className="h-4 w-4" />
                   {libraryInfo.email}
