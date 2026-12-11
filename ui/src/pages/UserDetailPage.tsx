@@ -21,7 +21,7 @@ import { invalidateCirculationCaches } from '@/hooks/loans/invalidateCirculation
 import { invalidateUsersListQueries, userDetailQueryKey } from '@/hooks/users/queryKeys';
 import { usePublicTypesQuery } from '@/hooks/usePublicTypesQuery';
 import { useAccountTypesQuery } from '@/hooks/useAccountTypesQuery';
-import { Card, Button, Badge, Modal, Input, Table, ConfirmDialog, MessageModal, ScrollableListRegion, BarcodeScanField, SectionTabBar, ResponsiveRecordList, MobileActionSheet } from '@/components/common';
+import { Card, Button, Badge, Modal, Input, Table, ConfirmDialog, MessageModal, ScrollableListRegion, BarcodeScanField, SectionTabBar, ResponsiveRecordList, MobileActionSheet, MobileFormActionBar } from '@/components/common';
 import ActiveLoanCard from '@/components/loans/ActiveLoanCard';
 import api from '@/services/api';
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError';
@@ -1165,11 +1165,16 @@ export default function UserDetailPage() {
               aria-label={t('users.information')}
               className="flex-1 min-h-0 max-lg:overflow-visible max-lg:max-h-none lg:overflow-auto lg:!max-h-none px-3 sm:px-4 py-3"
             >
-              <div className="flex justify-end mb-3">
+              <div className="flex justify-end mb-3 max-lg:hidden">
                 <Button type="submit" form="user-detail-edit-form" isLoading={isEditLoading}>
                   {t('common.save')}
                 </Button>
               </div>
+              <MobileFormActionBar
+                formId="user-detail-edit-form"
+                submitLabel={t('common.save')}
+                isLoading={isEditLoading}
+              />
               <UserEditorForm
                 key={`${user.id}-${user.updateAt ?? ''}`}
                 mode="edit"

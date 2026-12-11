@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { AlertCircle, RefreshCw } from 'lucide-react';
-import { Button, Card } from '@/components/common';
+import { Button, Card, FormPageHeader } from '@/components/common';
 import { useAuth } from '@/contexts/AuthContext';
 import { canManageItems } from '@/types';
 import { isBiblioStaffView } from '@/utils/catalogView';
@@ -88,30 +88,17 @@ export default function BiblioEditPage() {
 
   return (
     <div className="pb-12">
-      <div className="sticky top-0 z-10 -mx-4 -mt-4 lg:-mx-6 lg:-mt-6 px-4 pt-4 pb-4 lg:px-6 lg:pt-6 mb-6 bg-gray-50 dark:bg-gray-950 border-b border-gray-200/80 dark:border-gray-800/80">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white truncate">
-                {t('items.editDocument')}
-              </h1>
-              {item.title && (
-                <p className="text-sm text-gray-500 dark:text-gray-400 truncate mt-0.5">{item.title}</p>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
-            <Button variant="secondary" type="button" onClick={backToDetail}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" form="biblio-edit-form" isLoading={isSaving}>
-              {t('common.save')}
-            </Button>
-          </div>
-        </div>
-      </div>
+      <FormPageHeader
+        className="sticky top-0 z-10 -mx-4 -mt-4 max-lg:-mt-2 lg:-mx-6 lg:-mt-6 px-4 pt-4 pb-4 max-lg:py-3 lg:px-6 lg:pt-6 mb-6 max-lg:mb-4 bg-gray-50 dark:bg-gray-950 border-b border-gray-200/80 dark:border-gray-800/80"
+        title={t('items.editDocument')}
+        subtitle={item.title || undefined}
+        onCancel={backToDetail}
+        formId="biblio-edit-form"
+        submitLabel={t('common.save')}
+        isLoading={isSaving}
+      />
 
-      <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 sm:p-8 lg:p-10 shadow-sm">
+      <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 sm:p-8 lg:p-10 shadow-sm max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none dark:max-sm:bg-transparent">
         <BiblioEditorForm
           key={item.id ?? id}
           mode="edit"

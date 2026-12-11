@@ -43,6 +43,7 @@ import SidebarNavSections, { type SidebarNavSection } from './SidebarNavSections
 import { APP_LIST_SCROLL_ROOT_CLASS } from './ScrollableListRegion';
 import { noModalDialogOpen, useFocusTrap } from '@/hooks/common/useFocusTrap';
 import { MobilePageTitleProvider } from '@/contexts/MobilePageTitleContext';
+import { MobileBottomBarProvider, useMobileBottomBar } from '@/contexts/MobileBottomBarContext';
 import MobileTabBar from './MobileTabBar';
 import { pickMobileTabItems } from '@/utils/mobileTabItems';
 
@@ -208,6 +209,7 @@ function LayoutShell({ children }: LayoutProps) {
     };
   });
 
+  const bottomBar = useMobileBottomBar();
   const mobileTabItems = pickMobileTabItems(navSections.flatMap((section) => section.items), {
     '/my-loans': t('nav.tabMyLoans'),
     '/my-holds': t('nav.tabMyHolds'),
@@ -496,11 +498,15 @@ function LayoutShell({ children }: LayoutProps) {
           </div>
         </div>
 
-        <MobileTabBar
-          items={mobileTabItems}
-          onOpenMenu={() => setSidebarOpen(true)}
-          menuOpen={sidebarOpen}
-        />
+        {/* Form pages portal their action bar here; it replaces the tab bar while mounted. */}
+        <div ref={bottomBar?.setSlot} className="print:hidden lg:hidden shrink-0 empty:hidden" />
+        {!bottomBar?.overrideCount ? (
+          <MobileTabBar
+            items={mobileTabItems}
+            onOpenMenu={() => setSidebarOpen(true)}
+            menuOpen={sidebarOpen}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -517,7 +523,9 @@ function PageLoadingFallback() {
 export default function Layout({ children }: LayoutProps) {
   return (
     <MobilePageTitleProvider>
-      <LayoutShell>{children}</LayoutShell>
+      <MobileBottomBarProvider>
+        <LayoutShell>{children}</LayoutShell>
+      </MobileBottomBarProvider>
     </MobilePageTitleProvider>
   );
 }
