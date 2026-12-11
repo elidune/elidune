@@ -305,6 +305,9 @@ export interface ResetPasswordFromTokenRequest {
 /** `UserStatus` JSON (`active` | `blocked` | `deleted`). */
 export type UserAccountStatus = 'active' | 'blocked' | 'deleted';
 
+/** Sort column for `GET /users` (server `UserSort`). */
+export type UserSort = 'name' | 'barcode' | 'publicType' | 'loans' | 'lateLoans' | 'expiryAt' | 'createdAt';
+
 /**
  * Patron summary for staff (`UserShortStaff`).
  * `login` and `barcode` are on this type only. `publicType` is the numeric public-type id.

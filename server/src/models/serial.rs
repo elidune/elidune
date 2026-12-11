@@ -673,13 +673,7 @@ pub enum SerialSubscriptionSort {
 }
 
 /// Sort direction for `GET /serials/subscriptions`.
-#[derive(Debug, Clone, Copy, Deserialize, ToSchema, Default, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum SerialListDirection {
-    #[default]
-    Asc,
-    Desc,
-}
+pub use super::enums::ListDirection as SerialListDirection;
 
 impl SerialSubscriptionQuery {
     /// `ORDER BY` expressions. The fragment is chosen from the query enum, never from raw input.

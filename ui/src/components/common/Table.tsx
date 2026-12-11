@@ -5,6 +5,8 @@ interface Column<T> {
   className?: string;
   /** Right-align header and cell (action columns, numeric columns). Default: left. */
   align?: 'left' | 'right';
+  /** `aria-sort` for server-sorted columns (see `SortableHeader`). */
+  ariaSort?: 'ascending' | 'descending' | 'none';
 }
 
 function eventFromRowAction(target: EventTarget | null): boolean {
@@ -64,6 +66,7 @@ export default function Table<T>({
               {columns.map((column) => (
                 <th
                   key={column.key}
+                  aria-sort={column.ariaSort}
                   className={`px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider lg:bg-gray-50 lg:py-2.5 lg:text-[0.8125rem] lg:font-medium lg:normal-case lg:tracking-normal dark:lg:bg-gray-900 ${
                     column.align === 'right' ? 'text-right' : 'text-left'
                   } ${column.className || ''}`}

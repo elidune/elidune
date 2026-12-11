@@ -1,7 +1,8 @@
 import { MoreHorizontal, RefreshCw, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
-import { Badge, DropdownMenu, Table } from '@/components/common';
-import type { AccountTypeDefinition, PublicType, UserShort } from '@/types';
+import { Badge, DropdownMenu, SortableHeader, Table } from '@/components/common';
+import type { AccountTypeDefinition, PublicType, UserShort, UserSort } from '@/types';
+import { ariaSortFor, type ListDirection } from '@/utils/listSort';
 import { isSubscriptionExpired } from '@/utils/userSubscription';
 import { localizedPublicTypeById } from '@/utils/publicTypeDisplay';
 import {
@@ -22,6 +23,9 @@ type UsersDesktopListProps = {
   onRowClick: (user: UserShort) => void;
   onDelete: (user: UserShort) => void;
   onRenew: (user: UserShort) => void;
+  /** Server sort applied to the list. */
+  sort: { column: UserSort; direction: ListDirection };
+  onSort: (column: UserSort) => void;
 };
 
 /**
@@ -38,8 +42,22 @@ export default function UsersDesktopList({
   onRowClick,
   onDelete,
   onRenew,
+  sort,
+  onSort,
 }: UsersDesktopListProps) {
   const formatDate = (iso: string) => new Date(iso).toLocaleDateString(language);
+  const sortable = (column: UserSort, label: string, align: 'left' | 'right' = 'left') => ({
+    header: (
+      <SortableHeader
+        label={label}
+        active={sort.column === column}
+        direction={sort.direction}
+        onClick={() => onSort(column)}
+        align={align}
+      />
+    ),
+    ariaSort: ariaSortFor(sort.column === column, sort.direction),
+  });
 
   return (
     <Table
@@ -51,7 +69,7 @@ export default function UsersDesktopList({
       columns={[
         {
           key: 'name',
-          header: t('users.reader'),
+          ...sortable('name', t('users.reader')),
           render: (u) => (
             <div className="flex min-w-0 items-center gap-3">
               <UserListAvatar firstname={u.firstname} lastname={u.lastname} accountType={u.accountType} accountTypes={accountTypes} />
@@ -66,26 +84,26 @@ export default function UsersDesktopList({
         },
         {
           key: 'barcode',
-          header: t('users.columnCard'),
+          ...sortable('barcode', t('users.columnCard')),
           className: 'whitespace-nowrap',
           render: (u) => <span className="font-mono text-[0.8125rem]">{u.barcode || '—'}</span>,
         },
         {
           key: 'public',
-          header: t('users.publicType'),
+          ...sortable('publicType', t('users.publicType')),
           className: 'whitespace-nowrap',
           render: (u) => localizedPublicTypeById(t, publicTypes, u.publicType) ?? '—',
         },
         {
           key: 'loans',
-          header: t('users.loans'),
+          ...sortable('loans', t('users.loans'), 'right'),
           align: 'right',
           className: 'tabular-nums',
           render: (u) => u.nbLoans ?? 0,
         },
         {
           key: 'late',
-          header: t('loans.overdue'),
+          ...sortable('lateLoans', t('loans.overdue'), 'right'),
           align: 'right',
           className: 'tabular-nums',
           render: (u) =>
@@ -97,7 +115,7 @@ export default function UsersDesktopList({
         },
         {
           key: 'expiry',
-          header: t('users.subscriptionExpiry'),
+          ...sortable('expiryAt', t('users.subscriptionExpiry')),
           className: 'whitespace-nowrap',
           render: (u) =>
             isSubscriptionExpired(u.expiryAt) ? (

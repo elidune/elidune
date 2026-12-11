@@ -40,7 +40,8 @@ pub use author::Author;
 pub use biblio::{Biblio, BiblioShort, MediaType};
 pub use biblio_author::BiblioAuthor;
 pub use enums::{
-    EquipmentStatus, EquipmentType, EventType, Genre, Lang, Occupation, Sex, StaffType,
+    EquipmentStatus, EquipmentType, EventType, Genre, Lang, ListDirection, Occupation, Sex,
+    StaffType,
 };
 pub use equipment::Equipment;
 pub use event::Event;

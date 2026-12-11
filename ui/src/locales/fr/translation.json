@@ -68,7 +68,10 @@
     "activeFiltersCount": "{{count}} actif(s)",
     "moreActions": "Plus d’actions",
     "moreFilters": "Plus de filtres",
-    "fewerFilters": "Moins de filtres"
+    "fewerFilters": "Moins de filtres",
+    "sort": "Trier",
+    "sortAscending": "Ordre croissant",
+    "sortDescending": "Ordre décroissant"
   },
   "nav": {
     "home": "Accueil",

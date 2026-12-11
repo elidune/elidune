@@ -4,12 +4,14 @@ import { holdWritePayload } from '@/utils/holdNotes';
 import { biblioWritePayload, itemWritePayload } from '@/utils/itemNotes';
 import { buildMarcBatchImportParams } from '@/utils/deposits';
 import { myLoansRequestParams } from '@/utils/loanClosure';
+import type { ListDirection } from '@/utils/listSort';
 import type {
   LoginRequest,
   AuthMeUser,
   LoginResponse,
   User,
   UserShortStaff,
+  UserSort,
   PatronCardLookup,
   Biblio,
   BiblioShort,
@@ -884,6 +886,8 @@ class ApiService {
     subscriptionExpired?: boolean;
     overdueLoans?: boolean;
     unpaidFines?: boolean;
+    sort?: UserSort;
+    direction?: ListDirection;
     page?: number;
     perPage?: number;
   }): Promise<PaginatedResponse<UserShortStaff>> {

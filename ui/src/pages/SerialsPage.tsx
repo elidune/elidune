@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, ArrowUpDown, Newspaper, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, Newspaper, Plus } from 'lucide-react';
 import {
   Button,
   Card,
@@ -15,8 +15,10 @@ import {
   ResponsiveRecordList,
   SearchInput,
   MobileFilterDisclosure,
+  SortableHeader,
   Table,
 } from '@/components/common';
+import { ariaSortFor, type ListDirection } from '@/utils/listSort';
 import SerialsTabBar from '@/components/serials/SerialsTabBar';
 import { isSerialsTab, type SerialsTab } from '@/components/serials/serialsTab';
 import SerialGiftsPanel from '@/components/serials/SerialGiftsPanel';
@@ -40,7 +42,7 @@ import { formControlClass, formLabelClass } from '@/utils/formControl';
 const PER_PAGE = 20;
 
 type SerialListSort = 'title' | 'vendor' | 'itemCount';
-type SerialListDirection = 'asc' | 'desc';
+type SerialListDirection = ListDirection;
 
 export default function SerialsPage() {
   const { t } = useTranslation();
@@ -144,22 +146,13 @@ export default function SerialsPage() {
     id ? vendorsQuery.data?.vendors.find((vendor) => vendor.id === id)?.name || id : '—';
 
   const sortHeader = (column: SerialListSort, label: string) => (
-    <SortHeader
-      label={label}
-      pressedLabel={
-        sort === column
-          ? t(direction === 'asc' ? 'serials.list.sortAscending' : 'serials.list.sortDescending')
-          : t('serials.list.sort')
-      }
-      active={sort === column}
-      direction={direction}
-      onClick={() => onSort(column)}
-    />
+    <SortableHeader label={label} active={sort === column} direction={direction} onClick={() => onSort(column)} />
   );
 
   const columns = [
     {
       key: 'title',
+      ariaSort: ariaSortFor(sort === 'title', direction),
       header: sortHeader('title', t('serials.column.title')),
       render: (row: SerialSubscription) => (
         <span className="font-medium text-gray-900 dark:text-white">{row.biblioTitle?.trim() || row.biblioId}</span>
@@ -177,11 +170,13 @@ export default function SerialsPage() {
     },
     {
       key: 'vendor',
+      ariaSort: ariaSortFor(sort === 'vendor', direction),
       header: sortHeader('vendor', t('serials.column.vendor')),
       render: (row: SerialSubscription) => vendorName(row.vendorId),
     },
     {
       key: 'items',
+      ariaSort: ariaSortFor(sort === 'itemCount', direction),
       header: sortHeader('itemCount', t('serials.column.items')),
       align: 'right' as const,
       render: (row: SerialSubscription) => row.itemCount,
@@ -445,33 +440,6 @@ export default function SerialsPage() {
       </>
       ) : null}
     </div>
-  );
-}
-
-function SortHeader({
-  label,
-  pressedLabel,
-  active,
-  direction,
-  onClick,
-}: {
-  label: string;
-  pressedLabel: string;
-  active: boolean;
-  direction: SerialListDirection;
-  onClick: () => void;
-}) {
-  const Icon = active ? (direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
-  return (
-    <button
-      type="button"
-      className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-gray-800 dark:hover:text-gray-200"
-      aria-label={`${label}, ${pressedLabel}`}
-      onClick={onClick}
-    >
-      {label}
-      <Icon className={`h-3.5 w-3.5 ${active ? '' : 'opacity-40'}`} aria-hidden />
-    </button>
   );
 }
 
