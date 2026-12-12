@@ -8,11 +8,17 @@ import { Camera, Loader2 } from 'lucide-react';
 import Modal from './Modal';
 import Button from './Button';
 import {
+  enableContinuousFocus,
   getCameraBlockReason,
+  isStreamLive,
   requestCameraStream,
   stopMediaStream,
   type CameraBlockReason,
 } from '@/utils/cameraSupport';
+import { createNativeBarcodeDetector } from '@/utils/nativeBarcodeDetector';
+
+/** Pause between two decode attempts on the live preview. */
+const SCAN_INTERVAL_MS = 120;
 import { useResetWhenInactive } from '@/hooks/common/useResetWhenInactive';
 import { deferFromEffect } from '@/utils/deferFromEffect';
 
@@ -50,7 +56,19 @@ export default function BarcodeCameraScannerModal({
   const [blockReason, setBlockReason] = useState<CameraBlockReason | null>(null);
   const [liveUnavailable, setLiveUnavailable] = useState(false);
 
+  /** Bumped on every start/stop: async work from an older session must not touch the scanner. */
+  const sessionRef = useRef(0);
+  // Parents pass inline callbacks; keeping them in refs stops a parent re-render from restarting
+  // the camera (which used to stop the stream and leave a frozen, never-decoding preview).
+  const onScanRef = useRef(onScan);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onScanRef.current = onScan;
+    onCloseRef.current = onClose;
+  });
+
   const stopScanner = useCallback(() => {
+    sessionRef.current += 1;
     controlsRef.current?.stop();
     controlsRef.current = null;
     readerRef.current = null;
@@ -65,31 +83,68 @@ export default function BarcodeCameraScannerModal({
       if (!value) return;
       scannedRef.current = true;
       stopScanner();
-      onScan(value);
-      onClose();
+      onScanRef.current(value);
+      onCloseRef.current();
     },
-    [onClose, onScan, stopScanner],
+    [stopScanner],
   );
 
   const startLiveScan = useCallback(
     async (stream: MediaStream) => {
-      if (!videoRef.current) return;
+      const video = videoRef.current;
+      if (!video) return;
 
       stopScanner();
+      const session = sessionRef.current;
+      const isCurrent = () => session === sessionRef.current;
       scannedRef.current = false;
       streamRef.current = stream;
 
+      await enableContinuousFocus(stream);
+      const nativeDetector = await createNativeBarcodeDetector();
+      if (!isCurrent()) return;
+
+      if (nativeDetector) {
+        video.srcObject = stream;
+        await video.play().catch(() => undefined);
+        let timer: number | undefined;
+        const tick = async () => {
+          if (!isCurrent()) return;
+          if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+            try {
+              const found = (await nativeDetector.detect(video)).find((code) => code.rawValue.trim());
+              if (found && isCurrent()) {
+                handleResult(found.rawValue);
+                return;
+              }
+            } catch {
+              // Transient (frame not ready, tab hidden): try again on the next tick.
+            }
+          }
+          if (isCurrent()) timer = window.setTimeout(() => void tick(), SCAN_INTERVAL_MS);
+        };
+        controlsRef.current = { stop: () => window.clearTimeout(timer) };
+        void tick();
+        return;
+      }
+
       const { BrowserMultiFormatReader } = await loadZxing();
+      if (!isCurrent()) return;
       const reader = new BrowserMultiFormatReader(undefined, {
-        delayBetweenScanAttempts: 150,
+        delayBetweenScanAttempts: SCAN_INTERVAL_MS,
       });
       readerRef.current = reader;
 
-      controlsRef.current = await reader.decodeFromStream(stream, videoRef.current, (result) => {
-        if (result) {
+      const controls = await reader.decodeFromStream(stream, video, (result) => {
+        if (result && isCurrent()) {
           handleResult(result.getText());
         }
       });
+      if (!isCurrent()) {
+        controls.stop();
+        return;
+      }
+      controlsRef.current = controls;
     },
     [handleResult, stopScanner],
   );
@@ -107,7 +162,8 @@ export default function BarcodeCameraScannerModal({
     setLiveUnavailable(false);
 
     try {
-      const stream = initialStream ?? (await requestCameraStream());
+      // The stream opened on the user's tap is used once; a retry or restart needs a fresh one.
+      const stream = isStreamLive(initialStream) ? initialStream : await requestCameraStream();
       await startLiveScan(stream);
     } catch (err) {
       console.error('Camera start failed:', err);
