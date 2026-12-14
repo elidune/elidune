@@ -156,6 +156,7 @@ fn author_to_marc_agent(author: &Author) -> Option<Agent> {
         titles_associated: None,
         fuller_form: None,
         relator: author.function.map(function_to_relator),
+        responsibility_level: None,
     }))
 }
 

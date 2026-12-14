@@ -363,6 +363,7 @@ mod tests {
             titles_associated: None,
             fuller_form: None,
             relator: None,
+            responsibility_level: None,
         }));
         r
     }
