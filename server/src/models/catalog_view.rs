@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_with::{serde_as, DisplayFromStr};
 use utoipa::ToSchema;
 
-use super::author::{Author, Function};
+use super::author::{Author, Function, Responsibility};
 use super::biblio::{
     AudienceType, Biblio, BiblioShort, Collection, Edition, Isbn, MediaType, Serie,
 };
@@ -118,6 +118,7 @@ pub struct AuthorPublic {
     pub firstname: Option<String>,
     pub bio: Option<String>,
     pub function: Option<Function>,
+    pub responsibility: Option<Responsibility>,
 }
 
 impl From<Author> for AuthorPublic {
@@ -129,6 +130,7 @@ impl From<Author> for AuthorPublic {
             firstname: author.firstname,
             bio: author.bio,
             function: author.function,
+            responsibility: author.responsibility,
         }
     }
 }

@@ -878,6 +878,10 @@
     "authors": "Author(s)",
     "authorLastname": "Last name",
     "authorFirstname": "First name",
+    "authorFunction": "Function",
+    "authorFunctionUnspecified": "Function not specified",
+    "authorResponsibility": "Responsibility",
+    "authorResponsibilityUnspecified": "Responsibility not specified",
     "collection": "Collection",
     "series": "Series",
     "specimensOptionalHint": "You can add one or more copies; select the site for each. The record and copies will be created in one go.",
@@ -2981,6 +2985,11 @@
       "librarian": "Librarian",
       "admin": "Administrator",
       "group": "Group"
+    },
+    "responsibility": {
+      "primary": "Main author",
+      "alternative": "Co-author",
+      "secondary": "Secondary responsibility"
     },
     "function": {
       "author": "Author",

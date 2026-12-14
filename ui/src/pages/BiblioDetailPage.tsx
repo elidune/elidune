@@ -51,7 +51,7 @@ import { isDepositCopy } from '@/utils/deposits';
 import { isCatalogDeletionRefusal, isDeleteForceUnavailable } from '@/utils/withdrawals';
 import { staffUnavailableDetailKey, type AvailabilityAudience } from '@/utils/itemAvailability';
 import { useTranslation } from 'react-i18next';
-import { FUNCTION_OPTIONS, PUBLIC_TYPE_OPTIONS, getCodeLabel } from '@/utils/codeLabels';
+import { FUNCTION_OPTIONS, RESPONSIBILITY_OPTIONS, PUBLIC_TYPE_OPTIONS, getCodeLabel } from '@/utils/codeLabels';
 import { useGenreLabel, useGenreShelfCodes } from '@/hooks/useGenresQuery';
 import { formatCatalogLanguage } from '@/utils/catalogLanguage';
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError';
@@ -267,8 +267,11 @@ export default function BiblioDetailPage() {
     return authors
       .map((a) => {
         const name = `${a.firstname || ''} ${a.lastname || ''}`.trim();
-        const func = a.function ? getCodeLabel(t, FUNCTION_OPTIONS, a.function) : '';
-        return func ? `${name} (${func})` : name;
+        const details = [
+          a.function ? getCodeLabel(t, FUNCTION_OPTIONS, a.function) : '',
+          a.responsibility ? getCodeLabel(t, RESPONSIBILITY_OPTIONS, a.responsibility) : '',
+        ].filter(Boolean);
+        return details.length > 0 ? `${name} (${details.join(', ')})` : name;
       })
       .join(', ');
   };

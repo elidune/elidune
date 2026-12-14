@@ -538,9 +538,9 @@ impl Repository {
 
             sqlx::query(
                 r#"
-                INSERT INTO biblio_authors (biblio_id, author_id, function, author_type, position)
-                VALUES ($1, $2, $3, $4, $5)
-                ON CONFLICT (biblio_id, author_id, function) DO UPDATE SET position = $5
+                INSERT INTO biblio_authors (biblio_id, author_id, function, author_type, position, responsibility)
+                VALUES ($1, $2, $3, $4, $5, $6)
+                ON CONFLICT (biblio_id, author_id, function) DO UPDATE SET position = $5, responsibility = $6
                 "#,
             )
             .bind(biblio_id)
@@ -548,6 +548,7 @@ impl Repository {
             .bind(author.function)
             .bind(0i16)
             .bind((idx + 1) as i16)
+            .bind(author.responsibility.map(|r| r.as_db_str()))
             .execute(&mut **tx)
             .await?;
         }

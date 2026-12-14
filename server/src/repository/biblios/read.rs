@@ -10,7 +10,7 @@ use crate::{
     error::{AppError, AppResult},
     models::{
         author::Author,
-        author::Function,
+        author::{Function, Responsibility},
         biblio::{Biblio, BiblioShort, Collection, Edition, Serie},
     },
 };
@@ -65,7 +65,7 @@ impl Repository {
     async fn get_biblio_authors(&self, biblio_id: i64) -> AppResult<Vec<Author>> {
         let rows = sqlx::query(
             r#"
-            SELECT a.id, a.lastname, a.firstname, a.bio, a.notes, ba.function
+            SELECT a.id, a.lastname, a.firstname, a.bio, a.notes, ba.function, ba.responsibility
             FROM biblio_authors ba
             JOIN authors a ON a.id = ba.author_id
             WHERE ba.biblio_id = $1
@@ -86,6 +86,9 @@ impl Repository {
                 bio: r.get::<Option<String>, _>("bio"),
                 notes: r.get::<Option<String>, _>("notes"),
                 function: r.get::<Option<Function>, _>("function"),
+                responsibility: r
+                    .get::<Option<&str>, _>("responsibility")
+                    .and_then(Responsibility::from_db_str),
             })
             .collect())
     }

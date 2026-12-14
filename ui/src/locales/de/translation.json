@@ -878,6 +878,10 @@
     "authors": "Autor(en)",
     "authorLastname": "Nachname",
     "authorFirstname": "Vorname",
+    "authorFunction": "Funktion",
+    "authorFunctionUnspecified": "Funktion nicht angegeben",
+    "authorResponsibility": "Verantwortlichkeit",
+    "authorResponsibilityUnspecified": "Verantwortlichkeit nicht angegeben",
     "collection": "Sammlung",
     "series": "Serie",
     "specimensOptionalHint": "Sie können ein oder mehrere Exemplare anlegen; wählen Sie den Standort pro Exemplar. Der Titel und die Exemplare werden in einem Vorgang erstellt.",
@@ -2981,6 +2985,11 @@
       "librarian": "Bibliothekar",
       "admin": "Administrator",
       "group": "Gruppe"
+    },
+    "responsibility": {
+      "primary": "Hauptverfasser",
+      "alternative": "Mitverfasser",
+      "secondary": "Sekundäre Verantwortlichkeit"
     },
     "function": {
       "author": "Autor",

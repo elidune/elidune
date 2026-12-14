@@ -17,6 +17,7 @@ import { formControlClass, formTextareaClass, formLabelClass } from '@/utils/for
 import api from '@/services/api';
 import type {
   Author,
+  AuthorResponsibility,
   Biblio,
   BiblioStaffView,
   CreateBiblioItemInput,
@@ -27,7 +28,7 @@ import type {
   Serie,
   Collection,
 } from '@/types';
-import { LANG_OPTIONS, FUNCTION_OPTIONS, PUBLIC_TYPE_OPTIONS } from '@/utils/codeLabels';
+import { LANG_OPTIONS, FUNCTION_OPTIONS, PUBLIC_TYPE_OPTIONS, RESPONSIBILITY_OPTIONS } from '@/utils/codeLabels';
 import { useGenreSelectOptions } from '@/hooks/useGenresQuery';
 import { formatIsbnDisplay, stripIsbnForZ3950Query } from '@/utils/isbnDisplay';
 import { isbnCheckState, isReliableIsbn } from '@/utils/isbnCheck';
@@ -45,7 +46,13 @@ import { EntityLinker, type LinkedEntry } from './EntityLinker';
 
 export type CreateBiblioPayload = Omit<Partial<Biblio>, 'items'> & { items?: CreateBiblioItemInput[] };
 
-export type AuthorFormRow = { id: string; lastname: string; firstname: string; function: string };
+export type AuthorFormRow = {
+  id: string;
+  lastname: string;
+  firstname: string;
+  function: string;
+  responsibility: string;
+};
 
 /** Draft fields useful for call-number suggestions on the create page item panel. */
 export type BiblioCatalogDraft = {
@@ -65,10 +72,6 @@ const BIBLIO_SECTION_TITLE =
   'text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wider';
 
 const BIBLIO_FORM_SELECT = formControlClass({ className: 'w-full' });
-
-const BIBLIO_FORM_SELECT_COMPACT = formControlClass({
-  className: 'w-full min-w-0 sm:w-[min(100%,11rem)]',
-});
 
 function primaryAuthorLine(b: Biblio): string {
   const a = b.authors?.[0];
@@ -122,6 +125,7 @@ function applyZ3950BiblioToForm(
             lastname: a.lastname || '',
             firstname: a.firstname || '',
             function: a.function || '',
+            responsibility: a.responsibility || '',
           }))
         : prev.authors,
   };
@@ -183,6 +187,7 @@ export default function BiblioEditorForm({
     lastname: a.lastname ?? '',
     firstname: a.firstname ?? '',
     function: a.function ?? '',
+    responsibility: a.responsibility ?? '',
   });
 
   const initialCollections = (b: Biblio | BiblioStaffView): LinkedEntry[] => {
@@ -381,7 +386,7 @@ export default function BiblioEditorForm({
   const addAuthor = () => {
     setFormData({
       ...formData,
-      authors: [...formData.authors, { id: '', lastname: '', firstname: '', function: '' }],
+      authors: [...formData.authors, { id: '', lastname: '', firstname: '', function: '', responsibility: '' }],
     });
     settleWarnings('authors');
   };
@@ -414,6 +419,7 @@ export default function BiblioEditorForm({
       lastname: a.lastname || undefined,
       firstname: a.firstname || undefined,
       function: a.function || undefined,
+      responsibility: (a.responsibility as AuthorResponsibility) || undefined,
     }));
     const { series, collections } = buildLinkedPayload();
     return {
@@ -597,6 +603,7 @@ export default function BiblioEditorForm({
         lastname: a.lastname || undefined,
         firstname: a.firstname || undefined,
         function: a.function || undefined,
+        responsibility: (a.responsibility as AuthorResponsibility) || undefined,
       }));
       const { series, collections } = buildLinkedPayload();
       const updateData: Partial<Biblio> = {
@@ -904,7 +911,7 @@ export default function BiblioEditorForm({
               formData.authors.map((author, index) => (
                 <div
                   key={index}
-                  className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_minmax(7rem,auto)_auto] gap-2 items-end p-2 rounded-lg bg-white/80 dark:bg-gray-900/50 border border-gray-200/80 dark:border-gray-600/50"
+                  className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2 items-end p-2 rounded-lg bg-white/80 dark:bg-gray-900/50 border border-gray-200/80 dark:border-gray-600/50"
                 >
                   <Input
                     placeholder={t('items.authorLastname')}
@@ -916,27 +923,42 @@ export default function BiblioEditorForm({
                     value={author.firstname}
                     onChange={(e) => updateAuthor(index, 'firstname', e.target.value)}
                   />
-                  <select
-                    value={author.function}
-                    onChange={(e) => updateAuthor(index, 'function', e.target.value)}
-                    className={BIBLIO_FORM_SELECT_COMPACT}
-                    aria-label={t('items.authors')}
-                  >
-                    <option value="">{t('items.notSpecified')}</option>
-                    {FUNCTION_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {t(opt.labelKey)}
-                      </option>
-                    ))}
-                  </select>
                   <button
                     type="button"
                     onClick={() => removeAuthor(index)}
-                    className="shrink-0 p-2 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 justify-self-end"
+                    className="shrink-0 p-2 rounded hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 justify-self-end max-sm:order-last"
                     title={t('common.delete')}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:col-span-2">
+                    <select
+                      value={author.function}
+                      onChange={(e) => updateAuthor(index, 'function', e.target.value)}
+                      className={BIBLIO_FORM_SELECT}
+                      aria-label={t('items.authorFunction')}
+                    >
+                      <option value="">{t('items.authorFunctionUnspecified')}</option>
+                      {FUNCTION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {t(opt.labelKey)}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={author.responsibility}
+                      onChange={(e) => updateAuthor(index, 'responsibility', e.target.value)}
+                      className={BIBLIO_FORM_SELECT}
+                      aria-label={t('items.authorResponsibility')}
+                    >
+                      <option value="">{t('items.authorResponsibilityUnspecified')}</option>
+                      {RESPONSIBILITY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {t(opt.labelKey)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               ))
             )}

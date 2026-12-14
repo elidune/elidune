@@ -393,8 +393,8 @@ async fn copy_authors(
     to_biblio: i64,
 ) -> Result<(), String> {
     sqlx::query(
-        "INSERT INTO biblio_authors (biblio_id, author_id, function) \
-         SELECT $1, author_id, function FROM biblio_authors WHERE biblio_id = $2 \
+        "INSERT INTO biblio_authors (biblio_id, author_id, function, responsibility) \
+         SELECT $1, author_id, function, responsibility FROM biblio_authors WHERE biblio_id = $2 \
          ON CONFLICT (biblio_id, author_id, function) DO NOTHING",
     )
     .bind(to_biblio)

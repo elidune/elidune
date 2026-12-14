@@ -86,6 +86,13 @@ export const FUNCTION_OPTIONS: CodeOption[] = [
   { value: 'composer', labelKey: 'codes.function.composer' },
 ];
 
+// Author responsibility (UNIMARC 700 / 701 / 702)
+export const RESPONSIBILITY_OPTIONS: CodeOption[] = [
+  { value: 'primary', labelKey: 'codes.responsibility.primary' },
+  { value: 'alternative', labelKey: 'codes.responsibility.alternative' },
+  { value: 'secondary', labelKey: 'codes.responsibility.secondary' },
+];
+
 // Genre (Genre enum from server, serialized as camelCase)
 export const GENRE_OPTIONS: CodeOption[] = [
   { value: 'unknown', labelKey: 'codes.genre.unknown' },

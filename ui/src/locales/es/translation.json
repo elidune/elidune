@@ -878,6 +878,10 @@
     "authors": "Autor(es)",
     "authorLastname": "Apellido",
     "authorFirstname": "Nombre",
+    "authorFunction": "Función",
+    "authorFunctionUnspecified": "Función no especificada",
+    "authorResponsibility": "Responsabilidad",
+    "authorResponsibilityUnspecified": "Responsabilidad no especificada",
     "collection": "Colección",
     "series": "Serie",
     "specimensOptionalHint": "Puede añadir uno o más ejemplares; indique la sede de cada uno. El registro y los ejemplares se crearán de una vez.",
@@ -2981,6 +2985,11 @@
       "librarian": "Bibliotecario",
       "admin": "Administrador",
       "group": "Grupo"
+    },
+    "responsibility": {
+      "primary": "Autor principal",
+      "alternative": "Coautor",
+      "secondary": "Responsabilidad secundaria"
     },
     "function": {
       "author": "Autor",

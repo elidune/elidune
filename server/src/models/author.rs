@@ -89,6 +89,34 @@ impl sqlx::Encode<'_, sqlx::Postgres> for Function {
     }
 }
 
+/// Degree of responsibility of an author for a biblio (UNIMARC 700 / 701 / 702)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum Responsibility {
+    Primary,
+    Alternative,
+    Secondary,
+}
+
+impl Responsibility {
+    pub fn as_db_str(&self) -> &'static str {
+        match self {
+            Responsibility::Primary => "primary",
+            Responsibility::Alternative => "alternative",
+            Responsibility::Secondary => "secondary",
+        }
+    }
+
+    pub fn from_db_str(s: &str) -> Option<Self> {
+        match s {
+            "primary" => Some(Responsibility::Primary),
+            "alternative" => Some(Responsibility::Alternative),
+            "secondary" => Some(Responsibility::Secondary),
+            _ => None,
+        }
+    }
+}
+
 /// Author with function for item relationships
 #[serde_as]
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, FromRow)]
@@ -102,6 +130,9 @@ pub struct Author {
     pub bio: Option<String>,
     pub notes: Option<String>,
     pub function: Option<Function>,
+    #[serde(default)]
+    #[sqlx(default)]
+    pub responsibility: Option<Responsibility>,
 }
 
 /// Create author request

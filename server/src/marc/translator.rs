@@ -4,14 +4,14 @@ use z3950_rs::marc_rs::record::{
     Agent, BibliographicLevel, Classification, ClassificationScheme, Description, Indexing,
     Isbn as MarcIsbn, Issn as MarcIssn, Item as MarcItem, LinkType, LinkedRecord, Local, Note,
     NoteType, Person, Publication, Record as MarcRecord, RecordStatus, RecordType, Relator,
-    Responsibility, SeriesStatement, Subject, SubjectType, TargetAudience, Title,
+    Responsibility as MarcResponsibility, ResponsibilityLevel, SeriesStatement, Subject, SubjectType, TargetAudience, Title,
 };
 
 use crate::{
     marc::review::{pick_isbn, IsbnPick},
     marc::MarcImportPreview,
     models::{
-        author::{Author, Function},
+        author::{Author, Function, Responsibility},
         biblio::{AudienceType, Biblio, Collection, Edition, Isbn, Serie},
         item::Item,
         Genre, Language, MediaType,
@@ -132,6 +132,23 @@ fn audience_type_to_target_audience(a: &AudienceType) -> TargetAudience {
     }
 }
 
+fn responsibility_from_marc(level: Option<&ResponsibilityLevel>) -> Option<Responsibility> {
+    match level? {
+        ResponsibilityLevel::Primary => Some(Responsibility::Primary),
+        ResponsibilityLevel::Alternative => Some(Responsibility::Alternative),
+        ResponsibilityLevel::Secondary => Some(Responsibility::Secondary),
+        ResponsibilityLevel::Other(_) => None,
+    }
+}
+
+fn responsibility_to_marc(responsibility: Responsibility) -> ResponsibilityLevel {
+    match responsibility {
+        Responsibility::Primary => ResponsibilityLevel::Primary,
+        Responsibility::Alternative => ResponsibilityLevel::Alternative,
+        Responsibility::Secondary => ResponsibilityLevel::Secondary,
+    }
+}
+
 fn author_to_marc_agent(author: &Author) -> Option<Agent> {
     let last = author
         .lastname
@@ -156,7 +173,7 @@ fn author_to_marc_agent(author: &Author) -> Option<Agent> {
         titles_associated: None,
         fuller_form: None,
         relator: author.function.map(function_to_relator),
-        responsibility_level: None,
+        responsibility_level: author.responsibility.map(responsibility_to_marc),
     }))
 }
 
@@ -343,10 +360,12 @@ impl Biblio {
         // --- Media type ---
         let media_type = MediaType::from(&record.leader.record_type);
 
-        // --- Authors: personal entries only ---
-        let authors: Vec<Author> = record
-            .authors()
-            .filter_map(|a| match a {
+        // --- Authors: personal entries only; the main entry has primary responsibility ---
+        let main_entry = record.responsibility.main_entry.iter().map(|a| (a, true));
+        let added_entries = record.responsibility.added_entries.iter().map(|a| (a, false));
+        let authors: Vec<Author> = main_entry
+            .chain(added_entries)
+            .filter_map(|(a, is_main)| match a {
                 Agent::Person(person) => Some(Author {
                     id: 0,
                     key: None,
@@ -355,6 +374,11 @@ impl Biblio {
                     bio: None,
                     notes: None,
                     function: person.relator.clone().map(Function::from),
+                    responsibility: if is_main {
+                        Some(Responsibility::Primary)
+                    } else {
+                        responsibility_from_marc(person.responsibility_level.as_ref())
+                    },
                 }),
                 _ => None,
             })
@@ -625,17 +649,32 @@ impl From<&Biblio> for MarcRecord {
             }
         }
 
-        let agents: Vec<Agent> = item
+        // Main entry: the first primary author, else the first author with no level
+        // (authors saved before responsibility existed). Other primary authors become
+        // alternative entries, since only one main entry is allowed.
+        let authors: Vec<&Author> = item
             .authors
             .iter()
-            .filter_map(author_to_marc_agent)
+            .filter(|a| author_to_marc_agent(a).is_some())
             .collect();
-        if !agents.is_empty() {
-            let mut it = agents.into_iter();
-            record.responsibility = Responsibility {
-                main_entry: it.next(),
-                added_entries: it.collect(),
-            };
+        let main_index = authors
+            .iter()
+            .position(|a| a.responsibility == Some(Responsibility::Primary))
+            .or_else(|| authors.iter().position(|a| a.responsibility.is_none()));
+        if !authors.is_empty() {
+            let mut responsibility = MarcResponsibility::default();
+            for (idx, author) in authors.into_iter().enumerate() {
+                if Some(idx) == main_index {
+                    responsibility.main_entry = author_to_marc_agent(author);
+                    continue;
+                }
+                let mut author = author.clone();
+                if author.responsibility == Some(Responsibility::Primary) {
+                    author.responsibility = Some(Responsibility::Alternative);
+                }
+                responsibility.added_entries.extend(author_to_marc_agent(&author));
+            }
+            record.responsibility = responsibility;
         }
 
         // Title
@@ -1140,6 +1179,101 @@ mod tests {
         let round_trip = Biblio::from(record);
         assert_eq!(round_trip.genre, Some(Genre::LitteratureFiction));
         assert_eq!(round_trip.dewey.as_deref(), Some("843.914"));
+    }
+
+    fn person(name: &str, level: Option<ResponsibilityLevel>) -> Agent {
+        Agent::Person(Person {
+            name: name.into(),
+            responsibility_level: level,
+            ..Person::default()
+        })
+    }
+
+    fn author(lastname: &str, responsibility: Option<Responsibility>) -> Author {
+        Author {
+            id: 0,
+            key: None,
+            lastname: Some(lastname.into()),
+            firstname: None,
+            bio: None,
+            notes: None,
+            function: None,
+            responsibility,
+        }
+    }
+
+    fn responsibilities(biblio: &Biblio) -> Vec<(String, Option<Responsibility>)> {
+        biblio
+            .authors
+            .iter()
+            .map(|a| (a.lastname.clone().unwrap_or_default(), a.responsibility))
+            .collect()
+    }
+
+    #[test]
+    fn marc_responsibility_levels_are_imported() {
+        let record = MarcRecord {
+            responsibility: MarcResponsibility {
+                main_entry: Some(person("Main", None)),
+                added_entries: vec![
+                    person("Co", Some(ResponsibilityLevel::Alternative)),
+                    person("Illus", Some(ResponsibilityLevel::Secondary)),
+                    person("Unknown", None),
+                ],
+            },
+            ..MarcRecord::default()
+        };
+        assert_eq!(
+            responsibilities(&Biblio::from(record)),
+            vec![
+                ("Main".into(), Some(Responsibility::Primary)),
+                ("Co".into(), Some(Responsibility::Alternative)),
+                ("Illus".into(), Some(Responsibility::Secondary)),
+                ("Unknown".into(), None),
+            ]
+        );
+    }
+
+    #[test]
+    fn unimarc_export_writes_700_701_702_from_responsibility() {
+        use z3950_rs::marc_rs::{BinaryReader, Encoding, MarcFormat};
+
+        let mut biblio = Biblio::from(MarcRecord::default());
+        biblio.marc_record = None;
+        biblio.authors = vec![
+            author("Illus", Some(Responsibility::Secondary)),
+            author("First", Some(Responsibility::Primary)),
+            author("Second", Some(Responsibility::Primary)),
+            author("Legacy", None),
+        ];
+        let record = MarcRecord::from(&biblio);
+        let unimarc = MarcFormat::Unimarc(Encoding::Utf8);
+        let raw = unimarc.to_raw(&record).unwrap();
+
+        let view = BinaryReader::new(raw.data()).next().unwrap().unwrap();
+        let read_back = Biblio::from(unimarc.to_record(view.as_raw()).unwrap());
+        assert_eq!(
+            responsibilities(&read_back),
+            vec![
+                ("First".into(), Some(Responsibility::Primary)),
+                ("Second".into(), Some(Responsibility::Alternative)),
+                ("Legacy".into(), Some(Responsibility::Alternative)),
+                ("Illus".into(), Some(Responsibility::Secondary)),
+            ]
+        );
+    }
+
+    #[test]
+    fn export_without_responsibility_keeps_first_author_as_main_entry() {
+        let mut biblio = Biblio::from(MarcRecord::default());
+        biblio.marc_record = None;
+        biblio.authors = vec![author("A", None), author("B", None)];
+        let record = MarcRecord::from(&biblio);
+        assert!(matches!(
+            &record.responsibility.main_entry,
+            Some(Agent::Person(p)) if p.name == "A"
+        ));
+        assert_eq!(record.responsibility.added_entries.len(), 1);
     }
 
     fn record_with_isbn_values(values: &[&str]) -> MarcRecord {

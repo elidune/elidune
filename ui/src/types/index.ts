@@ -506,7 +506,11 @@ export interface Author {
   /** Staff author notes. Omitted on {@link AuthorPublic}. */
   notes?: string | null;
   function?: string | null;
+  /** UNIMARC 700 / 701 / 702: primary, alternative or secondary responsibility. */
+  responsibility?: AuthorResponsibility | null;
 }
+
+export type AuthorResponsibility = 'primary' | 'alternative' | 'secondary';
 
 /** Author embedded on a public catalog record. No staff `notes`. */
 export interface AuthorPublic {
@@ -516,6 +520,7 @@ export interface AuthorPublic {
   firstname?: string | null;
   bio?: string | null;
   function?: string | null;
+  responsibility?: AuthorResponsibility | null;
 }
 
 export interface Edition {
