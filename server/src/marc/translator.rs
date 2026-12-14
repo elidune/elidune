@@ -4,7 +4,8 @@ use z3950_rs::marc_rs::record::{
     Agent, BibliographicLevel, Classification, ClassificationScheme, Description, Indexing,
     Isbn as MarcIsbn, Issn as MarcIssn, Item as MarcItem, LinkType, LinkedRecord, Local, Note,
     NoteType, Person, Publication, Record as MarcRecord, RecordStatus, RecordType, Relator,
-    Responsibility as MarcResponsibility, ResponsibilityLevel, SeriesStatement, Subject, SubjectType, TargetAudience, Title,
+    Responsibility as MarcResponsibility, ResponsibilityLevel, SeriesStatement, Subject,
+    SubjectType, TargetAudience, Title,
 };
 
 use crate::{
@@ -362,7 +363,11 @@ impl Biblio {
 
         // --- Authors: personal entries only; the main entry has primary responsibility ---
         let main_entry = record.responsibility.main_entry.iter().map(|a| (a, true));
-        let added_entries = record.responsibility.added_entries.iter().map(|a| (a, false));
+        let added_entries = record
+            .responsibility
+            .added_entries
+            .iter()
+            .map(|a| (a, false));
         let authors: Vec<Author> = main_entry
             .chain(added_entries)
             .filter_map(|(a, is_main)| match a {
@@ -672,7 +677,9 @@ impl From<&Biblio> for MarcRecord {
                 if author.responsibility == Some(Responsibility::Primary) {
                     author.responsibility = Some(Responsibility::Alternative);
                 }
-                responsibility.added_entries.extend(author_to_marc_agent(&author));
+                responsibility
+                    .added_entries
+                    .extend(author_to_marc_agent(&author));
             }
             record.responsibility = responsibility;
         }

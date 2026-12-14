@@ -25,6 +25,14 @@ use z3950_rs::{Client, QueryLanguage};
 use crate::marc::review;
 use crate::models::import_report::FieldWarning;
 
+/// One generator shared by every call: a fresh `Generator` restarts its sequence at 0,
+/// so two calls in the same millisecond would mint the same id.
+fn next_z3950_batch_id() -> i64 {
+    static IDS: std::sync::LazyLock<std::sync::Mutex<snowflaked::Generator>> =
+        std::sync::LazyLock::new(|| std::sync::Mutex::new(snowflaked::Generator::new(5)));
+    IDS.lock().unwrap_or_else(|err| err.into_inner()).generate()
+}
+
 /// A Z39.50 record in the Redis cache, with the ISBN the librarian searched for (if any)
 /// so that the import keeps the same ISBN as the search result.
 #[derive(Debug, Serialize, Deserialize)]
@@ -362,7 +370,7 @@ impl Z3950Service {
 
         let mut conn = self.redis.get_connection().await?;
 
-        let id: i64 = snowflaked::Generator::new(1).generate::<i64>();
+        let id: i64 = next_z3950_batch_id();
 
         // Store record
         redis::cmd("SETEX")

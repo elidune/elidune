@@ -22,6 +22,14 @@ use crate::{
     services::redis::RedisService,
 };
 
+/// One generator shared by every call: a fresh `Generator` restarts its sequence at 0,
+/// so two calls in the same millisecond would mint the same id.
+fn next_task_id() -> i64 {
+    static IDS: std::sync::LazyLock<std::sync::Mutex<snowflaked::Generator>> =
+        std::sync::LazyLock::new(|| std::sync::Mutex::new(snowflaked::Generator::new(6)));
+    IDS.lock().unwrap_or_else(|err| err.into_inner()).generate()
+}
+
 const TASK_TTL_SECS: u64 = 24 * 60 * 60;
 /// Time to keep a completed task in memory before evicting it.
 const MEMORY_GRACE_SECS: u64 = 5 * 60;
@@ -161,7 +169,7 @@ impl TaskManager {
         F: FnOnce(TaskHandle) -> Fut + Send + 'static,
         Fut: Future<Output = ()> + Send + 'static,
     {
-        let task_id: i64 = snowflaked::Generator::new(1).generate();
+        let task_id: i64 = next_task_id();
 
         let task = BackgroundTask {
             id: task_id,

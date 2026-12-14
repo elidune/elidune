@@ -28,6 +28,14 @@ use super::{
     task_manager::TaskHandle,
 };
 
+/// One generator shared by every call: a fresh `Generator` restarts its sequence at 0,
+/// so two calls in the same millisecond would mint the same id.
+fn next_batch_id() -> i64 {
+    static IDS: std::sync::LazyLock<std::sync::Mutex<snowflaked::Generator>> =
+        std::sync::LazyLock::new(|| std::sync::Mutex::new(snowflaked::Generator::new(4)));
+    IDS.lock().unwrap_or_else(|err| err.into_inner()).generate()
+}
+
 /// Map `load-marc` query values to a forced marc-rs encoding.
 /// `auto` returns `None`: each record is decoded with the encoding it declares
 /// (UNIMARC 100$a/26-27, MARC21 leader/09), as detected by marc-rs.
@@ -255,7 +263,7 @@ impl MarcService {
             .into_records()
             .map_err(|e| AppError::Validation(format!("UNIMARC parse error: {}", e)))?;
 
-        let batch_id: i64 = snowflaked::Generator::new(1).generate::<i64>();
+        let batch_id: i64 = next_batch_id();
 
         let mut conn = self.redis.get_connection().await?;
 
@@ -443,7 +451,7 @@ impl MarcService {
     /// Same Redis layout as the UNIMARC upload. Records are not split: each
     /// value is one bibliographic record and may carry several copies.
     pub async fn cache_parsed_records(&self, records: Vec<MarcRecord>) -> AppResult<i64> {
-        let batch_id: i64 = snowflaked::Generator::new(1).generate::<i64>();
+        let batch_id: i64 = next_batch_id();
         let mut conn = self.redis.get_connection().await?;
         for (index, record) in records.into_iter().enumerate() {
             let json_str = serde_json::to_string(&record).map_err(|e| {
