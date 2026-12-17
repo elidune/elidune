@@ -23,3 +23,7 @@ Thumbs.db
 
 # Vite
 *.local
+
+# OpenAPI codegen intermediate (regenerate via pnpm generate:api)
+openapi/openapi.codegen.json
+openapi-ts-error-*.log

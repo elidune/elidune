@@ -6,11 +6,11 @@ use utoipa::{Modify, OpenApi};
 use utoipa_swagger_ui::SwaggerUi;
 
 use crate::api::{
-    account_types, acquisitions, admin_config, audit, auth, batch, biblios, collections, deposits,
-    email_templates, equipment, events, fines, first_setup, genres, health, holds, inventory,
-    items, library_info, loans, maintenance, metrics, opac, public_types, schedules, serial_gifts,
-    serial_subscriptions, serials, series, sites, stats, suggestions, tasks, transits, users,
-    visitor_counts, withdrawals, z3950,
+    account_types, acquisitions, admin_config, audit, auth, batch, biblios, collections, covers,
+    deposits, email_templates, equipment, events, fines, first_setup, genres, health, holds,
+    inventory, items, library_info, loans, maintenance, metrics, opac, public_types, schedules,
+    serial_gifts, serial_subscriptions, serials, series, sites, sse, stats, suggestions, tasks,
+    transits, users, visitor_counts, withdrawals, z3950,
 };
 
 #[derive(OpenApi)]
@@ -40,6 +40,7 @@ use crate::api::{
         auth::verify_recovery,
         auth::request_password_reset,
         auth::reset_password,
+        auth::change_password,
         auth::setup_2fa,
         auth::disable_2fa,
         // Biblios and physical items
@@ -90,6 +91,7 @@ use crate::api::{
         loans::export_user_loans_marc,
         loans::create_loan,
         batch::batch_create_loans,
+        batch::batch_return,
         loans::get_loan_borrower,
         loans::return_loan,
         loans::renew_loan,
@@ -304,6 +306,11 @@ use crate::api::{
         admin_config::update_config_section,
         admin_config::reset_config_section,
         admin_config::test_email,
+        admin_config::reindex_search,
+        // Covers (binary JPEG proxy — not JSON)
+        covers::get_cover_by_isbn,
+        // SSE (text/event-stream — not application/json)
+        sse::sse_stream,
         // Maintenance
         maintenance::run_maintenance,
         maintenance::dump_database,
@@ -342,6 +349,7 @@ use crate::api::{
             auth::RequestPasswordResetResponse,
             auth::ResetPasswordRequest,
             auth::ResetPasswordResponse,
+            auth::ChangePasswordRequest,
             auth::Setup2FARequest,
             auth::Setup2FAResponse,
             auth::Disable2FARequest,
@@ -450,6 +458,12 @@ use crate::api::{
             loans::CreateLoanRequest,
             loans::LoanResponse,
             loans::ReturnResponse,
+            batch::BatchReturnRequest,
+            batch::BatchReturnResponse,
+            batch::BatchReturnItemResult,
+            batch::BatchCreateLoansRequest,
+            batch::BatchCreateLoansResponse,
+            batch::BatchCreateLoanItemResult,
             crate::models::dto::circulation::DeskNotice,
             crate::models::dto::circulation::DeskNoticeLevel,
             loans::OverdueLoansQuery,
@@ -711,6 +725,8 @@ use crate::api::{
             admin_config::ConfigSectionInfo,
             admin_config::UpdateConfigSectionRequest,
             admin_config::TestEmailRequest,
+            admin_config::ReindexSearchResponse,
+            crate::models::dto::sse::SsePayload,
             // Maintenance
             maintenance::MaintenanceRequest,
             maintenance::MaintenanceAction,
@@ -795,6 +811,8 @@ use crate::api::{
         (name = "public_types", description = "Borrower public types (child, adult, school, staff, senior)"),
         (name = "genres", description = "Bibliographic genre catalog (shelf codes, labels, MARC synonyms); edit via SQL then POST /genres/reload"),
         (name = "admin", description = "Admin runtime configuration"),
+        (name = "covers", description = "Cover image proxy (JPEG/binary from Open Library by ISBN — not JSON)"),
+        (name = "sse", description = "Server-Sent Events stream (`text/event-stream`). Event data is JSON-encoded SsePayload; the HTTP body is not application/json."),
         (name = "audit", description = "Audit log"),
         (name = "maintenance", description = "Data-quality maintenance operations (admin only)"),
         (name = "tasks", description = "Background task status polling")
@@ -831,6 +849,11 @@ pub fn create_openapi_router() -> Router {
         .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi()))
 }
 
+/// Pretty-printed OpenAPI JSON for `export-openapi` / UI codegen.
+pub fn openapi_json_pretty() -> Result<String, serde_json::Error> {
+    serde_json::to_string_pretty(&ApiDoc::openapi())
+}
+
 #[cfg(test)]
 mod tests {
     use super::ApiDoc;
@@ -857,6 +880,29 @@ mod tests {
             .paths
             .contains_key("/serials/subscriptions/{id}/mark-late"));
         assert!(doc.paths.paths.contains_key("/serials/gifts"));
+    }
+
+    /// Formerly missing from ApiDoc (api-http-contract R13).
+    #[test]
+    fn openapi_registers_contract_gap_paths() {
+        let doc = ApiDoc::openapi();
+        let paths = &doc.paths.paths;
+        for key in [
+            "/loans/batch-return",
+            "/loans/batch-create",
+            "/covers/isbn/{isbn}",
+            "/events/stream",
+            "/auth/change-password",
+            "/admin/reindex-search",
+        ] {
+            assert!(
+                paths.contains_key(key),
+                "ApiDoc missing path {key}; registered: {:?}",
+                paths.keys().collect::<Vec<_>>()
+            );
+        }
+        // Nested under servers url `/api/v1` — must not double-prefix.
+        assert!(!paths.contains_key("/api/v1/admin/reindex-search"));
     }
 
     #[test]

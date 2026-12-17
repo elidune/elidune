@@ -48,7 +48,15 @@ server-clippy:
     cd server && cargo +{{rust}} clippy --all-targets --all-features -- -D warnings
 
 server-openapi:
-    cd server && cargo +{{rust}} test --lib api::openapi::tests::openapi_schema_compiles -- --exact
+    cd server && cargo +{{rust}} test --lib api::openapi::tests::
+
+# Write utoipa ApiDoc to ui/openapi/openapi.json (no DB required)
+server-export-openapi:
+    cd server && cargo +{{rust}} run --quiet -- export-openapi ../ui/openapi/openapi.json
+
+# Export OpenAPI + regenerate ui/src/api/generated/schema.d.ts
+ui-generate-api: server-export-openapi
+    cd ui && pnpm generate:api
 
 server-test-lib:
     cd server && cargo +{{rust}} test --lib -- --nocapture

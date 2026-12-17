@@ -50,7 +50,7 @@ fn visible_to(payload: &SsePayload, claims: &UserClaims) -> bool {
 ///
 /// **Event types published:**
 /// - `loan.created` — a new loan was created
-/// - `loan.returned` — a specimen was returned
+/// - `loan.returned` — an item was returned
 /// - `loan.renewed` — a loan was renewed
 /// - `hold.ready` — a hold is ready for pickup
 /// - `transit.requested` / `transit.shipped` / `transit.received` / `transit.cancelled` — hold fulfillment movement
@@ -60,8 +60,13 @@ fn visible_to(payload: &SsePayload, claims: &UserClaims) -> bool {
     tag = "sse",
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "SSE stream (text/event-stream)"),
-        (status = 401, description = "Not authenticated")
+        (
+            status = 200,
+            description = "Server-Sent Events stream (non-JSON). Each event `data` field is a JSON-encoded SsePayload; the HTTP body is `text/event-stream`, not `application/json`.",
+            content_type = "text/event-stream",
+            body = SsePayload
+        ),
+        (status = 401, description = "Not authenticated", body = crate::error::ErrorResponse)
     )
 )]
 pub async fn sse_stream(
