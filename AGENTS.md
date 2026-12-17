@@ -48,6 +48,6 @@ cd ui && pnpm lint && pnpm build
 - **Biblio** — bibliographic record
 - **Item** — physical copy of a biblio (retired synonym: Specimen — do not use in new docs/code)
 - **Loan** — circulation record
-- **Hold** — reservation queue entry (copy-level on a specimen, or title-level on a biblio until a copy is assigned)
+- **Hold** — reservation queue entry (copy-level on an Item, or title-level on a biblio until a copy is assigned)
 
 See the per-component AGENTS.md files for coding conventions, permissions, and i18n rules.
