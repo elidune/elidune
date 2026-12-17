@@ -286,13 +286,13 @@ pub async fn test_email(
 /// Returns immediately with the number of items queued; Meilisearch processes them asynchronously.
 #[utoipa::path(
     post,
-    path = "/api/v1/admin/reindex-search",
+    path = "/admin/reindex-search",
     tag = "admin",
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Reindex queued", body = ReindexSearchResponse),
-        (status = 403, description = "Insufficient permissions"),
-        (status = 503, description = "Meilisearch not configured")
+        (status = 403, description = "Insufficient permissions", body = crate::error::ErrorResponse),
+        (status = 503, description = "Meilisearch not configured", body = crate::error::ErrorResponse)
     )
 )]
 pub async fn reindex_search(

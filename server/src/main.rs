@@ -45,6 +45,19 @@ async fn main() -> anyhow::Result<()> {
         }
         return Ok(());
     }
+    if args.first().is_some_and(|arg| arg == "export-openapi") {
+        let out = args
+            .get(1)
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::PathBuf::from("../ui/openapi/openapi.json"));
+        if let Some(parent) = out.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let json = elidune_server::api::openapi::openapi_json_pretty()?;
+        std::fs::write(&out, format!("{json}\n"))?;
+        eprintln!("Wrote OpenAPI schema to {}", out.display());
+        return Ok(());
+    }
 
     dotenvy::dotenv().ok();
 

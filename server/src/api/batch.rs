@@ -21,7 +21,7 @@ pub fn router() -> axum::Router<crate::AppState> {
 #[derive(Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BatchReturnRequest {
-    /// List of specimen barcodes to return
+    /// List of item barcodes to return
     pub barcodes: Vec<String>,
 }
 
